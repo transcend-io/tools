@@ -15,7 +15,7 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: vi.fn(),
 }));
 
-describe('createMCPServer stdio optional startup auth', () => {
+describe.sequential('createMCPServer stdio optional startup auth', () => {
   const originalApiKey = process.env.TRANSCEND_API_KEY;
 
   beforeEach(() => {

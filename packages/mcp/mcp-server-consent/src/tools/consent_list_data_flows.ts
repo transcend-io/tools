@@ -44,6 +44,14 @@ export const ListDataFlowsSchema = OffsetPaginationSchema.extend({
     .optional()
     .describe('Purpose slugs from consent_list_purposes (e.g. Advertising).'),
   minOccurrences: z.number().min(0).optional().describe('Minimum occurrence (traffic) count.'),
+  consentSiteHosts: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe(
+      'Only flows seen on these consent site hosts. Pass hosts exactly as listed by ' +
+        'consent_list_sites, including any port (e.g. localhost:5173).',
+    ),
   lastDiscoveredAtBefore: z
     .string()
     .optional()
@@ -64,7 +72,7 @@ export function createConsentListDataFlowsTool(clients: ToolClients) {
       'List data flows (network requests) in your consent manager. ' +
       'Requires status: NEEDS_REVIEW (triage) or LIVE (approved). ' +
       'Returns value (URL/host), service, purposes, occurrences. ' +
-      'Filter via unmappedOnly, type, trackingTypes, minOccurrences, lastDiscoveredAtBefore/After.',
+      'Filter via unmappedOnly, type, trackingTypes, minOccurrences, consentSiteHosts, lastDiscoveredAtBefore/After.',
     category: 'Consent Management',
     readOnly: true,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -81,6 +89,7 @@ export function createConsentListDataFlowsTool(clients: ToolClients) {
       type,
       trackingTypes,
       minOccurrences,
+      consentSiteHosts,
       lastDiscoveredAtBefore,
       lastDiscoveredAtAfter,
       orderField,
@@ -102,6 +111,7 @@ export function createConsentListDataFlowsTool(clients: ToolClients) {
           ...(type ? { type } : {}),
           ...(trackingTypes ? { trackingTypes } : {}),
           ...(minOccurrences !== undefined ? { minOccurrences } : {}),
+          ...(consentSiteHosts ? { consentSiteHosts } : {}),
           ...(lastDiscoveredAtBefore ? { lastDiscoveredAtBefore } : {}),
           ...(lastDiscoveredAtAfter ? { lastDiscoveredAtAfter } : {}),
         },
