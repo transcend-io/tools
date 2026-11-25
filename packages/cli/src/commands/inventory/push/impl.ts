@@ -1,13 +1,11 @@
 import path from 'node:path';
 
 import {
-  buildSnapshotRequest,
   buildTranscendGraphQLClient,
   mergeTranscendInputs,
   parseTranscendYaml,
   planHasChanges,
-  planPush,
-  pullTranscendConfiguration,
+  previewPush,
   renderPushPlan,
   syncConfigurationToTranscend,
   TranscendInput,
@@ -112,14 +110,7 @@ async function previewConfiguration({
   deleteExtraAttributeValues: boolean;
 }): Promise<PushPlan> {
   const client = buildTranscendGraphQLClient(transcendUrl, auth);
-  const remote = await pullTranscendConfiguration(client, {
-    ...buildSnapshotRequest(contents),
-    dataSiloIds: [],
-    integrationNames: [],
-    pageSize,
-    debug: false,
-  });
-  return planPush(contents, remote, { deleteExtraAttributeValues });
+  return previewPush(client, contents, { pageSize, deleteExtraAttributeValues });
 }
 
 /** One organization a push applies to */

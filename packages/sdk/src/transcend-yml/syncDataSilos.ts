@@ -4,6 +4,7 @@ import { mapSeries, map, type Logger } from '@transcend-io/utils';
 import { GraphQLClient } from 'graphql-request';
 import { chunk, keyBy } from 'lodash-es';
 
+import type { SyncItemErrorHandler } from '../data-inventory/syncDataCategories.js';
 import {
   NOOP_LOGGER,
   makeGraphQLRequest,
@@ -11,14 +12,90 @@ import {
   convertToDataSubjectBlockList,
   type DataSubject,
   fetchAllDataSilos,
+  fetchAllVendors,
   type DataSilo,
   CREATE_DATA_SILOS,
   UPDATE_DATA_SILOS,
   UPDATE_OR_CREATE_DATA_POINT,
 } from '../index.js';
 import { DataSiloInput } from './codecs.js';
+import { pushDataSiloInventoryFields } from './dataSiloInventoryFields.js';
 
 const BATCH_SILOS_LIMIT = 20;
+
+function buildDataSiloUpdateRows(
+  inputs: DataSiloInput[],
+  existingDataSiloByTitle: { [title: string]: Pick<DataSilo, 'id' | 'title'> },
+  apiKeysByTitle: { [title: string]: ApiKey },
+  dataSubjectsByName: { [type in string]: DataSubject },
+  vendorsByTitle: { [title: string]: { id: string } | undefined },
+) {
+  return inputs.map((input) => {
+    const inventoryPush = pushDataSiloInventoryFields(input, vendorsByTitle);
+    if (inventoryPush.missingVendorTitle) {
+      throw new Error(
+        `Unknown vendor "${inventoryPush.missingVendorTitle}" for data silo "${input.title}"`,
+      );
+    }
+    const { missingVendorTitle: _missingVendorTitle, ...inventoryFields } = inventoryPush;
+
+    return {
+      id: existingDataSiloByTitle[input.title]!.id,
+      country: input.country,
+      countrySubDivision: input.countrySubDivision,
+      url: input.url,
+      headers: input.headers,
+      description: input.description,
+      identifiers: input['identity-keys'],
+      isLive: !input.disabled,
+      ownerEmails: input.owners,
+      teamNames: input.teams,
+      dependedOnDataSilos: input['deletion-dependencies'] ? undefined : [{ titles: [] }],
+      apiKeyId: input['api-key-title'] ? apiKeysByTitle[input['api-key-title']]!.id : undefined,
+      dataSubjectBlockListIds: input['data-subjects']
+        ? convertToDataSubjectBlockList(input['data-subjects'], dataSubjectsByName)
+        : undefined,
+      attributes: input.attributes,
+      businessEntityTitles: input.businessEntityTitles,
+      sombraId: input['sombra-id'],
+      notifyEmailAddress: input['email-settings']?.['notify-email-address'],
+      promptAVendorEmailSendFrequency: input['email-settings']?.['send-frequency'],
+      promptAVendorEmailSendType: input['email-settings']?.['send-type'],
+      promptAVendorEmailIncludeIdentifiersAttachment:
+        input['email-settings']?.['include-identifiers-attachment'],
+      promptAVendorEmailCompletionLinkType: input['email-settings']?.['completion-link-type'],
+      manualWorkRetryFrequency: input['email-settings']?.['manual-work-retry-frequency'],
+      ...inventoryFields,
+    };
+  });
+}
+
+async function updateDataSiloChunk(
+  client: GraphQLClient,
+  chunk: DataSiloInput[],
+  existingDataSiloByTitle: { [title: string]: Pick<DataSilo, 'id' | 'title'> },
+  apiKeysByTitle: { [title: string]: ApiKey },
+  dataSubjectsByName: { [type in string]: DataSubject },
+  vendorsByTitle: { [title: string]: { id: string } | undefined },
+  logger: Logger,
+): Promise<void> {
+  await makeGraphQLRequest<{
+    updateDataSilos: { dataSilos: Pick<DataSilo, 'id' | 'title'>[] };
+  }>(client, UPDATE_DATA_SILOS, {
+    variables: {
+      input: {
+        dataSilos: buildDataSiloUpdateRows(
+          chunk,
+          existingDataSiloByTitle,
+          apiKeysByTitle,
+          dataSubjectsByName,
+          vendorsByTitle,
+        ),
+      },
+    },
+    logger,
+  });
+}
 
 /** Receives progress updates while datapoints sync. */
 export interface ProgressReporter {
@@ -47,6 +124,7 @@ export async function syncDataSilos(
     apiKeysByTitle,
     logger = NOOP_LOGGER,
     progressReporter,
+    onError,
   }: {
     /** Page size */
     pageSize: number;
@@ -58,6 +136,8 @@ export async function syncDataSilos(
     logger?: Logger;
     /** Receives datapoint sync progress. A `cli-progress` SingleBar satisfies this. */
     progressReporter?: ProgressReporter;
+    /** Called for each failed data silo update */
+    onError?: SyncItemErrorHandler;
   },
 ): Promise<{
   /** Whether successfully updated */
@@ -80,6 +160,11 @@ export async function syncDataSilos(
 
   // Create a mapping of title -> existing silo, if it exists
   const existingDataSiloByTitle = keyBy<Pick<DataSilo, 'id' | 'title'>>(existingDataSilos, 'title');
+
+  const needsVendorLookup = dataSilos.some(({ 'vendor-title': vendorTitle }) => vendorTitle);
+  const vendorsByTitle = needsVendorLookup
+    ? keyBy(await fetchAllVendors(client, { logger }), 'title')
+    : {};
 
   // Create new silos that do not exist
   const newDataSiloInputs = dataSilos.filter(({ title }) => !existingDataSiloByTitle[title]);
@@ -127,56 +212,46 @@ export async function syncDataSilos(
         dataSiloUpdateChunk.length
       }" data silos`,
     );
-    await makeGraphQLRequest<{
-      /** Mutation result */
-      updateDataSilos: {
-        /** New data silos */
-        dataSilos: Pick<DataSilo, 'id' | 'title'>[];
-      };
-    }>(client, UPDATE_DATA_SILOS, {
-      variables: {
-        input: {
-          dataSilos: dataSiloUpdateChunk.map((input) => ({
-            id: existingDataSiloByTitle[input.title]!.id,
-            country: input.country,
-            countrySubDivision: input.countrySubDivision,
-            url: input.url,
-            headers: input.headers,
-            description: input.description,
-            identifiers: input['identity-keys'],
-            isLive: !input.disabled,
-            ownerEmails: input.owners,
-            teamNames: input.teams,
-            // clear out the global config if not specified, otherwise the update needs to be
-            // applied after all data silos are created
-            dependedOnDataSilos: input['deletion-dependencies'] ? undefined : [{ titles: [] }],
-            apiKeyId: input['api-key-title']
-              ? apiKeysByTitle[input['api-key-title']]!.id
-              : undefined,
-            dataSubjectBlockListIds: input['data-subjects']
-              ? convertToDataSubjectBlockList(input['data-subjects'], dataSubjectsByName)
-              : undefined,
-            attributes: input.attributes,
-            businessEntityTitles: input.businessEntityTitles,
-            sombraId: input['sombra-id'],
-            // AVC settings
-            notifyEmailAddress: input['email-settings']?.['notify-email-address'],
-            promptAVendorEmailSendFrequency: input['email-settings']?.['send-frequency'],
-            promptAVendorEmailSendType: input['email-settings']?.['send-type'],
-            promptAVendorEmailIncludeIdentifiersAttachment:
-              input['email-settings']?.['include-identifiers-attachment'],
-            promptAVendorEmailCompletionLinkType: input['email-settings']?.['completion-link-type'],
-            manualWorkRetryFrequency: input['email-settings']?.['manual-work-retry-frequency'],
-          })),
-        },
-      },
-      logger,
-    });
-    logger.info(
-      `[Batch ${ind + 1}/${chunkedUpdates.length}] Synced "${
-        dataSiloUpdateChunk.length
-      }" data silos!`,
-    );
+    try {
+      await updateDataSiloChunk(
+        client,
+        dataSiloUpdateChunk,
+        existingDataSiloByTitle,
+        apiKeysByTitle,
+        dataSubjectsByName,
+        vendorsByTitle,
+        logger,
+      );
+      logger.info(
+        `[Batch ${ind + 1}/${chunkedUpdates.length}] Synced "${
+          dataSiloUpdateChunk.length
+        }" data silos!`,
+      );
+    } catch (batchErr) {
+      encounteredError = true;
+      logger.error(
+        `[Batch ${ind + 1}/${chunkedUpdates.length}] Failed to sync data silo batch! - ${(batchErr as Error).message}. Retrying each silo individually...`,
+      );
+      await mapSeries(dataSiloUpdateChunk, async (input) => {
+        try {
+          await updateDataSiloChunk(
+            client,
+            [input],
+            existingDataSiloByTitle,
+            apiKeysByTitle,
+            dataSubjectsByName,
+            vendorsByTitle,
+            logger,
+          );
+          logger.info(`Successfully synced data silo "${input.title}"!`);
+        } catch (err) {
+          encounteredError = true;
+          const message = `Failed to sync data silo "${input.title}"! - ${(err as Error).message}`;
+          logger.error(message);
+          onError?.(message, input.title);
+        }
+      });
+    }
   });
 
   // Sync datapoints

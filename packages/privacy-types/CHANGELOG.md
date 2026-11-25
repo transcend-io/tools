@@ -1,5 +1,30 @@
 # @transcend-io/privacy-types
 
+## 7.3.0
+
+### Minor Changes
+
+- 1f2072c: Align airgap.js-types with main ag-types for policy-update events and pending-event block() serialization. Add UserOrderField, AssessmentFormRawOrderField, and OPAExplainMode to privacy-types and consume them in admin and assessment MCP tools and policy CLI explain flags.
+
+## 7.2.0
+
+### Minor Changes
+
+- 87ce10b: Add `McpToolErrorCode` to privacy-types as the canonical MCP tool failure codes (seven values). MCP packages import it from privacy-types directly (not re-exported through mcp-server-base). The former `ErrorCode` enum on mcp-server-base is removed.
+
+## 7.1.2
+
+### Patch Changes
+
+- 460eb96: Privacy center settings in `transcend.yml` now include branding assets and additional toggle fields for org-to-org configuration copy. Pull writes each asset's `src` (and optional `alt`); push can re-host assets from `src` URLs when copying into another organization.
+- 6eb83b5: Org config copy now round-trips DSR action copy and file form fields, data subject class on create, database preflight SQL settings, and identifier SQL metadata through `transcend.yml`.
+
+## 7.1.1
+
+### Patch Changes
+
+- 947bc9f: Add `DocsAccess` for gated docs frontmatter and `DocsLookupSource.Marketing` for transcend.io pages in docs MCP lookup.
+
 ## 7.1.0
 
 ### Minor Changes

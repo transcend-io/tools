@@ -1,4 +1,5 @@
 export * from './createTranscendConsentGotInstance.js';
+export * from './bundleDeployPreview/index.js';
 export * from './deployConsentManager.js';
 export * from './fetchAllConsentSites.js';
 export * from './fetchAllCookies.js';
@@ -32,6 +33,7 @@ export { syncPrivacyCenterFooterLinks } from './syncPrivacyCenterFooterLinks.js'
 export * from './fetchAllConsentWorkflowTriggers.js';
 export {
   buildTriggerConditionFromPurposes,
+  convertConsentWorkflowTriggersToInputs,
   isConsentWorkflowTriggerV2Mode,
   parsePurposesFromTriggerCondition,
   resolveWorkflowTitleFromId,

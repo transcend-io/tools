@@ -64,6 +64,7 @@ import {
   CollectDataSubjectRegions,
   ConsentThemeInput,
   ConsentVariantInput,
+  DataSubjectClass,
   LocaleCodec,
   PolicyType,
 } from '@transcend-io/privacy-types';
@@ -72,7 +73,18 @@ import { applyEnum, valuesOf } from '@transcend-io/type-utils';
 /* eslint-disable max-lines */
 import * as t from 'io-ts';
 
+import {
+  ConsentManagerConnectionStatus,
+  CustomSiloConnectionStrategy,
+  DataProcessingAgreementStatus,
+  HasPersonalDataStatus,
+  PrivacyRequestConnectionStatus,
+  TemplateDeliveryType,
+  TemplateProduct,
+} from './enums.js';
+
 const RequestActionCodec = valuesOf(RequestAction, 'RequestAction');
+const DataSubjectClassCodec = valuesOf(DataSubjectClass, 'DataSubjectClass');
 const ProcessingPurposeCodec = valuesOf(ProcessingPurpose, 'ProcessingPurpose');
 const DataCategoryTypeCodec = valuesOf(DataCategoryType, 'DataCategoryType');
 const AttributeSupportedResourceTypeCodec = valuesOf(
@@ -97,6 +109,30 @@ const DataFlowScopeCodec = valuesOf(DataFlowScope, 'DataFlowScope');
 const ConsentTrackerStatusCodec = valuesOf(ConsentTrackerStatus, 'ConsentTrackerStatus');
 const UnknownRequestPolicyCodec = valuesOf(UnknownRequestPolicy, 'UnknownRequestPolicy');
 const ComparisonOperatorCodec = valuesOf(ComparisonOperator, 'ComparisonOperator');
+const TemplateDeliveryTypeCodec = valuesOf(TemplateDeliveryType, 'TemplateDeliveryType');
+const TemplateProductCodec = valuesOf(TemplateProduct, 'TemplateProduct');
+
+const DataProcessingAgreementStatusCodec = valuesOf(
+  DataProcessingAgreementStatus,
+  'DataProcessingAgreementStatus',
+);
+
+const CustomSiloConnectionStrategyCodec = valuesOf(
+  CustomSiloConnectionStrategy,
+  'CustomSiloConnectionStrategy',
+);
+
+const ConsentManagerConnectionStatusCodec = valuesOf(
+  ConsentManagerConnectionStatus,
+  'ConsentManagerConnectionStatus',
+);
+
+const PrivacyRequestConnectionStatusCodec = valuesOf(
+  PrivacyRequestConnectionStatus,
+  'PrivacyRequestConnectionStatus',
+);
+
+const HasPersonalDataStatusCodec = valuesOf(HasPersonalDataStatus, 'HasPersonalDataStatus');
 
 /**
  * Input to define email templates that can be used to communicate to end-users
@@ -104,10 +140,22 @@ const ComparisonOperatorCodec = valuesOf(ComparisonOperator, 'ComparisonOperator
  *
  * @see https://docs.transcend.io/docs/privacy-requests/configuring-requests/email-templates
  */
-export const TemplateInput = t.type({
-  /** The title of the template */
-  title: t.string,
-});
+export const TemplateInput = t.intersection([
+  t.type({
+    /** The title of the template */
+    title: t.string,
+  }),
+  t.partial({
+    /** Email subject line */
+    subject: t.string,
+    /** Template body HTML */
+    body: t.string,
+    /** Template delivery type */
+    type: TemplateDeliveryTypeCodec,
+    /** Product line the template belongs to */
+    product: TemplateProductCodec,
+  }),
+]);
 
 /** Type override */
 export type TemplateInput = t.TypeOf<typeof TemplateInput>;
@@ -242,6 +290,12 @@ export const EnricherInput = t.intersection([
     headers: t.array(WebhookHeader),
     /** The privacy actions that the preflight check should run against */
     'privacy-actions': t.array(RequestActionCodec),
+    /** Linked data silo title (database enrichers) */
+    'data-silo-title': t.string,
+    /** SQL query for database enrichers */
+    'sql-query': t.string,
+    /** Database name for database enrichers */
+    'database-name': t.string,
   }),
 ]);
 
@@ -908,6 +962,8 @@ export const DataSubjectInput = t.intersection([
   t.partial({
     /** Whether the data subject is active on the Privacy Center & DSR API */
     active: t.boolean,
+    /** Subject class (used on create only; API cannot change this after creation) */
+    subjectClass: DataSubjectClassCodec,
     /** The title of the data subject */
     title: t.string,
     /** Whether or not to default new requests made in the admin dashboard to silent mode */
@@ -936,6 +992,27 @@ export const ActionInput = t.intersection([
     type: RequestActionCodec,
   }),
   t.partial({
+    /** Default locale title */
+    title: t.string,
+    /** Default locale description */
+    description: t.string,
+    /** File upload form fields on the privacy center */
+    fileFormItems: t.array(
+      t.intersection([
+        t.type({
+          internalName: t.string,
+          label: t.string,
+          isRequired: t.boolean,
+          index: t.number,
+        }),
+        t.partial({
+          info: t.string,
+          acceptedMimeTypes: t.array(t.string),
+          maxFileSize: t.string,
+          maxFiles: t.number,
+        }),
+      ]),
+    ),
     /** Whether or not to skip deletion phase when no data is found */
     skipSecondaryIfNoFiles: t.boolean,
     /** Whether to skip the downloadable step */
@@ -989,6 +1066,12 @@ export const IdentifierInput = t.intersection([
     displayOrder: t.number,
     /** Whether or not the identifier is unique on the preference store */
     isUniqueOnPreferenceStore: t.boolean,
+    /** SQL priority for database-backed identifiers */
+    sqlPriority: t.number,
+    /** SQL variable name */
+    'sql-variable': t.string,
+    /** SQL lookup variable name */
+    'sql-lookup-variable': t.string,
   }),
 ]);
 
@@ -1246,10 +1329,41 @@ export const ConsentManagerInput = t.partial({
   consentThemes: t.array(ConsentThemeInput),
   /** Prefix modules on the bundle. Pull only, push ignores it (no public API to write them) */
   prefixModules: t.array(ConsentManagerPrefixModuleInput),
+  /**
+   * When true, traffic is report-only (enforcement off).
+   * Deploy the bundle after push for the live /cm bundle to change.
+   */
+  reportOnly: t.boolean,
 });
 
 /** Type override */
 export type ConsentManagerInput = t.TypeOf<typeof ConsentManagerInput>;
+
+/** One privacy center branding asset in transcend.yml */
+export const PrivacyCenterBrandingAssetInput = t.partial({
+  /** Existing asset file id in the target org */
+  id: t.string,
+  /** Source URL to copy into the target org when `id` is absent */
+  src: t.string,
+  /** Alt text for the asset */
+  alt: t.string,
+});
+
+/** Type override */
+export type PrivacyCenterBrandingAssetInput = t.TypeOf<typeof PrivacyCenterBrandingAssetInput>;
+
+/** Branding assets for the privacy center (use `src` when copying across orgs) */
+export const PrivacyCenterBrandingAssetsInput = t.partial({
+  logo: PrivacyCenterBrandingAssetInput,
+  favicon: PrivacyCenterBrandingAssetInput,
+  logoOnSolid: PrivacyCenterBrandingAssetInput,
+  logoOnFooter: PrivacyCenterBrandingAssetInput,
+  hero: PrivacyCenterBrandingAssetInput,
+  widgetBg: PrivacyCenterBrandingAssetInput,
+});
+
+/** Type override */
+export type PrivacyCenterBrandingAssetsInput = t.TypeOf<typeof PrivacyCenterBrandingAssetsInput>;
 
 /**
  * Input to define a privacy center
@@ -1289,6 +1403,18 @@ export const PrivacyCenterInput = t.partial({
   useCustomEmailDomain: t.boolean,
   /** Whether or not to transcend access requests from JSON to CSV */
   transformAccessReportJsonToCsv: t.boolean,
+  /** Prefix for outbound privacy center emails */
+  emailPrefix: t.string,
+  /** Whether to show cookie max age on the tracking technologies page */
+  showCookieMaxAge: t.boolean,
+  /** Whether to allow filtering trackers by site on the tracking technologies page */
+  allowTrackingTechnologiesSiteFilter: t.boolean,
+  /** Whether end users may change consent partition on the privacy center */
+  allowPartitionChange: t.boolean,
+  /** Whether to show consent partition controls on the privacy center */
+  showPartition: t.boolean,
+  /** Branding assets for the privacy center (use `src` when copying across orgs) */
+  assets: PrivacyCenterBrandingAssetsInput,
   /**
    * Privacy Center "home" / back-to-site link URL shown in the privacy center
    * header
@@ -1555,6 +1681,42 @@ export const DataSiloInput = t.intersection([
      * The business entities associated with this data silo
      */
     businessEntityTitles: t.array(t.string),
+    /** Title of the vendor linked to this data silo in the inventory */
+    'vendor-title': t.string,
+    /** Primary contact name for this data silo or its vendor */
+    contactName: t.string,
+    /** Primary contact email for DPA or operational questions */
+    contactEmail: t.string,
+    /** Public website for the vendor or system */
+    websiteUrl: t.string,
+    /** Free-form notes about the data silo */
+    notes: t.string,
+    /** Description of how long data is retained in this system */
+    dataRetentionNote: t.string,
+    /** Internal documentation for how DSRs are processed in this silo */
+    dsrProcessingDocumentation: t.string,
+    /** URL to the signed or online data processing agreement */
+    dataProcessingAgreementLink: t.string,
+    /** Status of the data processing agreement */
+    dataProcessingAgreementStatus: DataProcessingAgreementStatusCodec,
+    /** Webhook URL for DSR notifications (distinct from integration webhook `url`) */
+    notifyWebhookUrl: t.string,
+    /** When true, new DSR work is paused for this data silo */
+    isPausedForDsrs: t.boolean,
+    /** When true, skip secondary actions when a DSR has no files to process */
+    skipSecondaryIfNoFiles: t.boolean,
+    /** Earliest time of day (HH:mm) when DSR processing may start */
+    allowDsrProcessingStartTime: t.string,
+    /** Latest time of day (HH:mm) when DSR processing may end */
+    allowDsrProcessingEndTime: t.string,
+    /** Connection strategy for custom integrations */
+    customSiloConnectionStrategy: CustomSiloConnectionStrategyCodec,
+    /** Consent Manager recommendation for connecting this silo */
+    recommendedForConsent: ConsentManagerConnectionStatusCodec,
+    /** Privacy request automation recommendation for connecting this silo */
+    recommendedForPrivacy: PrivacyRequestConnectionStatusCodec,
+    /** Whether this silo is believed to store personal data */
+    hasPersonalData: HasPersonalDataStatusCodec,
   }),
 ]);
 
@@ -2083,6 +2245,12 @@ export const WorkflowConfigInput = t.intersection([
     ),
     /** Attribute key (custom field) names to associate with the workflow */
     'attribute-keys': t.array(t.string),
+    /** Data silos associated with this DSR workflow */
+    'data-silo-titles': t.array(t.string),
+    /** Preflight checks wired into this workflow */
+    'preflight-titles': t.array(t.string),
+    /** Identifier names shown on the workflow intake form */
+    'input-identifiers': t.array(t.string),
   }),
 ]);
 
