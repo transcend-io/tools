@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-base
 
+## 3.7.0
+
+### Minor Changes
+
+- cebe1cd: Local MCP OAuth now reuses saved logins from the credential store and refreshes tokens when they expire, so repeat tool calls do not always open the browser.
+
 ## 3.6.0
 
 ### Minor Changes
