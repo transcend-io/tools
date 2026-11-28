@@ -39,15 +39,17 @@ describe('ensureLazyOAuthAuth', () => {
   const originalClientId = process.env.TRANSCEND_OAUTH_CLIENT_ID;
   const originalClientSecret = process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
+  const originalCredentialStore = process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
 
   function enableLazyOAuthTestEnv(): void {
     process.env.TRANSCEND_OAUTH_ISSUER = 'https://yo.com:4001';
     process.env.TRANSCEND_OAUTH_CLIENT_ID = 'client-abc';
     process.env.TRANSCEND_OAUTH_CLIENT_SECRET = 'secret';
     process.env.TRANSCEND_OAUTH_REDIRECT_PORT = '4567';
+    process.env.TRANSCEND_MCP_CREDENTIAL_STORE = 'memory';
     setResolvedOAuthIssuer('https://yo.com:4001');
     setResolvedTranscendApiUrl('https://yo.com:4001');
-    configureOAuthScopes(['ViewRequests']);
+    configureOAuthScopes(['ViewRequests', 'offline_access']);
   }
 
   function mockAuthorizationMetadataAndExchange(): void {
@@ -94,12 +96,14 @@ describe('ensureLazyOAuthAuth', () => {
   beforeEach(() => {
     resetLazyOAuthState();
     resetOAuthClientState();
+    resetConfiguredOAuthScopes();
     vi.restoreAllMocks();
     delete process.env.TRANSCEND_API_KEY;
     delete process.env.TRANSCEND_OAUTH_ISSUER;
     delete process.env.TRANSCEND_OAUTH_CLIENT_ID;
     delete process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
     delete process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
+    delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
   });
 
   afterEach(() => {
@@ -120,6 +124,9 @@ describe('ensureLazyOAuthAuth', () => {
 
     if (originalRedirectPort === undefined) delete process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
     else process.env.TRANSCEND_OAUTH_REDIRECT_PORT = originalRedirectPort;
+
+    if (originalCredentialStore === undefined) delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
+    else process.env.TRANSCEND_MCP_CREDENTIAL_STORE = originalCredentialStore;
   });
 
   it('no-ops when OAuth mode is disabled', async () => {
