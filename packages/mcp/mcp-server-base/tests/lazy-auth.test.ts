@@ -8,7 +8,6 @@ import { setResolvedOAuthIssuer, setResolvedTranscendApiUrl } from '../src/oauth
 import {
   OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
-  formatOAuthLoginPendingNudgeMessage,
 } from '../src/oauth/constants.js';
 import { createMemoryCredentialStore } from '../src/oauth/credential-store/memory-store.js';
 import {
@@ -21,13 +20,12 @@ import {
 } from '../src/oauth/lazy-auth.js';
 import * as metadata from '../src/oauth/metadata.js';
 import * as oauthFlow from '../src/oauth/oauth-flow.js';
-import * as openBrowserModule from '../src/oauth/open-browser.js';
+import * as requestSignInModule from '../src/oauth/request-sign-in.js';
 import { configureOAuthScopes, resetConfiguredOAuthScopes } from '../src/oauth/scopes.js';
 import * as tokenExchange from '../src/oauth/token-exchange.js';
 import * as tokenManager from '../src/oauth/token-manager.js';
 import * as tokenRefresh from '../src/oauth/token-refresh.js';
 import { storedTokensFromTokenResponse } from '../src/oauth/token-store.js';
-import type { PendingOAuthSession } from '../src/oauth/types.js';
 import { createFakeAuthorizationServer } from './helpers/fake-authorization-server.js';
 
 describe('ensureLazyOAuthAuth', () => {
@@ -68,29 +66,10 @@ describe('ensureLazyOAuthAuth', () => {
     );
   }
 
-  function createPendingOAuthSession(): {
-    session: PendingOAuthSession;
-    resolveCallback: () => void;
-  } {
-    let resolveCallback: (() => void) | undefined;
-    const waitForCallback = vi.fn(
-      () =>
-        new Promise<{ code: string; state: string }>((resolve) => {
-          resolveCallback = () => resolve({ code: 'abc', state: 'xyz' });
-        }),
+  function mockUserAcceptedSignInPrompt(): void {
+    vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
+      requestSignInModule.SignInAnswer.Accepted,
     );
-    const close = vi.fn().mockResolvedValue(undefined);
-    return {
-      session: {
-        authorizationUrl: TEST_AUTHORIZATION_URL,
-        redirectUri: 'http://127.0.0.1:1/callback',
-        clientId: 'client-abc',
-        codeVerifier: 'verifier',
-        waitForCallback,
-        close,
-      },
-      resolveCallback: () => resolveCallback!(),
-    };
   }
 
   beforeEach(() => {
@@ -98,6 +77,7 @@ describe('ensureLazyOAuthAuth', () => {
     resetOAuthClientState();
     resetConfiguredOAuthScopes();
     vi.restoreAllMocks();
+    mockUserAcceptedSignInPrompt();
     delete process.env.TRANSCEND_API_KEY;
     delete process.env.TRANSCEND_OAUTH_ISSUER;
     delete process.env.TRANSCEND_OAUTH_CLIENT_ID;
@@ -261,6 +241,7 @@ describe('ensureLazyOAuthAuth', () => {
 
   it('surfaces OAuth callback timeouts as non-retryable AUTH_ERROR tool errors', async () => {
     enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
 
     vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(new Error('OAuth callback timed out'));
 
@@ -277,6 +258,7 @@ describe('ensureLazyOAuthAuth', () => {
 
   it('surfaces OAuth consent denial as non-retryable AUTH_ERROR tool errors', async () => {
     enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
 
     vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(
       new Error('OAuth authorization failed: access_denied — User denied'),
@@ -295,6 +277,7 @@ describe('ensureLazyOAuthAuth', () => {
 
   it('surfaces non-timeout OAuth failures as non-retryable AUTH_ERROR tool errors', async () => {
     enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
 
     vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(
       new Error('OAuth authorization failed'),
@@ -349,120 +332,6 @@ describe('ensureLazyOAuthAuth', () => {
 
     expect(startSpy).toHaveBeenCalledTimes(1);
   });
-
-  describe('late joiner nudges', () => {
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it('nudges with URL after silent attach window without reopening the browser', async () => {
-      vi.useFakeTimers();
-      enableLazyOAuthTestEnv();
-      mockAuthorizationMetadataAndExchange();
-
-      const { session, resolveCallback } = createPendingOAuthSession();
-      vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue(session);
-      const openBrowserSpy = vi
-        .spyOn(openBrowserModule, 'openBrowser')
-        .mockResolvedValue(undefined);
-      const warnSpy = vi.spyOn(logger, 'warn');
-
-      const first = ensureLazyOAuthAuth(logger);
-      await vi.waitFor(() => expect(session.waitForCallback).toHaveBeenCalled());
-
-      vi.advanceTimersByTime(10_000);
-      const second = ensureLazyOAuthAuth(logger);
-      await vi.waitFor(() =>
-        expect(warnSpy).toHaveBeenCalledWith(
-          formatOAuthLoginPendingNudgeMessage(TEST_AUTHORIZATION_URL),
-          { authorizationUrl: TEST_AUTHORIZATION_URL },
-        ),
-      );
-      expect(openBrowserSpy).not.toHaveBeenCalled();
-
-      resolveCallback();
-      await Promise.all([first, second]);
-      expect(isLazyOAuthSessionReady()).toBe(true);
-    });
-
-    it('reopens the browser and nudges after the reopen threshold', async () => {
-      vi.useFakeTimers();
-      enableLazyOAuthTestEnv();
-      mockAuthorizationMetadataAndExchange();
-
-      const { session, resolveCallback } = createPendingOAuthSession();
-      vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue(session);
-      const openBrowserSpy = vi
-        .spyOn(openBrowserModule, 'openBrowser')
-        .mockResolvedValue(undefined);
-      const warnSpy = vi.spyOn(logger, 'warn');
-
-      const first = ensureLazyOAuthAuth(logger);
-      await vi.waitFor(() => expect(session.waitForCallback).toHaveBeenCalled());
-
-      vi.advanceTimersByTime(65_000);
-      const second = ensureLazyOAuthAuth(logger);
-      await vi.waitFor(() =>
-        expect(openBrowserSpy).toHaveBeenCalledWith(TEST_AUTHORIZATION_URL, logger),
-      );
-      expect(warnSpy).toHaveBeenCalledWith(
-        formatOAuthLoginPendingNudgeMessage(TEST_AUTHORIZATION_URL),
-        { authorizationUrl: TEST_AUTHORIZATION_URL },
-      );
-
-      resolveCallback();
-      await Promise.all([first, second]);
-      expect(isLazyOAuthSessionReady()).toBe(true);
-    });
-
-    it('silently attaches when authorizationUrl is not yet available', async () => {
-      vi.useFakeTimers();
-      enableLazyOAuthTestEnv();
-      mockAuthorizationMetadataAndExchange();
-
-      const { session, resolveCallback } = createPendingOAuthSession();
-      let resolveStartOAuthLogin: ((value: PendingOAuthSession) => void) | undefined;
-      const startOAuthLoginPromise = new Promise<PendingOAuthSession>((resolve) => {
-        resolveStartOAuthLogin = resolve;
-      });
-      vi.spyOn(oauthFlow, 'startOAuthLogin').mockReturnValue(startOAuthLoginPromise);
-      const warnSpy = vi.spyOn(logger, 'warn');
-
-      const first = ensureLazyOAuthAuth(logger);
-      vi.advanceTimersByTime(10_000);
-      const second = ensureLazyOAuthAuth(logger);
-
-      expect(warnSpy).not.toHaveBeenCalled();
-
-      resolveStartOAuthLogin!(session);
-      await vi.waitFor(() => expect(session.waitForCallback).toHaveBeenCalled());
-      resolveCallback();
-      await Promise.all([first, second]);
-    });
-
-    it('deduplicates URL nudges for multiple late joiners in the same open window', async () => {
-      vi.useFakeTimers();
-      enableLazyOAuthTestEnv();
-      mockAuthorizationMetadataAndExchange();
-
-      const { session, resolveCallback } = createPendingOAuthSession();
-      vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue(session);
-      const warnSpy = vi.spyOn(logger, 'warn');
-
-      const first = ensureLazyOAuthAuth(logger);
-      await vi.waitFor(() => expect(session.waitForCallback).toHaveBeenCalled());
-
-      vi.advanceTimersByTime(10_000);
-      const second = ensureLazyOAuthAuth(logger);
-      vi.advanceTimersByTime(5_000);
-      const third = ensureLazyOAuthAuth(logger);
-
-      await vi.waitFor(() => expect(warnSpy).toHaveBeenCalledTimes(1));
-
-      resolveCallback();
-      await Promise.all([first, second, third]);
-    });
-  });
 });
 
 describe('createLazyOAuth', () => {
@@ -476,6 +345,9 @@ describe('createLazyOAuth', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
+      requestSignInModule.SignInAnswer.Accepted,
+    );
     vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     vi.spyOn(logger, 'error').mockImplementation(() => undefined);
   });
