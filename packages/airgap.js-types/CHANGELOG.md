@@ -1,5 +1,11 @@
 # @transcend-io/airgap.js-types
 
+## 14.6.0
+
+### Minor Changes
+
+- ebf33a8: Add types for the new `consent-sync-error` airgap.js event. airgap.js will fire it when it cannot save consent to your sync endpoint. `airgap.addEventListener('consent-sync-error', ...)` gives a typed `detail` with the failure reason, HTTP status, the consent that failed to save, the attempt number, and whether retries are exhausted.
+
 ## 14.5.0
 
 ### Minor Changes
