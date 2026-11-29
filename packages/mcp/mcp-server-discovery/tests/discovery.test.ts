@@ -7,6 +7,8 @@ const EXPECTED_TOOL_NAMES = [
   'discovery_ner_extract',
   'discovery_list_scans',
   'discovery_list_plugins',
+  'discovery_list_results',
+  'discovery_write_results',
 ] as const;
 
 describe('Discovery Tools', () => {
@@ -38,9 +40,9 @@ describe('Discovery Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 4 tools with expected names', () => {
+  it('registers exactly 6 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(4);
+    expect(tools).toHaveLength(6);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/sdk",
-  "version": "3.2.0",
+  "version": "3.8.2",
   "description": "Transcend SDK — shared GraphQL/REST API clients and preference management utilities.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/sdk",
   "license": "Apache-2.0",
@@ -39,6 +39,7 @@
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/type-utils": "workspace:^",
     "@transcend-io/utils": "workspace:^",
+    "diff": "^9.0.0",
     "fp-ts": "^2.16.1",
     "got": "^15.0.0",
     "graphql": "^16.14.2",

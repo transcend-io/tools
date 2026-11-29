@@ -2,25 +2,27 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
+  createCollectedLogger,
   createGraphqlRequestClient,
   defineTool,
-  ErrorCode,
   ToolError,
   z,
   type ToolClients,
 } from '@transcend-io/mcp-server-base';
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import {
   DEFAULT_TRANSCEND_PULL_RESOURCES,
   pullTranscendConfiguration,
   serializeTranscendYaml,
   TR_PULL_RESOURCE_SCOPE_MAP,
-  TranscendPullResource,
 } from '@transcend-io/sdk';
 
 import { assertScopesAvailable } from '../helpers/assertScopesAvailable.js';
-import { createCollectedLogger } from '../helpers/collectingLogger.js';
 import { assertConfigFilePath } from '../helpers/configFilePath.js';
-import { parseResources } from '../helpers/resources.js';
+import {
+  parseConfigResourceAllowlistFromEnv,
+  resolvePullResourcesFromInput,
+} from '../helpers/configResourceAllowlist.js';
 import { countConfigSections, scopesForResources } from '../helpers/sections.js';
 import { parseTrackerStatuses } from '../helpers/trackerStatuses.js';
 
@@ -84,7 +86,12 @@ export function createConfigPullTool(clients: ToolClients) {
     category: 'Config',
     readOnly: false,
     requireLocalFilesystem: true,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: ConfigPullSchema,
     handler: async ({
       filePath,
@@ -101,17 +108,16 @@ export function createConfigPullTool(clients: ToolClients) {
       const target = assertConfigFilePath(filePath);
       if (existsSync(target) && !overwrite) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           `${target} already exists. Pass overwrite: true to replace it.`,
           false,
         );
       }
 
-      const resourcesToPull: TranscendPullResource[] = !resources
-        ? [...DEFAULT_TRANSCEND_PULL_RESOURCES]
-        : resources.includes('all')
-          ? Object.values(TranscendPullResource)
-          : parseResources(resources);
+      const resourcesToPull = resolvePullResourcesFromInput(
+        resources,
+        parseConfigResourceAllowlistFromEnv(),
+      );
 
       const requiredScopes = scopesForResources(resourcesToPull, TR_PULL_RESOURCE_SCOPE_MAP);
       assertScopesAvailable(clients.graphql, requiredScopes);

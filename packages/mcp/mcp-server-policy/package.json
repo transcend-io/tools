@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/mcp-server-policy",
-  "version": "0.2.9",
+  "version": "0.4.0",
   "description": "Transcend MCP Server — Policy Engine tools.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/mcp/mcp-server-policy",
   "license": "Apache-2.0",
@@ -39,6 +39,7 @@
   "dependencies": {
     "@transcend-io/mcp-server-base": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
+    "@transcend-io/sdk": "workspace:^",
     "@transcend-io/utils": "workspace:^",
     "fast-glob": "^3.2.12",
     "got": "^15.0.0"

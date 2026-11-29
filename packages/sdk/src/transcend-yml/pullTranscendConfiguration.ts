@@ -9,7 +9,7 @@ import {
   type ConsentThemeInput,
   type ConsentVariantInput,
 } from '@transcend-io/privacy-types';
-import type { Logger } from '@transcend-io/utils';
+import { mapSeries, type Logger } from '@transcend-io/utils';
 import { GraphQLClient } from 'graphql-request';
 import { flatten, groupBy, keyBy, mapValues } from 'lodash-es';
 
@@ -59,6 +59,7 @@ import {
   fetchAllDataSubjects,
   fetchEnrichedDataSilos,
   workflowConfigMatchKey,
+  pullWorkflowConfigAssociationFields,
   type AssessmentRule,
 } from '../index.js';
 import { buildDeletionDependenciesInput } from './buildDeletionDependencies.js';
@@ -83,6 +84,7 @@ import {
   DataCategoryInput,
   VendorInput,
   PolicyInput,
+  TemplateInput,
   IntlMessageInput,
   ActionItemInput,
   TeamInput,
@@ -99,6 +101,7 @@ import {
   ConsentPreferenceTopicOptionValue,
   type SiloDiscoveryResultInput,
 } from './codecs.js';
+import { pullDataSiloInventoryFields } from './dataSiloInventoryFields.js';
 import { TranscendPullResource } from './enums.js';
 
 export const DEFAULT_TRANSCEND_PULL_RESOURCES = [
@@ -414,6 +417,7 @@ export async function pullTranscendConfiguration(
         TEST: consentManager.testBundleURL,
         PRODUCTION: consentManager.bundleURL,
       },
+      reportOnly: consentManager.off,
       domains: consentManager.configuration.domains || undefined,
       partition: consentManager.configuration.partition || undefined,
       consentPrecedence: consentManager.configuration.consentPrecedence || undefined,
@@ -424,6 +428,7 @@ export async function pullTranscendConfiguration(
       signedIabAgreement: consentManager.configuration.signedIabAgreement || undefined,
       // TODO: https://transcend.height.app/T-23919 - reconsider simpler yml shape
       syncGroups: consentManager.configuration.syncGroups || undefined,
+      webhookUrl: consentManager.webhookUrl || undefined,
       theme: !consentManagerTheme
         ? undefined
         : {
@@ -866,6 +871,7 @@ export async function pullTranscendConfiguration(
         type,
         title,
         active,
+        subjectClass,
         adminDashboardDefaultSilentMode,
         supportsAuthorizedAgent,
         actions,
@@ -873,6 +879,7 @@ export async function pullTranscendConfiguration(
         type,
         title: title?.defaultMessage,
         active,
+        subjectClass,
         adminDashboardDefaultSilentMode,
         supportsAuthorizedAgent,
         actions: actions.map(({ type }) => type),
@@ -896,7 +903,7 @@ export async function pullTranscendConfiguration(
   if (messages.length > 0) {
     result.messages = messages.map(
       ({ id, defaultMessage, targetReactIntlId, description, translations }): IntlMessageInput => ({
-        id,
+        id: targetReactIntlId ?? id,
         defaultMessage,
         description,
         targetReactIntlId: targetReactIntlId || undefined,
@@ -929,6 +936,12 @@ export async function pullTranscendConfiguration(
       useNoReplyEmailAddress: privacyCenter.useNoReplyEmailAddress,
       useCustomEmailDomain: privacyCenter.useCustomEmailDomain,
       transformAccessReportJsonToCsv: privacyCenter.transformAccessReportJsonToCsv,
+      emailPrefix: privacyCenter.emailPrefix || undefined,
+      showCookieMaxAge: privacyCenter.showCookieMaxAge,
+      allowTrackingTechnologiesSiteFilter: privacyCenter.allowTrackingTechnologiesSiteFilter,
+      allowPartitionChange: privacyCenter.allowPartitionChange,
+      showPartition: privacyCenter.showPartition,
+      ...(Object.keys(privacyCenter.assets).length > 0 ? { assets: privacyCenter.assets } : {}),
       home: privacyCenter.home || undefined,
       expandSideMenuByDefault: privacyCenter.expandSideMenuByDefault,
       workflowsCustomFieldsRequired: privacyCenter.workflowsCustomFieldsRequired,
@@ -1053,6 +1066,9 @@ export async function pullTranscendConfiguration(
     result.actions = actions.map(
       ({
         type,
+        title,
+        description,
+        formItems,
         skipSecondaryIfNoFiles,
         skipDownloadableStep,
         requiresReview,
@@ -1061,6 +1077,28 @@ export async function pullTranscendConfiguration(
         waitingPeriod,
       }): ActionInput => ({
         type,
+        ...(title?.defaultMessage ? { title: title.defaultMessage } : {}),
+        ...(description?.defaultMessage ? { description: description.defaultMessage } : {}),
+        ...(formItems && formItems.length > 0
+          ? {
+              fileFormItems: formItems
+                .filter((item) => item.type === 'file')
+                .map((item) => ({
+                  internalName: item.name,
+                  label: item.label?.defaultMessage ?? item.name,
+                  ...(item.info?.defaultMessage ? { info: item.info.defaultMessage } : {}),
+                  isRequired: item.isRequired,
+                  index: item.index ?? 0,
+                  ...(item.acceptedMimeTypes && item.acceptedMimeTypes.length > 0
+                    ? { acceptedMimeTypes: item.acceptedMimeTypes }
+                    : {}),
+                  ...(item.maxFileSize ? { maxFileSize: item.maxFileSize } : {}),
+                  ...(item.maxFiles !== null && item.maxFiles !== undefined
+                    ? { maxFiles: item.maxFiles }
+                    : {}),
+                })),
+            }
+          : {}),
         ...(type === RequestAction.Erasure
           ? {
               skipSecondaryIfNoFiles,
@@ -1091,6 +1129,9 @@ export async function pullTranscendConfiguration(
         displayDescription,
         displayOrder,
         isUniqueOnPreferenceStore,
+        sqlPriority,
+        sqlVariable,
+        sqlLookupVariable,
       }): IdentifierInput => ({
         name,
         type,
@@ -1105,6 +1146,9 @@ export async function pullTranscendConfiguration(
         displayDescription: displayDescription?.defaultMessage,
         displayOrder,
         isUniqueOnPreferenceStore,
+        ...(sqlPriority !== null && sqlPriority !== undefined ? { sqlPriority } : {}),
+        ...(sqlVariable ? { 'sql-variable': sqlVariable } : {}),
+        ...(sqlLookupVariable ? { 'sql-lookup-variable': sqlLookupVariable } : {}),
       }),
     );
   }
@@ -1254,6 +1298,7 @@ export async function pullTranscendConfiguration(
         trackingType,
         service,
         status,
+        isJunk,
         owners,
         teams,
         attributeValues,
@@ -1263,6 +1308,8 @@ export async function pullTranscendConfiguration(
         description: description || undefined,
         trackingPurposes: trackingType,
         status,
+        // Only emit isJunk when true, so yml files stay unchanged for regular rows
+        isJunk: isJunk ? true : undefined,
         service: service?.integrationName,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
@@ -1284,6 +1331,7 @@ export async function pullTranscendConfiguration(
         trackingPurposes,
         service,
         status,
+        isJunk,
         owners,
         teams,
         attributeValues,
@@ -1293,6 +1341,8 @@ export async function pullTranscendConfiguration(
         description: description || undefined,
         trackingPurposes,
         status,
+        // Only emit isJunk when true, so yml files stay unchanged for regular rows
+        isJunk: isJunk ? true : undefined,
         service: service?.integrationName,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
@@ -1307,10 +1357,20 @@ export async function pullTranscendConfiguration(
   // Save consent sites
   if (consentSites.length > 0 && resources.includes(TranscendPullResource.ConsentSites)) {
     result['consent-sites'] = consentSites.map(
-      ({ host, site, description, owners, teams, attributeValues }): ConsentSiteInput => ({
+      ({
+        host,
+        site,
+        description,
+        includeInMetadata,
+        owners,
+        teams,
+        attributeValues,
+      }): ConsentSiteInput => ({
         host,
         site,
         description: description || undefined,
+        // Only emit includeInMetadata when true, so hosts that opt out stay unchanged
+        includeInMetadata: includeInMetadata ? true : undefined,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
         attributes:
@@ -1400,8 +1460,12 @@ export async function pullTranscendConfiguration(
   }
 
   if (workflowConfigs.length > 0 && resources.includes(TranscendPullResource.WorkflowConfigs)) {
-    const pulledWorkflowConfigs = workflowConfigs.map(
-      (config): WorkflowConfigInput => ({
+    const pulledWorkflowConfigs = await mapSeries(workflowConfigs, async (config) => {
+      const associationFields = await pullWorkflowConfigAssociationFields(client, config.id, {
+        pageSize,
+        logger,
+      });
+      return {
         title: config.title.defaultMessage,
         'action-type': config.action.type,
         ...(config.internalName ? { 'internal-name': config.internalName } : {}),
@@ -1426,8 +1490,9 @@ export async function pullTranscendConfiguration(
               ),
             }
           : {}),
-      }),
-    );
+        ...associationFields,
+      } satisfies WorkflowConfigInput;
+    });
     // TODO: https://linear.app/transcend/issue/WAL-10312 - remove once internalName is unique in DB
     const configsByMatchKey = groupBy(workflowConfigs, workflowConfigMatchKey);
     for (const configs of Object.values(configsByMatchKey)) {
@@ -1511,7 +1576,14 @@ export async function pullTranscendConfiguration(
     templates.length > 0 &&
     resources.includes(TranscendPullResource.Templates)
   ) {
-    result.templates = templates.map(({ title }) => ({ title }));
+    result.templates = templates.map(
+      ({ title, subject, template, type }): TemplateInput => ({
+        title,
+        subject: subject.defaultMessage,
+        body: template.defaultMessage,
+        type,
+      }),
+    );
   }
 
   // Save preflight checks (API still returns them as enrichers)
@@ -1532,6 +1604,9 @@ export async function pullTranscendConfiguration(
         transitionRequestStatus,
         phoneNumbers,
         regionList,
+        databaseName,
+        sqlQuery,
+        dataSilo,
       }): EnricherInput => ({
         title,
         description: description || undefined,
@@ -1548,6 +1623,9 @@ export async function pullTranscendConfiguration(
         phoneNumbers: phoneNumbers && phoneNumbers.length > 0 ? phoneNumbers : undefined,
         regionList: regionList && regionList.length > 0 ? regionList : undefined,
         'data-subjects': dataSubjects.map(({ type }) => type),
+        ...(dataSilo?.title ? { 'data-silo-title': dataSilo.title } : {}),
+        ...(sqlQuery ? { 'sql-query': sqlQuery } : {}),
+        ...(databaseName ? { 'database-name': databaseName } : {}),
       }),
     );
   }
@@ -1556,87 +1634,59 @@ export async function pullTranscendConfiguration(
   if (dataSilos.length > 0 && resources.includes(TranscendPullResource.DataSilos)) {
     const indexedDataSubjects = keyBy(dataSubjects, 'type');
     result['data-silos'] = dataSilos.map(
-      ([
-        {
-          title,
-          description,
-          url,
-          type,
-          outerType,
-          apiKeys,
-          notifyEmailAddress,
-          identifiers,
-          dependentDataSilos,
-          dependedOnDataSilosPerWorkflow,
-          owners,
-          country,
-          countrySubDivision,
-          teams,
-          subjectBlocklist,
-          isLive,
-          promptAVendorEmailSendFrequency,
-          promptAVendorEmailSendType,
-          promptAVendorEmailIncludeIdentifiersAttachment,
-          promptAVendorEmailCompletionLinkType,
-          manualWorkRetryFrequency,
-          catalog,
-          attributeValues,
-          discoveredBy,
-          businessEntities,
-          sombra,
-        },
-        dataPoints,
-      ]): DataSiloInput => ({
-        title,
-        description,
-        integrationName: type,
-        'outer-type': outerType || undefined,
-        url: url || undefined,
-        'api-key-title': apiKeys[0]?.title,
-        'sombra-id': sombra?.id || undefined,
-        'identity-keys': identifiers
+      ([silo, dataPoints]): DataSiloInput => ({
+        title: silo.title,
+        description: silo.description,
+        integrationName: silo.type,
+        'outer-type': silo.outerType || undefined,
+        url: silo.url || undefined,
+        'api-key-title': silo.apiKeys[0]?.title,
+        'sombra-id': silo.sombra?.id || undefined,
+        'identity-keys': silo.identifiers
           .filter(({ isConnected }) => isConnected)
           .map(({ name }) => name),
         ...buildDeletionDependenciesInput({
-          dependentDataSilos,
-          dependedOnDataSilosPerWorkflow,
+          dependentDataSilos: silo.dependentDataSilos,
+          dependedOnDataSilosPerWorkflow: silo.dependedOnDataSilosPerWorkflow,
         }),
-        ...(owners.length > 0 ? { owners: owners.map(({ email }) => email) } : {}),
-        ...(teams.length > 0 ? { teams: teams.map(({ name }) => name) } : {}),
-        ...(discoveredBy.length > 0
-          ? { discoveredBy: discoveredBy.map(({ title }) => title) }
+        ...(silo.owners.length > 0 ? { owners: silo.owners.map(({ email }) => email) } : {}),
+        ...(silo.teams.length > 0 ? { teams: silo.teams.map(({ name }) => name) } : {}),
+        ...(silo.discoveredBy.length > 0
+          ? { discoveredBy: silo.discoveredBy.map(({ title }) => title) }
           : {}),
-        ...(businessEntities.length > 0
+        ...(silo.businessEntities.length > 0
           ? {
-              businessEntityTitles: businessEntities.map(({ title }) => title),
+              businessEntityTitles: silo.businessEntities.map(({ title }) => title),
             }
           : {}),
-        country: country || undefined,
-        countrySubDivision: countrySubDivision || undefined,
-        disabled: !isLive,
+        country: silo.country || undefined,
+        countrySubDivision: silo.countrySubDivision || undefined,
+        disabled: !silo.isLive,
         'data-subjects':
-          subjectBlocklist.length > 0
+          silo.subjectBlocklist.length > 0
             ? convertToDataSubjectAllowlist(
-                subjectBlocklist.map(({ type }) => type),
+                silo.subjectBlocklist.map(({ type }) => type),
                 indexedDataSubjects,
               )
             : undefined,
-        ...(catalog.hasAvcFunctionality
+        ...(silo.catalog.hasAvcFunctionality
           ? {
               'email-settings': {
-                'notify-email-address': notifyEmailAddress || undefined,
-                'send-frequency': promptAVendorEmailSendFrequency,
-                'send-type': promptAVendorEmailSendType,
-                'include-identifiers-attachment': promptAVendorEmailIncludeIdentifiersAttachment,
-                'completion-link-type': promptAVendorEmailCompletionLinkType,
-                'manual-work-retry-frequency': manualWorkRetryFrequency,
+                'notify-email-address': silo.notifyEmailAddress || undefined,
+                'send-frequency': silo.promptAVendorEmailSendFrequency,
+                'send-type': silo.promptAVendorEmailSendType,
+                'include-identifiers-attachment':
+                  silo.promptAVendorEmailIncludeIdentifiersAttachment,
+                'completion-link-type': silo.promptAVendorEmailCompletionLinkType,
+                'manual-work-retry-frequency': silo.manualWorkRetryFrequency,
               },
             }
           : {}),
         attributes:
-          attributeValues !== undefined && attributeValues.length > 0
-            ? formatAttributeValues(attributeValues)
+          silo.attributeValues !== undefined && silo.attributeValues.length > 0
+            ? formatAttributeValues(silo.attributeValues)
             : undefined,
+        ...pullDataSiloInventoryFields(silo),
 
         datapoints: dataPoints
           .map(

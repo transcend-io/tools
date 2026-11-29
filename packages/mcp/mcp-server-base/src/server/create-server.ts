@@ -2,8 +2,12 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
 import type { AuthCredentials } from '../auth.js';
 import { SimpleLogger, TranscendGraphQLBase } from '../clients/graphql/base.js';
-import { resolveStdioStartupAuth } from '../oauth/resolve-stdio-auth.js';
-import { configureOAuthScopes } from '../oauth/scopes.js';
+import { runOAuthLoginCommand } from '../oauth/login-command.js';
+import {
+  resolveStdioStartupAuth,
+  resolveStdioStartupAuthOptional,
+} from '../oauth/resolve-stdio-auth.js';
+import { configureOAuthScopes, mergeOAuthScopes } from '../oauth/scopes.js';
 import type { PromptDefinition } from '../prompts/types.js';
 import type { ToolClients, ToolDefinition } from '../tools/types.js';
 import { buildMcpServer } from './build-server.js';
@@ -33,6 +37,11 @@ export interface CreateClientsArgs {
    * Sent as `X-Sombra-Authorization` when present.
    */
   sombraCustomerKey?: string;
+  /**
+   * True when Transcend hosts this server. The REST client must then refuse
+   * organizations that self-host Sombra, whose data stays end-to-end encrypted.
+   */
+  requireMultiTenantSombra: boolean;
   /** Transcend GraphQL API URL */
   graphqlUrl: string;
   /** Resolved admin-dashboard URL for deep links */
@@ -45,7 +54,8 @@ export interface MCPServerOptions {
   /** Server version */
   version: string;
   /**
-   * When false, starts without API key or OAuth and skips OAuth client verification at startup.
+   * When false, startup does not require credentials, but optional env auth is still resolved
+   * for signed-in tools. OAuth client verification still runs when OAuth env vars are set.
    * Per-call auth is controlled per tool via {@link ToolDefinition.requireAuth}. Default true.
    */
   requireStartupAuth?: boolean;
@@ -74,6 +84,7 @@ function buildClients(
     rest: createTranscendRestClient(args.auth, graphql, {
       sombraUrl: args.sombraUrl,
       sombraCustomerKey: args.sombraCustomerKey,
+      requireMultiTenantSombra: args.requireMultiTenantSombra,
     }),
     graphql,
     dashboardUrl: args.dashboardUrl,
@@ -83,11 +94,20 @@ function buildClients(
 /**
  * Bootstraps a Transcend MCP server using either stdio or HTTP transport.
  *
+ * A first argument of `status` or `logout` manages the saved OAuth login instead
+ * of starting the server.
+ *
  * Transport is selected via `--transport stdio|http` CLI flag (default: stdio).
  * In HTTP mode, each client session gets its own Server and transport instance,
  * authenticated via session cookie or API key header.
  */
 export async function createMCPServer(options: MCPServerOptions): Promise<void> {
+  const loginCommandExitCode = await runOAuthLoginCommand();
+  if (loginCommandExitCode !== undefined) {
+    process.exitCode = loginCommandExitCode;
+    return;
+  }
+
   const requireStartupAuth = options.requireStartupAuth !== false;
   configureOAuthScopes(options.oauthScopes);
 
@@ -104,6 +124,8 @@ export async function createMCPServer(options: MCPServerOptions): Promise<void> 
       {
         name: options.name,
         version: options.version,
+        authorizationServerUrl: graphqlUrl,
+        scopesSupported: mergeOAuthScopes(options.oauthScopes),
         createServer: async (auth) => {
           logger.info('Creating MCP server for new HTTP session...', {
             sombraUrl: sombraUrl ?? '(lazy GraphQL resolve)',
@@ -113,7 +135,14 @@ export async function createMCPServer(options: MCPServerOptions): Promise<void> 
             hasSombraCustomerKey: Boolean(sombraCustomerKey),
           });
           const clients = buildClients(
-            { auth, sombraUrl, sombraCustomerKey, graphqlUrl, dashboardUrl },
+            {
+              auth,
+              sombraUrl,
+              sombraCustomerKey,
+              requireMultiTenantSombra: Boolean(config.publicUrl),
+              graphqlUrl,
+              dashboardUrl,
+            },
             options.createClients,
           );
           const tools = options.getTools(clients);
@@ -134,9 +163,16 @@ export async function createMCPServer(options: MCPServerOptions): Promise<void> 
   }
 
   // stdio mode — single process, single Server
-  const auth = requireStartupAuth ? resolveStdioStartupAuth() : null;
+  const auth = requireStartupAuth ? resolveStdioStartupAuth() : resolveStdioStartupAuthOptional();
   const clients = buildClients(
-    { auth, sombraUrl, sombraCustomerKey, graphqlUrl, dashboardUrl },
+    {
+      auth,
+      sombraUrl,
+      sombraCustomerKey,
+      requireMultiTenantSombra: false,
+      graphqlUrl,
+      dashboardUrl,
+    },
     options.createClients,
   );
   const tools = options.getTools(clients);

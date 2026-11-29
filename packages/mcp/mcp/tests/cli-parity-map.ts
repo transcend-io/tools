@@ -30,7 +30,10 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['inventory_list_data_silos', 'inventory_get_data_silo'],
     write: ['inventory_write_data_silo'],
   },
-  [TranscendPullResource.Enrichers]: { read: [], write: [] },
+  [TranscendPullResource.Enrichers]: {
+    read: ['dsr_list_enrichers'],
+    write: ['dsr_write_enrichers'],
+  },
   [TranscendPullResource.DataFlows]: {
     read: ['consent_list_data_flows'],
     write: ['consent_update_data_flows'],
@@ -43,7 +46,7 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['inventory_list_processing_activities'],
     write: ['inventory_write_processing_activities'],
   },
-  [TranscendPullResource.Actions]: { read: [], write: [] },
+  [TranscendPullResource.Actions]: { read: ['dsr_list_actions'], write: ['dsr_write_actions'] },
   [TranscendPullResource.DataSubjects]: {
     read: ['inventory_list_data_subjects'],
     write: ['inventory_write_data_subjects'],
@@ -60,8 +63,14 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['consent_list_sites'],
     write: ['consent_write_sites'],
   },
-  [TranscendPullResource.ConsentManager]: { read: ['consent_list_airgap_bundles'], write: [] },
-  [TranscendPullResource.Partitions]: { read: ['preferences_list_partitions'], write: [] },
+  [TranscendPullResource.ConsentManager]: {
+    read: ['consent_list_airgap_bundles'],
+    write: ['consent_write_consent_manager'],
+  },
+  [TranscendPullResource.Partitions]: {
+    read: ['preferences_list_partitions'],
+    write: ['preferences_write_partitions'],
+  },
   [TranscendPullResource.Vendors]: {
     read: ['inventory_list_vendors'],
     write: ['inventory_write_vendor'],
@@ -74,12 +83,27 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['inventory_list_processing_purposes'],
     write: ['inventory_write_processing_purpose'],
   },
-  [TranscendPullResource.ActionItems]: { read: [], write: [] },
-  [TranscendPullResource.ActionItemCollections]: { read: [], write: [] },
-  [TranscendPullResource.Teams]: { read: ['admin_list_teams'], write: [] },
-  [TranscendPullResource.PrivacyCenters]: { read: ['admin_get_privacy_center'], write: [] },
-  [TranscendPullResource.Policies]: { read: [], write: [] },
-  [TranscendPullResource.Messages]: { read: [], write: [] },
+  [TranscendPullResource.ActionItems]: {
+    read: ['admin_list_action_items'],
+    write: ['admin_write_action_items'],
+  },
+  [TranscendPullResource.ActionItemCollections]: {
+    read: ['admin_list_action_item_collections'],
+    write: ['admin_write_action_item_collections'],
+  },
+  [TranscendPullResource.Teams]: { read: ['admin_list_teams'], write: ['admin_write_teams'] },
+  [TranscendPullResource.PrivacyCenters]: {
+    read: ['privacy_center_get'],
+    write: ['privacy_center_write'],
+  },
+  [TranscendPullResource.Policies]: {
+    read: ['privacy_center_list_policies'],
+    write: ['privacy_center_write_policies'],
+  },
+  [TranscendPullResource.Messages]: {
+    read: ['privacy_center_list_intl_messages'],
+    write: ['privacy_center_write_intl_messages'],
+  },
   [TranscendPullResource.Assessments]: {
     read: ['assessments_list', 'assessments_get'],
     write: ['assessments_create', 'assessments_update'],
@@ -88,46 +112,28 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['assessments_list_templates'],
     write: ['assessments_create_template'],
   },
-  [TranscendPullResource.Purposes]: { read: ['consent_list_purposes'], write: [] },
-  [TranscendPullResource.PreferenceOptions]: { read: [], write: [] },
-  [TranscendPullResource.SystemDiscovery]: { read: [], write: [] },
-  [TranscendPullResource.PreferenceWorkflowConfigs]: { read: [], write: [] },
-  // `workflows_update_config` edits title, subtitle and description only. The CLI
-  // push also creates configs and sets their steps.
+  [TranscendPullResource.Purposes]: {
+    read: ['consent_list_purposes'],
+    write: ['consent_write_purposes'],
+  },
+  [TranscendPullResource.PreferenceOptions]: {
+    read: ['preferences_list_option_values'],
+    write: ['preferences_write_option_values'],
+  },
+  [TranscendPullResource.SystemDiscovery]: {
+    read: ['discovery_list_results'],
+    write: ['discovery_write_results'],
+  },
+  [TranscendPullResource.PreferenceWorkflowConfigs]: {
+    read: ['preferences_list_workflow_configs'],
+    write: ['preferences_write_workflow_configs'],
+  },
+  // `workflows_update_config` edits title, subtitle and description only.
+  // `workflows_write_configs` runs the full `workflow-configs` inventory push path.
   [TranscendPullResource.WorkflowConfigs]: {
     read: ['workflows_list'],
-    write: ['workflows_update_config'],
+    write: ['workflows_update_config', 'workflows_write_configs'],
   },
-};
-
-/** Direction of a gap. */
-export interface SectionGap {
-  /** No direct read tool yet. */
-  read?: true;
-  /** No direct write tool yet. */
-  write?: true;
-}
-
-/**
- * Sections still missing a direct tool. Each PR that adds a tool removes its
- * entry. The parity test fails on an entry that is no longer true, so this list
- * only shrinks.
- */
-export const PENDING_GAPS: Partial<Record<TranscendPullResource, SectionGap>> = {
-  [TranscendPullResource.Enrichers]: { read: true, write: true },
-  [TranscendPullResource.Actions]: { read: true, write: true },
-  [TranscendPullResource.ConsentManager]: { write: true },
-  [TranscendPullResource.Partitions]: { write: true },
-  [TranscendPullResource.ActionItems]: { read: true, write: true },
-  [TranscendPullResource.ActionItemCollections]: { read: true, write: true },
-  [TranscendPullResource.Teams]: { write: true },
-  [TranscendPullResource.PrivacyCenters]: { write: true },
-  [TranscendPullResource.Policies]: { read: true, write: true },
-  [TranscendPullResource.Messages]: { read: true, write: true },
-  [TranscendPullResource.Purposes]: { write: true },
-  [TranscendPullResource.PreferenceOptions]: { read: true, write: true },
-  [TranscendPullResource.SystemDiscovery]: { read: true, write: true },
-  [TranscendPullResource.PreferenceWorkflowConfigs]: { read: true, write: true },
 };
 
 /**

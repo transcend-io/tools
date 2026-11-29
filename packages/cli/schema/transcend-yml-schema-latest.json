@@ -333,19 +333,42 @@
     "templates": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": ["title"],
-        "properties": {
-          "title": {
-            "type": "string"
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["EMAIL", "TEXT"]
+              },
+              "product": {
+                "type": "string",
+                "enum": ["DSR", "ASSESSMENT", "ROPA"]
+              }
+            }
           }
-        }
+        ]
       }
     },
     "preflights": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/intersection-e113c8"
+        "$ref": "#/definitions/intersection-1skanjm"
       },
       "description": "Preflight check definitions (identity enrichment, fraud checks, etc.) run before privacy request workflows."
     },
@@ -662,6 +685,10 @@
               "active": {
                 "type": "boolean"
               },
+              "subjectClass": {
+                "type": "string",
+                "enum": ["END_USER", "EMPLOYEE", "BUSINESS_CONTACT", "OTHER"]
+              },
               "title": {
                 "type": "string"
               },
@@ -698,6 +725,57 @@
           {
             "type": "object",
             "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "fileFormItems": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": ["internalName", "label", "isRequired", "index"],
+                      "properties": {
+                        "internalName": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "isRequired": {
+                          "type": "boolean"
+                        },
+                        "index": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "info": {
+                          "type": "string"
+                        },
+                        "acceptedMimeTypes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "maxFileSize": {
+                          "type": "string"
+                        },
+                        "maxFiles": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
               "skipSecondaryIfNoFiles": {
                 "type": "boolean"
               },
@@ -788,6 +866,15 @@
               },
               "isUniqueOnPreferenceStore": {
                 "type": "boolean"
+              },
+              "sqlPriority": {
+                "type": "number"
+              },
+              "sql-variable": {
+                "type": "string"
+              },
+              "sql-lookup-variable": {
+                "type": "string"
               }
             }
           }
@@ -1186,6 +1273,82 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "vendor-title": {
+                "type": "string"
+              },
+              "contactName": {
+                "type": "string"
+              },
+              "contactEmail": {
+                "type": "string"
+              },
+              "websiteUrl": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "dataRetentionNote": {
+                "type": "string"
+              },
+              "dsrProcessingDocumentation": {
+                "type": "string"
+              },
+              "dataProcessingAgreementLink": {
+                "type": "string"
+              },
+              "dataProcessingAgreementStatus": {
+                "type": "string",
+                "enum": ["ONLINE_DPA", "CUSTOM_DPA", "REQUIRES_UPDATE", "NOT_REQUIRED", "MISSING"]
+              },
+              "notifyWebhookUrl": {
+                "type": "string"
+              },
+              "isPausedForDsrs": {
+                "type": "boolean"
+              },
+              "skipSecondaryIfNoFiles": {
+                "type": "boolean"
+              },
+              "allowDsrProcessingStartTime": {
+                "type": "string"
+              },
+              "allowDsrProcessingEndTime": {
+                "type": "string"
+              },
+              "customSiloConnectionStrategy": {
+                "type": "string",
+                "enum": ["WEBHOOK", "CUSTOM_FUNCTION"]
+              },
+              "recommendedForConsent": {
+                "type": "string",
+                "enum": [
+                  "REGULATED",
+                  "PARTIALLY_REGULATED",
+                  "DETECTED",
+                  "PENDING_REGULATION",
+                  "VERY_LIKELY",
+                  "POSSIBLE",
+                  "NOT_RECOMMENDED",
+                  "UNDETERMINED"
+                ]
+              },
+              "recommendedForPrivacy": {
+                "type": "string",
+                "enum": [
+                  "CONNECTED",
+                  "PENDING_CONNECTION",
+                  "VERY_LIKELY",
+                  "LIKELY",
+                  "POSSIBLE",
+                  "NOT_RECOMMENDED",
+                  "UNDETERMINED"
+                ]
+              },
+              "hasPersonalData": {
+                "type": "string",
+                "enum": ["YES", "LIKELY", "UNLIKELY", "NO", "UNSPECIFIED"]
               }
             }
           }
@@ -1227,6 +1390,9 @@
               "status": {
                 "type": "string",
                 "enum": ["LIVE", "NEEDS_REVIEW"]
+              },
+              "isJunk": {
+                "type": "boolean"
               },
               "owners": {
                 "type": "array",
@@ -1286,6 +1452,9 @@
                 "type": "string",
                 "enum": ["LIVE", "NEEDS_REVIEW"]
               },
+              "isJunk": {
+                "type": "boolean"
+              },
               "owners": {
                 "type": "array",
                 "items": {
@@ -1330,6 +1499,9 @@
               },
               "description": {
                 "type": "string"
+              },
+              "includeInMetadata": {
+                "type": "boolean"
               },
               "owners": {
                 "type": "array",
@@ -2387,6 +2559,18 @@
               }
             ]
           }
+        },
+        "webhookUrl": {
+          "type": "string"
+        },
+        "webhookHeaders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/intersection-xgvhyu"
+          }
+        },
+        "reportOnly": {
+          "type": "boolean"
         }
       }
     },
@@ -2446,6 +2630,44 @@
         },
         "transformAccessReportJsonToCsv": {
           "type": "boolean"
+        },
+        "emailPrefix": {
+          "type": "string"
+        },
+        "showCookieMaxAge": {
+          "type": "boolean"
+        },
+        "allowTrackingTechnologiesSiteFilter": {
+          "type": "boolean"
+        },
+        "allowPartitionChange": {
+          "type": "boolean"
+        },
+        "showPartition": {
+          "type": "boolean"
+        },
+        "assets": {
+          "type": "object",
+          "properties": {
+            "logo": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "favicon": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "logoOnSolid": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "logoOnFooter": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "hero": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "widgetBg": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            }
+          }
         },
         "home": {
           "type": "string"
@@ -3903,6 +4125,24 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "data-silo-titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "preflight-titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "input-identifiers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -3932,7 +4172,7 @@
         }
       }
     },
-    "intersection-e113c8": {
+    "intersection-1skanjm": {
       "allOf": [
         {
           "type": "object",
@@ -4022,6 +4262,15 @@
               "items": {
                 "$ref": "#/definitions/RequestAction"
               }
+            },
+            "data-silo-title": {
+              "type": "string"
+            },
+            "sql-query": {
+              "type": "string"
+            },
+            "database-name": {
+              "type": "string"
             }
           }
         }
@@ -9801,6 +10050,20 @@
         "eu-ES",
         "gl-ES"
       ]
+    },
+    "partial-1x6tpke": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "src": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        }
+      }
     },
     "intersection-zb9v3p": {
       "allOf": [

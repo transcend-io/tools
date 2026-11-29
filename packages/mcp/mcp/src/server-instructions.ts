@@ -7,4 +7,10 @@ export const UMBRELLA_DOCS_SERVER_INSTRUCTIONS =
   'returns only a preview from docs_fetch unless the caller is signed in; the preview text ' +
   'says how to sign in, so pass that on instead of guessing the article. ' +
   'API tools return data from the signed-in organization; they do not replace product ' +
-  'documentation.';
+  'documentation. For transcend.yml push previews, call config_diff and paste its diff ' +
+  'before config_push.';
+
+/** Instructions when docs tools are omitted via {@link TRANSCEND_MCP_SERVERS}. */
+export const UMBRELLA_SERVER_INSTRUCTIONS =
+  'API tools return data from the signed-in organization. For transcend.yml push previews, call ' +
+  'config_diff and paste its diff before config_push.';

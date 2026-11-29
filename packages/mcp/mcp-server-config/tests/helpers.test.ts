@@ -1,20 +1,22 @@
 import {
+  CollectedLogLevel,
   configureOAuthScopes,
-  ErrorCode,
+  createCollectedLogger,
   resetConfiguredOAuthScopes,
   ToolError,
   TranscendGraphQLBase,
 } from '@transcend-io/mcp-server-base';
-import { ScopeName } from '@transcend-io/privacy-types';
+import { McpToolErrorCode, ScopeName } from '@transcend-io/privacy-types';
 import {
   TR_PULL_RESOURCE_SCOPE_MAP,
   TranscendPullResource,
+  getMcpServerOAuthScopes,
+  TranscendMcpServer,
   type TranscendInput,
 } from '@transcend-io/sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { assertScopesAvailable } from '../src/helpers/assertScopesAvailable.js';
-import { CollectedLogLevel, createCollectedLogger } from '../src/helpers/collectingLogger.js';
 import { assertConfigFilePath } from '../src/helpers/configFilePath.js';
 import {
   countConfigSections,
@@ -22,7 +24,8 @@ import {
   scopesForResources,
   stripEmptyConfigSections,
 } from '../src/helpers/sections.js';
-import { CONFIG_OAUTH_SCOPES } from '../src/scopes.js';
+
+const CONFIG_OAUTH_SCOPES = getMcpServerOAuthScopes(TranscendMcpServer.Config);
 
 describe('assertConfigFilePath', () => {
   it('accepts absolute yaml paths', () => {
@@ -116,7 +119,7 @@ describe('assertScopesAvailable', () => {
     }
 
     expect(caught).toBeInstanceOf(ToolError);
-    expect((caught as ToolError).code).toBe(ErrorCode.PERMISSION_ERROR);
+    expect((caught as ToolError).code).toBe(McpToolErrorCode.PermissionError);
     expect((caught as ToolError).details).toEqual({ missingScopes: [ScopeName.ManageDataMap] });
   });
 

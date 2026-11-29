@@ -1,7 +1,8 @@
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SimpleLogger } from '../src/clients/graphql/base.js';
-import { ErrorCode, ToolError } from '../src/errors.js';
+import { ToolError } from '../src/errors.js';
 import { resetOAuthClientState } from '../src/oauth/client-registry.js';
 import { setResolvedOAuthIssuer, setResolvedTranscendApiUrl } from '../src/oauth/config.js';
 import {
@@ -9,7 +10,9 @@ import {
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
   formatOAuthLoginPendingNudgeMessage,
 } from '../src/oauth/constants.js';
+import { createMemoryCredentialStore } from '../src/oauth/credential-store/memory-store.js';
 import {
+  createLazyOAuth,
   ensureLazyOAuthAuth,
   getLazyOAuthCredentials,
   getStoredAuthorizationGrant,
@@ -19,11 +22,13 @@ import {
 import * as metadata from '../src/oauth/metadata.js';
 import * as oauthFlow from '../src/oauth/oauth-flow.js';
 import * as openBrowserModule from '../src/oauth/open-browser.js';
+import { configureOAuthScopes, resetConfiguredOAuthScopes } from '../src/oauth/scopes.js';
 import * as tokenExchange from '../src/oauth/token-exchange.js';
 import * as tokenManager from '../src/oauth/token-manager.js';
 import * as tokenRefresh from '../src/oauth/token-refresh.js';
 import { storedTokensFromTokenResponse } from '../src/oauth/token-store.js';
 import type { PendingOAuthSession } from '../src/oauth/types.js';
+import { createFakeAuthorizationServer } from './helpers/fake-authorization-server.js';
 
 describe('ensureLazyOAuthAuth', () => {
   const logger = new SimpleLogger();
@@ -34,14 +39,17 @@ describe('ensureLazyOAuthAuth', () => {
   const originalClientId = process.env.TRANSCEND_OAUTH_CLIENT_ID;
   const originalClientSecret = process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
+  const originalCredentialStore = process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
 
   function enableLazyOAuthTestEnv(): void {
     process.env.TRANSCEND_OAUTH_ISSUER = 'https://yo.com:4001';
     process.env.TRANSCEND_OAUTH_CLIENT_ID = 'client-abc';
     process.env.TRANSCEND_OAUTH_CLIENT_SECRET = 'secret';
     process.env.TRANSCEND_OAUTH_REDIRECT_PORT = '4567';
+    process.env.TRANSCEND_MCP_CREDENTIAL_STORE = 'memory';
     setResolvedOAuthIssuer('https://yo.com:4001');
     setResolvedTranscendApiUrl('https://yo.com:4001');
+    configureOAuthScopes(['ViewRequests', 'offline_access']);
   }
 
   function mockAuthorizationMetadataAndExchange(): void {
@@ -55,7 +63,7 @@ describe('ensureLazyOAuthAuth', () => {
       storedTokensFromTokenResponse({
         response: { access_token: 'access', expires_in: 3600 },
         issuer: 'https://yo.com:4001',
-        clientId: 'client',
+        clientId: 'client-abc',
       }),
     );
   }
@@ -76,7 +84,7 @@ describe('ensureLazyOAuthAuth', () => {
       session: {
         authorizationUrl: TEST_AUTHORIZATION_URL,
         redirectUri: 'http://127.0.0.1:1/callback',
-        clientId: 'client',
+        clientId: 'client-abc',
         codeVerifier: 'verifier',
         waitForCallback,
         close,
@@ -88,17 +96,20 @@ describe('ensureLazyOAuthAuth', () => {
   beforeEach(() => {
     resetLazyOAuthState();
     resetOAuthClientState();
+    resetConfiguredOAuthScopes();
     vi.restoreAllMocks();
     delete process.env.TRANSCEND_API_KEY;
     delete process.env.TRANSCEND_OAUTH_ISSUER;
     delete process.env.TRANSCEND_OAUTH_CLIENT_ID;
     delete process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
     delete process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
+    delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
   });
 
   afterEach(() => {
     resetLazyOAuthState();
     resetOAuthClientState();
+    resetConfiguredOAuthScopes();
     if (originalApiKey === undefined) delete process.env.TRANSCEND_API_KEY;
     else process.env.TRANSCEND_API_KEY = originalApiKey;
 
@@ -113,6 +124,9 @@ describe('ensureLazyOAuthAuth', () => {
 
     if (originalRedirectPort === undefined) delete process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
     else process.env.TRANSCEND_OAUTH_REDIRECT_PORT = originalRedirectPort;
+
+    if (originalCredentialStore === undefined) delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
+    else process.env.TRANSCEND_MCP_CREDENTIAL_STORE = originalCredentialStore;
   });
 
   it('no-ops when OAuth mode is disabled', async () => {
@@ -131,7 +145,7 @@ describe('ensureLazyOAuthAuth', () => {
         expires_in: 60,
       },
       issuer: 'https://yo.com:4001',
-      clientId: 'client',
+      clientId: 'client-abc',
       nowMs: now,
     });
     tokenManager.setActiveStoredOAuthTokens(expired);
@@ -150,7 +164,7 @@ describe('ensureLazyOAuthAuth', () => {
           expires_in: 3600,
         },
         issuer: 'https://yo.com:4001',
-        clientId: 'client',
+        clientId: 'client-abc',
         nowMs: expired.expiresAt + 1,
       }),
     );
@@ -177,7 +191,7 @@ describe('ensureLazyOAuthAuth', () => {
           expires_in: 3600,
         },
         issuer: 'https://yo.com:4001',
-        clientId: 'client',
+        clientId: 'client-abc',
         nowMs: now,
       }),
     );
@@ -202,7 +216,7 @@ describe('ensureLazyOAuthAuth', () => {
     const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
       authorizationUrl: TEST_AUTHORIZATION_URL,
       redirectUri: 'http://127.0.0.1:1/callback',
-      clientId: 'client',
+      clientId: 'client-abc',
       codeVerifier: 'verifier',
       waitForCallback,
       close,
@@ -221,7 +235,7 @@ describe('ensureLazyOAuthAuth', () => {
           expires_in: 3600,
         },
         issuer: 'https://yo.com:4001',
-        clientId: 'client',
+        clientId: 'client-abc',
       }),
     );
 
@@ -233,7 +247,7 @@ describe('ensureLazyOAuthAuth', () => {
       state: 'xyz',
       codeVerifier: 'verifier',
       redirectUri: 'http://127.0.0.1:1/callback',
-      clientId: 'client',
+      clientId: 'client-abc',
     });
     expect(getLazyOAuthCredentials()).toMatchObject({
       type: 'oauthToken',
@@ -252,7 +266,7 @@ describe('ensureLazyOAuthAuth', () => {
 
     await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
       name: 'ToolError',
-      code: ErrorCode.AUTH_ERROR,
+      code: McpToolErrorCode.AuthError,
       message: OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
       retryable: false,
     } satisfies Partial<ToolError>);
@@ -270,7 +284,7 @@ describe('ensureLazyOAuthAuth', () => {
 
     await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
       name: 'ToolError',
-      code: ErrorCode.AUTH_ERROR,
+      code: McpToolErrorCode.AuthError,
       message: OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
       retryable: false,
     } satisfies Partial<ToolError>);
@@ -288,7 +302,7 @@ describe('ensureLazyOAuthAuth', () => {
 
     await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
       name: 'ToolError',
-      code: ErrorCode.AUTH_ERROR,
+      code: McpToolErrorCode.AuthError,
       message: 'OAuth authorization failed',
       retryable: false,
     } satisfies Partial<ToolError>);
@@ -308,7 +322,7 @@ describe('ensureLazyOAuthAuth', () => {
     const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
       authorizationUrl: TEST_AUTHORIZATION_URL,
       redirectUri: 'http://127.0.0.1:1/callback',
-      clientId: 'client',
+      clientId: 'client-abc',
       codeVerifier: 'verifier',
       waitForCallback,
       close,
@@ -323,7 +337,7 @@ describe('ensureLazyOAuthAuth', () => {
       storedTokensFromTokenResponse({
         response: { access_token: 'access', expires_in: 3600 },
         issuer: 'https://yo.com:4001',
-        clientId: 'client',
+        clientId: 'client-abc',
       }),
     );
 
@@ -448,5 +462,89 @@ describe('ensureLazyOAuthAuth', () => {
       resolveCallback();
       await Promise.all([first, second, third]);
     });
+  });
+});
+
+describe('createLazyOAuth', () => {
+  const logger = new SimpleLogger();
+  const client: tokenManager.OAuthClientCredentials = {
+    issuer: 'https://issuer.example',
+    clientId: 'client-abc',
+    clientSecret: 'secret',
+    scopes: ['ViewRequests', 'offline_access'],
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saves the login after sign-in, so a restarted process needs no browser', async () => {
+    const server = createFakeAuthorizationServer(client);
+    const store = createMemoryCredentialStore();
+    const startProcess = (): ReturnType<typeof createLazyOAuth> =>
+      createLazyOAuth({
+        tokenManager: tokenManager.createOAuthTokenManager({ store, fetch: server.fetch }),
+        resolveClient: () => client,
+      });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: `${client.issuer}/oauth/authorize`,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: async () => ({ code: 'abc', state: 'xyz' }),
+      close: async () => undefined,
+    });
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: client.issuer,
+      authorizationEndpoint: `${client.issuer}/oauth/authorize`,
+      tokenEndpoint: `${client.issuer}/oauth/token`,
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      server.signIn(Date.now()),
+    );
+
+    await startProcess().ensureAuth(logger);
+    expect(startSpy).toHaveBeenCalledTimes(1);
+
+    const restarted = startProcess();
+    await restarted.ensureAuth(logger);
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(restarted.isSessionReady()).toBe(true);
+    expect(restarted.getCredentials()).toMatchObject({ accessToken: 'access-1' });
+  });
+
+  it('does not start a sign-in when a refresh fails for a passing reason', async () => {
+    const server = createFakeAuthorizationServer(client);
+    const store = createMemoryCredentialStore();
+    let nowMs = Date.now();
+    const manager = tokenManager.createOAuthTokenManager({
+      store,
+      now: () => nowMs,
+      fetch: server.fetch,
+    });
+    await manager.saveTokens(client, server.signIn(nowMs), logger);
+    nowMs += 3_600_000;
+    server.failNextRefresh(() => new Response('', { status: 503 }));
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin');
+
+    const lazyOAuth = createLazyOAuth({ tokenManager: manager, resolveClient: () => client });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      code: McpToolErrorCode.ApiError,
+      retryable: true,
+    } satisfies Partial<ToolError>);
+    expect(startSpy).not.toHaveBeenCalled();
+
+    await lazyOAuth.ensureAuth(logger);
+    expect(lazyOAuth.getCredentials()).toMatchObject({ accessToken: 'access-2' });
+    expect(startSpy).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/mcp-server-base",
-  "version": "3.1.0",
+  "version": "3.8.0",
   "description": "Shared infrastructure for Transcend MCP Server packages.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/mcp/mcp-server-base",
   "license": "Apache-2.0",
@@ -16,6 +16,16 @@
   "type": "module",
   "sideEffects": false,
   "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "ui": [
+        "./dist/ui/index.d.mts"
+      ],
+      "transcend-yml": [
+        "./dist/transcend-yml/index.d.mts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "@transcend-io/source": "./src/index.ts",
@@ -30,6 +40,11 @@
     "./ui/theme.css": {
       "@transcend-io/source": "./src/ui/theme.css",
       "default": "./dist/ui/theme.css"
+    },
+    "./transcend-yml": {
+      "@transcend-io/source": "./src/transcend-yml/index.ts",
+      "types": "./dist/transcend-yml/index.d.mts",
+      "default": "./dist/transcend-yml/index.mjs"
     }
   },
   "publishConfig": {
@@ -45,6 +60,8 @@
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.2.0",
+    "@transcend-io/privacy-types": "workspace:^",
+    "@transcend-io/sdk": "workspace:^",
     "@transcend-io/type-utils": "workspace:^",
     "cors": "^2.8.5",
     "express": "^5.2.1",
@@ -65,6 +82,7 @@
     "react": "19.2.8",
     "tailwindcss": "4.3.3",
     "tsdown": "0.21.10",
+    "tsx": "4.22.4",
     "typescript": "6.0.3",
     "vitest": "4.1.11",
     "zod": "4.6.6"
@@ -90,6 +108,9 @@
     "tailwindcss": {
       "optional": true
     }
+  },
+  "optionalDependencies": {
+    "@napi-rs/keyring": "2.1.2"
   },
   "engines": {
     "node": ">=22.12.0"

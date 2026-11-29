@@ -38,9 +38,9 @@ OAuth stdio is the recommended path for MCP clients (Cursor, Claude Desktop). Re
 2. Copy the **client ID** and **client secret**.
 3. Choose an available localhost port number, then register `http://127.0.0.1:{port}/callback` on the OAuth client (`{port}` is the number you chose). Use **`127.0.0.1`, not `localhost`**, and ensure the path is `/callback`. Set `TRANSCEND_OAUTH_REDIRECT_PORT` to the same port number.
 
-At startup the server verifies client ID, secret, and redirect URI. On first tool call it opens a browser for login. Tokens are session-only (in-memory).
+At startup the server verifies client ID, secret, and redirect URI. On first tool call it opens a browser for login. The login is saved and reused after a restart; see [Saved login](../README.md#saved-login).
 
-**OAuth scopes:** `ViewConsentManager`, `ViewAssignedConsentManager`, `ManageConsentManager`, `ManageAssignedConsentManager`, `ViewDataFlow`, `ManageDataFlow`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
+**OAuth scopes:** `ViewConsentManager`, `ViewAssignedConsentManager`, `ManageConsentManager`, `ManageAssignedConsentManager`, `ViewDataFlow`, `ManageDataFlow`, `ManageConsentManagerDeveloperSettings`, `ViewPreferenceStoreSettings`, `ManagePreferenceStoreSettings`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
 
 Full setup, troubleshooting, and multi-server guidance: [MCP root README](../README.md#oauth-client-setup).
 
@@ -119,11 +119,52 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `consent_delete_data_flows` — Permanently delete data flows by ID (MCP App only; hidden from agents)
 - `consent_bulk_triage` — Bulk approve or junk cookies and data flows
 - `consent_list_roc_records` - List record of consent records for a user
-- `consent_deploy_bundle` — Deploy the consent manager bundle to `TEST` or `PRODUCTION` (requires `environment`; asks for human confirmation)
+- `consent_preview_deploy` — Preview consent bundle changes before deploy (per-module diffs; read-only)
+- `consent_deploy_bundle` — Deploy the consent manager bundle to `TEST` or `PRODUCTION` (requires `environment`; asks for human confirmation with change summary)
 - `consent_list_sites` - List consent sites (hosts Airgap discovers) with owners, teams and attributes
 - `consent_write_sites` - Create or update consent sites by host (like the `consent-sites` section of `transcend.yml`)
+- `consent_write_consent_manager` — Create or update consent manager settings, experiences, UI variants and themes (the `consent-manager` section of `transcend.yml`)
+- `consent_write_purposes` — Create or update consent purposes and their preference topics (the `purposes` section of `transcend.yml`)
 
 Analytics tools require the **ViewConsentManager** scope (included in this server's OAuth scopes). See [Consent Analytics Using GraphQL API](https://docs.transcend.io/docs/articles/consent-management/configuration/consent-stats-with-gql-api). `consent_list_roc_records` requires the **ViewManagedConsentDatabaseAdminApi** scope. `consent_list_sites` requires **ViewConsentManager** and `consent_write_sites` requires **ManageConsentManager**.
+
+## Triage loop
+
+Use this loop to clear the backlog of new cookies and data flows. Triage saves changes. Visitors see them after you deploy.
+
+1. **Count the backlog.** Call `consent_get_inventory_stats`.
+2. **List what needs review.** Call `consent_list_data_flows` and `consent_list_cookies`. Both require `status: "NEEDS_REVIEW"`. Page with `limit` and `offset`. To sort by traffic, pass both `orderField` and `orderDirection`.
+3. **Check your purposes.** Call `consent_list_purposes`. Use only the slugs it returns.
+4. **Research each tracker.** Use the `consent-research-tracker` prompt. Use `consent-inspect-site` to see a tracker on a live site.
+5. **Apply decisions.** Call `consent_bulk_triage` with one item per tracker:
+   - `type`: `cookie` or `data_flow`
+   - `id`: the data flow ID, or the cookie name
+   - `action`: `APPROVE` or `JUNK`
+   - `trackingPurposes` and `service`: optional. Set `trackingPurposes` when you approve.
+6. **Preview the deploy.** Call `consent_preview_deploy` with `environment` set to `TEST` or `PRODUCTION`. It is read-only.
+7. **Deploy.** Call `consent_deploy_bundle` with the same `environment`. Your client asks you to confirm. `PRODUCTION` is the bundle that site visitors load. Deploy `TEST` first.
+
+For a guided version, use the `consent-triage` prompt.
+
+## Direct tools or `transcend.yml`
+
+Some changes have a direct tool. For the rest, edit a `transcend.yml` file with the [config server](../mcp-server-config/README.md), then push it.
+
+| Change                                                             | How                                                                                                   |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Approve or junk trackers, set purposes and service                 | Direct: `consent_bulk_triage`, `consent_update_cookies`, `consent_update_data_flows`                  |
+| Add consent sites, or change their owners, teams, and attributes   | Direct: `consent_write_sites`                                                                         |
+| Change consent manager settings, experiences, UI variants, themes  | Direct: `consent_write_consent_manager`                                                               |
+| Create or update purposes and preference topics                    | Direct: `consent_write_purposes`                                                                      |
+| Add many data flows, or review changes in git before they go live  | `transcend.yml`: `data-flows` section, via `config_pull`, `config_diff`, `config_push`                |
+| Keep one file in git, or move the same setup between organizations | `transcend.yml`: `consent-manager`, `consent-sites`, `data-flows`, `cookies`, and `purposes` sections |
+| Anything without a direct tool, such as partitions or attributes   | `transcend.yml`                                                                                       |
+
+Neither path deploys. Both write saved settings. Call `consent_deploy_bundle` to publish them.
+
+`consent_write_consent_manager` replaces the whole `domains` list when you pass `domains`, like a push does. Pass every domain you want to keep.
+
+See [Consent as code](../mcp-server-config/README.md#consent-as-code) for the full walkthrough.
 
 ## Prompts
 

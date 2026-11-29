@@ -97,7 +97,8 @@ Stable releases are driven by Changesets, the [Version workflow](.github/workflo
    - The CLI `transcend.yml` JSON schema is regenerated so a new major (e.g. `transcend-yml-schema-v13.json`) is created when `@transcend-io/cli` bumps major — that only happens here, not in feature PRs.
    - [Here's an example of a release PR](https://github.com/transcend-io/tools/pull/24).
 
-3. When the release PR is merged, the `Publish` workflow publishes the packages to npm.
+3. When the release PR is merged, a `push` to `main` (with updated package changelogs) runs
+   the [Publish workflow](.github/workflows/publish.yml), which publishes the packages to npm.
 
 Thus, after you merge a feature PR, you can either:
 
@@ -134,18 +135,29 @@ Pull requests also get preview packages via `pkg.pr.new`, which you'll see as an
 
 ### Trusted Publishing
 
-This repo is set up for npm trusted publishing via GitHub OIDC. The publish workflow has
-`id-token: write`, and normal publishing should not require a long-lived `NPM_TOKEN`. Each
-published package still has to be configured in npm to trust this repository and the
-`publish.yml` workflow filename.
+This repo uses npm trusted publishing via GitHub OIDC. The `Publish` job runs on `push` to
+`main` (only when `packages/**/CHANGELOG.md` changes) and on `workflow_dispatch`, both with
+`refs/heads/main` and the `npm-publish` environment. The publish job grants `id-token: write`
+at the job level. A long-lived `NPM_TOKEN` is not required for normal releases.
 
-If npm trusted publishing is not configured for a package, the publish workflow will build and
-version correctly but fail at publish time.
+Each published package must trust this repository, the `publish.yml` workflow filename, and the
+`npm-publish` environment in npm. If trusted publishing is missing or misconfigured, the
+workflow can pass checks and still fail at `changeset publish`.
+
+Do not use `pull_request_target` for publishing. npm rejects OIDC tokens from that trigger, so
+the CLI falls back to unauthenticated publish and fails with `ENEEDAUTH`.
+
+Before publishing, the workflow refuses to run while `.changeset` still has pending changeset
+files (other than `README.md`). That usually means a feature merge raced ahead of the next
+Version Packages PR. Merge the open Version Packages PR first, then merge the release PR so
+`main` has no pending changesets when publish runs.
 
 ### Manual Releases
 
-`publish.yml` also supports `workflow_dispatch`. Use that for reruns or recovery, not as the normal
-release path.
+`workflow_dispatch` on `publish.yml` is for recovery after a failed publish, not the normal
+release path. It uses the same guards as the push trigger (main ref, no pending changesets,
+full CI checks). If dispatch fails because changesets are still pending, merge the Version
+Packages PR instead of forcing a publish from a dirty `main`.
 
 ## Turborepo
 
@@ -163,8 +175,15 @@ CI and release workflows can use Turbo remote caching when `secrets.TURBO_TOKEN`
 
 After a normal install from the repo root, Husky configures local Git hooks automatically.
 
-- `pre-commit`: runs `pnpm quality:fix` and aborts if it updates tracked files
-- `pre-push`: runs `pnpm test`
+- `pre-commit`: runs `quality:fix` and aborts if it updates tracked files
+- `pre-push`: runs `test`
+
+Both hooks pass `--affected --concurrency="${TURBO_CONCURRENCY:-4}"` to Turbo. They check the packages your branch changed
+against `origin/main`, plus the packages that depend on them. Set `TURBO_CONCURRENCY` to run fewer
+tasks in parallel when local Vitest runs flake under load. Set
+`TURBO_SCM_BASE` to compare against another ref. When that ref does not exist locally, the hooks
+check the full workspace. Run `pnpm quality:fix` or `pnpm test` to check the full workspace
+yourself.
 
 These hooks are local guardrails. CI still runs the canonical repo checks on pull requests and
 releases.
@@ -182,6 +201,8 @@ Guidelines:
 - prefer `workspace:*` for dependencies between local packages
 - keep additions consistent with the single-version policy enforced by `syncpack`
 
+Published type packages (`type-utils`, `internationalization`, `airgap.js-types`, `privacy-types`) follow a fixed dependency order and enum placement guide in [`.cursor/rules/package-layering.mdc`](.cursor/rules/package-layering.mdc). Each package has a `package-dependencies.test.ts` allowlist.
+
 ## Pull Requests
 
 ### Pull Request GitHub Actions Workflows
@@ -192,6 +213,15 @@ On pull requests, GitHub Actions runs:
   - `CI / global` job: runs all the standard commands across each package such as `build` and `test` commands.
   - `CI / <package-name>` jobs: some packages may have their own jobs to add unique checks, such as the `CI / cli`, which ensures that generated CLI files are up to date.
 - **`Preview Release`** see [Preview Releases](#preview-releases) for more.
+
+### Public PR Content
+
+This repo is public, and GitHub keeps PR body edit history. Do not put customer names, org or request IDs, customer emails, or links to internal tools (Slack, admin dashboard, Retool, Gong, Intercom, Datadog, Notion) in a PR title, body, intent note, or comment. Say "a customer" and keep the evidence in Linear or Slack. Use bare Linear ticket IDs, not URLs with a title slug.
+
+Two checks enforce this. Both run [`scripts/check-pr-content.ts`](scripts/check-pr-content.ts), which matches links, UUIDs, and emails. It cannot see customer names, so keep those out yourself.
+
+- **`PR content`** workflow: fails the PR when the title or body matches. It also runs when you edit the body. If it fails, edit the body, then delete the old revision from the PR edit history.
+- **Cursor hook** (`.cursor/hooks/check-pr-content.sh`): blocks an agent's `gh pr create|edit|comment|review` before it posts.
 
 ### Fresh Approvals Are Required
 
@@ -248,6 +278,7 @@ packages/mcp/
   mcp-server-dsr/
   mcp-server-inventory/
   mcp-server-preferences/
+  mcp-server-privacy-center/
   mcp-server-workflows/
   mcp/                   # Unified server that re-exports all domain tools
 ```
@@ -298,7 +329,7 @@ pnpm -F @transcend-io/mcp-server-consent typecheck
 
 MCP servers support three authentication modes:
 
-- **OAuth (stdio, recommended)** — set `TRANSCEND_OAUTH_CLIENT_ID`, `TRANSCEND_OAUTH_CLIENT_SECRET`, and `TRANSCEND_OAUTH_REDIRECT_PORT`. Browser login runs on first tool call; tokens are session-only (in-memory). The issuer is auto-detected in production (`api.transcend.io`, `api.us.transcend.io`).
+- **OAuth (stdio, recommended)** — set `TRANSCEND_OAUTH_CLIENT_ID`, `TRANSCEND_OAUTH_CLIENT_SECRET`, and `TRANSCEND_OAUTH_REDIRECT_PORT`. Browser login runs on first tool call; the login is saved and reused after a restart (see [Saved login](./packages/mcp/README.md#saved-login)). The issuer is auto-detected in production (`api.transcend.io`, `api.us.transcend.io`).
 - **API key** — set `TRANSCEND_API_KEY` for stdio (alternative to OAuth) or as HTTP default auth. When both API key and OAuth client ID are set, the API key takes precedence.
 - **Session cookie** — in HTTP mode, forward `Cookie` and `x-transcend-active-organization-id` headers for in-app dashboard auth
 

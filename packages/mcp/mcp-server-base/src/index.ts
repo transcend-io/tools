@@ -43,10 +43,20 @@ export {
 export type { McpSession } from './mcp-session-context.js';
 
 export { toolCallContext, getToolCallIdHeader, TOOLCALL_ID_HEADER } from './tool-call-context.js';
+export {
+  MCP_LOG_FILE_ENV,
+  getCallRef,
+  getMcpLogFile,
+  isMcpDebugLogEnabled,
+  logMcpDebugEvent,
+} from './debug-log.js';
+export { formatMcpTimeline } from './debug-timeline.js';
 export type { ToolCallContext } from './tool-call-context.js';
 
 export { TranscendGraphQLBase, SimpleLogger } from './clients/graphql/base.js';
 export type { Logger, ListOptions } from './clients/graphql/base.js';
+export { CollectedLogLevel, createCollectedLogger } from './helpers/collectingLogger.js';
+export type { CollectedLog } from './helpers/collectingLogger.js';
 export { createGraphqlRequestClient } from './clients/graphql/graphql-request-client.js';
 export { derivePageInfo } from './clients/graphql/pagination.js';
 export { TranscendRestClient } from './clients/rest-client.js';
@@ -65,7 +75,6 @@ export {
 
 export {
   ToolError,
-  ErrorCode,
   GRAPHQL_ACCESS_DENIED_CODE,
   classifyHttpError,
   classifyGraphQLErrors,
@@ -205,6 +214,7 @@ export {
   isLazyOAuthSessionReady,
   resetLazyOAuthState,
 } from './oauth/lazy-auth.js';
+export { runOAuthLoginCommand } from './oauth/login-command.js';
 export { verifyOAuthClientCredentials } from './oauth/client-verify.js';
 export {
   getOAuthClientId,
@@ -224,6 +234,7 @@ export {
 export { OAuthCallbackError, parseOAuthCallbackQuery } from './oauth/parse-callback.js';
 export { exchangeAuthorizationCode } from './oauth/token-exchange.js';
 export { refreshOAuthTokens } from './oauth/token-refresh.js';
+export { OAuthTokenRequestError } from './oauth/token-request.js';
 export {
   getActiveOAuthCredentials,
   getActiveStoredOAuthTokens,
@@ -253,6 +264,7 @@ export { resolveMcpGraphqlUrl } from './server/resolve-graphql-url.js';
 
 export {
   assertMcpSombraAiSettings,
+  assertMultiTenantSombra,
   assertOrganizationMcpSombraEnabled,
   createTranscendRestClient,
   fetchOrganizationSombraContext,
@@ -271,11 +283,15 @@ export type {
 } from './server/resolve-sombra-url.js';
 
 export { parseTransportArgs } from './server/parse-args.js';
-export type { TransportConfig } from './server/parse-args.js';
+export type { IntrospectionClientCredentials, TransportConfig } from './server/parse-args.js';
 export { McpTransport } from './server/transport.js';
 
 export { runMcpHttp } from './server/run-http.js';
 export type { McpHttpServerOptions, McpHttpServer } from './server/run-http.js';
+export {
+  createWebMcpHandler,
+  type CreateWebMcpHandlerOptions,
+} from './server/create-web-mcp-handler.js';
 
 export { InMemoryEventStore } from './server/event-store.js';
 export type { EventStore, StreamId, EventId } from './server/event-store.js';

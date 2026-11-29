@@ -14,6 +14,13 @@ export interface ToolAnnotations {
   destructiveHint: boolean;
   /** Whether repeated calls with same args produce same result */
   idempotentHint: boolean;
+  /**
+   * Whether this tool interacts with an "open world" of external entities beyond
+   * the caller's own Transcend organization data (MCP spec `openWorldHint`), e.g.
+   * emailing data subjects, calling third-party vendors, or scanning customer systems.
+   * `defineTool` fills in `false` when a tool omits it, so `tools/list` always emits it.
+   */
+  openWorldHint?: boolean;
 }
 
 /**
@@ -40,6 +47,11 @@ export interface ToolUiBinding {
 export interface ToolConfirmation {
   /** What the action does and what it costs to get wrong. */
   hint: string;
+  /**
+   * Optional async recap of pending changes, shown above `hint` in the confirmation
+   * form. Failures time out after ~20s and fall back to hint-only text.
+   */
+  describe?: (args: Record<string, unknown>) => Promise<string | undefined>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -192,7 +204,13 @@ export function defineTool<T>(config: {
       throw new Error(confirmationViewError(config.name, 'an MCP App view'));
     }
   }
-  return config;
+  return {
+    ...config,
+    annotations: {
+      ...config.annotations,
+      openWorldHint: config.annotations.openWorldHint ?? false,
+    },
+  };
 }
 
 /** Gated tools must use a z.object schema so `approvalToken` can be added. */
