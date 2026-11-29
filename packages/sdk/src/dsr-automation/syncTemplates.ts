@@ -1,8 +1,8 @@
+import { TemplateProduct, TemplateType } from '@transcend-io/privacy-types';
 import type { Logger } from '@transcend-io/utils';
 import { GraphQLClient } from 'graphql-request';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
-import { TemplateDeliveryType, TemplateProduct } from '../transcend-yml/enums.js';
 import { CREATE_TEMPLATE, TEMPLATES, UPDATE_TEMPLATE } from './gqls/template.js';
 
 export interface Template {
@@ -11,7 +11,7 @@ export interface Template {
   /** Title of Template */
   title: string;
   /** Template delivery type */
-  type: TemplateDeliveryType;
+  type: TemplateType;
   /** Template subject (e.g. email subject) */
   subject: {
     /** Default message for template subject */
@@ -32,7 +32,7 @@ export interface SyncTemplateInput {
   /** Template body HTML */
   body?: string;
   /** Template type */
-  type?: TemplateDeliveryType;
+  type?: TemplateType;
   /** Product line the template belongs to */
   product?: TemplateProduct;
 }
@@ -107,7 +107,7 @@ export async function syncTemplate(
   const existingTemplate = matches.find(({ title }) => title === template.title);
 
   const product = template.product ?? TemplateProduct.Dsr;
-  const type = template.type ?? TemplateDeliveryType.Email;
+  const type = template.type ?? TemplateType.Email;
 
   if (!existingTemplate) {
     await makeGraphQLRequest(client, CREATE_TEMPLATE, {

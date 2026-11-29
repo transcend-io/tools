@@ -40,6 +40,7 @@
     "check:publint": "publint --level warning --strict --pack pnpm"
   },
   "dependencies": {
+    "@transcend-io/airgap.js-types": "workspace:^",
     "@transcend-io/mcp-server-base": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/sdk": "workspace:^",
