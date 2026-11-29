@@ -7,6 +7,7 @@ export * from './browserTimeZones.js';
 export * from './code.js';
 export * from './consentManager.js';
 export * from './consentManagerInput.js';
+export * from './consentReceipt.js';
 export * from './consentUiInventory.js';
 export * from './consentUi.js';
 export * from './consentUiTheme.js';

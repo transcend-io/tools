@@ -73,6 +73,7 @@ describe('createMCPServer stdio optional startup auth', { timeout: 30_000 }, () 
     const originalArgv = process.argv;
     const originalExitCode = process.exitCode;
     process.argv = [...originalArgv.slice(0, 2), 'status'];
+    vi.stubEnv('TRANSCEND_MCP_CREDENTIAL_STORE', 'memory');
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const getTools = vi.fn(() => []);
     try {
@@ -95,6 +96,7 @@ describe('createMCPServer stdio optional startup auth', { timeout: 30_000 }, () 
       stdout.mockRestore();
       process.argv = originalArgv;
       process.exitCode = originalExitCode;
+      vi.unstubAllEnvs();
     }
   });
 });
