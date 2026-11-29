@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-base
 
+## 3.8.0
+
+### Minor Changes
+
+- 8f08566: Add `runOAuthLoginCommand` so MCP CLIs can show saved OAuth login status and log out (including clearing every saved login with `logout --all`).
+
 ## 3.7.0
 
 ### Minor Changes
