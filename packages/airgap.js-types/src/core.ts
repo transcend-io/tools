@@ -430,8 +430,6 @@ export type AirgapQueues = Readonly<{
   setCookies?: PendingCookieMutationDescriptor[];
 }>;
 
-export type { AirgapConsentEventType, AirgapEventType } from './enums/airgapEventType.js';
-
 export interface ConsentChangeEventPayload {
   /** consent change event details */
   detail: ConsentChangeEventDetails;
@@ -448,8 +446,6 @@ export type ConsentChangeEventDetails = {
   /** Applicable privacy signals contributing to this consent change event */
   signals?: Set<UserPrivacySignal> | null;
 };
-
-export type { SyncErrorReason } from './enums/syncErrorReason.js';
 
 /** Details of the `consent-sync-error` event */
 export interface SyncErrorEventDetails {
