@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 7.6.0
+
+### Minor Changes
+
+- 6dc2e32: Add consent receipt collection enums (`ConsentTrigger`, `ConsentCollectionPrivacySignal`) and `IdentifierType.TranscendVisitorId`.
+
 ## 7.5.0
 
 ### Minor Changes
