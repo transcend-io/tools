@@ -4,7 +4,13 @@ import { FixedLengthArray, valuesOf } from '@transcend-io/type-utils';
 import * as t from 'io-ts';
 
 // local
-import { SpecialTrackingPurpose, ViewState } from './enums/index.js';
+import {
+  AirgapConsentEventType,
+  AirgapEventType,
+  SpecialTrackingPurpose,
+  ViewState,
+} from './enums/index.js';
+import type { SyncErrorReason } from './enums/syncErrorReason.js';
 
 /* eslint-disable max-lines */
 
@@ -382,7 +388,7 @@ export type AirgapAPI = Readonly<{
       options?: boolean | AddEventListenerOptions | undefined,
     ): void;
     (
-      type: 'consent-sync-error',
+      type: typeof AirgapEventType.ConsentSyncError,
       callback: ((evt: SyncErrorEventPayload) => void) | null,
       options?: boolean | AddEventListenerOptions | undefined,
     ): void;
@@ -424,19 +430,7 @@ export type AirgapQueues = Readonly<{
   setCookies?: PendingCookieMutationDescriptor[];
 }>;
 
-/**
- * Airgap event types that send the ConsentChangeEventDetails object with them
- */
-export type AirgapConsentEventType = 'consent-change' | 'sync' | 'consent-resolution';
-
-/**
- * airgap.js event type
- */
-export type AirgapEventType =
-  | AirgapConsentEventType
-  | 'consent-sync-error'
-  | 'purpose-map-load'
-  | 'policy-update';
+export type { AirgapConsentEventType, AirgapEventType } from './enums/airgapEventType.js';
 
 export interface ConsentChangeEventPayload {
   /** consent change event details */
@@ -455,8 +449,7 @@ export type ConsentChangeEventDetails = {
   signals?: Set<UserPrivacySignal> | null;
 };
 
-/** Why a consent write to the sync endpoint failed */
-export type SyncErrorReason = 'network' | 'http' | 'parse';
+export type { SyncErrorReason } from './enums/syncErrorReason.js';
 
 /** Details of the `consent-sync-error` event */
 export interface SyncErrorEventDetails {
