@@ -2,9 +2,8 @@ import type {
   ConsentManagerSupportedTranslationValue,
   LocaleValue,
 } from '@transcend-io/internationalization';
-import { LoadOptions } from '@transcend-io/privacy-types';
 // main
-import { applyEnum, getProps, type ObjByString, valuesOf } from '@transcend-io/type-utils';
+import { applyEnum, type ObjByString, valuesOf } from '@transcend-io/type-utils';
 // external
 import * as t from 'io-ts';
 
@@ -305,33 +304,31 @@ export const BannerContextOverridesDropped = t.type({
 /** Type override */
 export type BannerContextOverridesDropped = t.TypeOf<typeof BannerContextOverridesDropped>;
 
-const BannerContextOverridesExact = t.exact(
+// LoadOptions lives in privacy-types, which airgap.js-types cannot depend on, so other keys stay loose.
+const BannerContextOverridesLoose = t.intersection([
   t.partial({
-    ...(getProps(LoadOptions) as {
-      [K in keyof LoadOptions]-?: t.Type<LoadOptions[K]>;
-    }),
     /** Consent UI variables set by the host page. */
     uiVariables: t.record(t.string, t.string),
   }),
-);
+  t.UnknownRecord,
+]);
 
 /**
- * Partial `LoadOptions` plus `uiVariables` active for this banner. Unknown keys are stripped.
- * Backend markers (`{ dropped: true }`, `{ truncated: true }`) are rejected, because stripping
- * would otherwise turn them into `{}`.
+ * Load options plus `uiVariables` active for this banner. `uiVariables` is validated; other keys
+ * pass through unchanged. Backend markers (`{ dropped: true }`, `{ truncated: true }`) are rejected.
  */
 export const BannerContextOverrides = new t.Type<
-  t.TypeOf<typeof BannerContextOverridesExact>,
-  t.OutputOf<typeof BannerContextOverridesExact>,
+  t.TypeOf<typeof BannerContextOverridesLoose>,
+  t.OutputOf<typeof BannerContextOverridesLoose>,
   unknown
 >(
   'BannerContextOverrides',
-  BannerContextOverridesExact.is,
+  BannerContextOverridesLoose.is,
   (input, context) =>
     typeof input === 'object' && input !== null && ('dropped' in input || 'truncated' in input)
       ? t.failure(input, context, 'Overrides markers are not valid BannerContext overrides')
-      : BannerContextOverridesExact.validate(input, context),
-  BannerContextOverridesExact.encode,
+      : BannerContextOverridesLoose.validate(input, context),
+  BannerContextOverridesLoose.encode,
 );
 
 /** Type override */

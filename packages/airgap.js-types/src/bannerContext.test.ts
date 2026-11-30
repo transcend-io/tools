@@ -83,12 +83,14 @@ describe('BannerContext', () => {
     expect(isLeft(BannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(true);
   });
 
-  it('strips unknown overrides keys and keeps known keys', () => {
-    const decoded = decodeRight({
-      ...bannerContextWebFixture,
-      overrides: { forceTheme: 'dark', uiVariables: { a: 'b' }, unknownKey: 1 },
-    });
-    expect(decoded.overrides).toEqual({ forceTheme: 'dark', uiVariables: { a: 'b' } });
+  it('keeps all overrides keys', () => {
+    const overrides = { forceTheme: 'dark', uiVariables: { a: 'b' }, unknownKey: 1 };
+    expect(decodeRight({ ...bannerContextWebFixture, overrides }).overrides).toEqual(overrides);
+  });
+
+  it('rejects non-string uiVariables values', () => {
+    const overrides = { uiVariables: { a: 1 } };
+    expect(isLeft(BannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(true);
   });
 
   it('decodes large overrides', () => {
@@ -133,12 +135,10 @@ describe('StoredBannerContext', () => {
     });
   });
 
-  it('strips unknown overrides keys and keeps known keys', () => {
-    const decoded = StoredBannerContext.decode({
-      ...bannerContextWebFixture,
-      overrides: { forceTheme: 'dark', unknownKey: 1 },
-    });
-    expect(isRight(decoded) && decoded.right.overrides).toEqual({ forceTheme: 'dark' });
+  it('keeps all overrides keys', () => {
+    const overrides = { forceTheme: 'dark', unknownKey: 1 };
+    const decoded = StoredBannerContext.decode({ ...bannerContextWebFixture, overrides });
+    expect(isRight(decoded) && decoded.right.overrides).toEqual(overrides);
   });
 
   it('rejects the truncated marker as overrides', () => {
