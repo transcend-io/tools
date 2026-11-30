@@ -13,6 +13,7 @@ export const WriteProcessingActivitiesSchema = z.object({
   processingActivities: ymlItemsSchema(
     'Processing activities to create or update, matched by `title`. Other fields: purposes, ' +
       'dataSubjectTypes, regions, owners.',
+    { codec: ProcessingActivityInput },
   ),
 });
 export type WriteProcessingActivitiesInput = z.infer<typeof WriteProcessingActivitiesSchema>;
@@ -26,7 +27,12 @@ export function createInventoryWriteProcessingActivitiesTool(clients: ToolClient
       'per-item errors.',
     category: 'Data Inventory',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteProcessingActivitiesSchema,
     handler: async ({ processingActivities }) => {
       const decoded = decodeYmlItems<ProcessingActivity>(

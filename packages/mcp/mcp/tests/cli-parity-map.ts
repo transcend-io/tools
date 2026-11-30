@@ -83,8 +83,14 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['inventory_list_processing_purposes'],
     write: ['inventory_write_processing_purpose'],
   },
-  [TranscendPullResource.ActionItems]: { read: [], write: [] },
-  [TranscendPullResource.ActionItemCollections]: { read: [], write: [] },
+  [TranscendPullResource.ActionItems]: {
+    read: ['admin_list_action_items'],
+    write: ['admin_write_action_items'],
+  },
+  [TranscendPullResource.ActionItemCollections]: {
+    read: ['admin_list_action_item_collections'],
+    write: ['admin_write_action_item_collections'],
+  },
   [TranscendPullResource.Teams]: { read: ['admin_list_teams'], write: ['admin_write_teams'] },
   [TranscendPullResource.PrivacyCenters]: {
     read: ['privacy_center_get'],
@@ -114,36 +120,20 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['preferences_list_option_values'],
     write: ['preferences_write_option_values'],
   },
-  [TranscendPullResource.SystemDiscovery]: { read: [], write: [] },
+  [TranscendPullResource.SystemDiscovery]: {
+    read: ['discovery_list_results'],
+    write: ['discovery_write_results'],
+  },
   [TranscendPullResource.PreferenceWorkflowConfigs]: {
     read: ['preferences_list_workflow_configs'],
     write: ['preferences_write_workflow_configs'],
   },
-  // `workflows_update_config` edits title, subtitle and description only. The CLI
-  // push also creates configs and sets their steps.
+  // `workflows_update_config` edits title, subtitle and description only.
+  // `workflows_write_configs` runs the full `workflow-configs` inventory push path.
   [TranscendPullResource.WorkflowConfigs]: {
     read: ['workflows_list'],
-    write: ['workflows_update_config'],
+    write: ['workflows_update_config', 'workflows_write_configs'],
   },
-};
-
-/** Direction of a gap. */
-export interface SectionGap {
-  /** No direct read tool yet. */
-  read?: true;
-  /** No direct write tool yet. */
-  write?: true;
-}
-
-/**
- * Sections still missing a direct tool. Each PR that adds a tool removes its
- * entry. The parity test fails on an entry that is no longer true, so this list
- * only shrinks.
- */
-export const PENDING_GAPS: Partial<Record<TranscendPullResource, SectionGap>> = {
-  [TranscendPullResource.ActionItems]: { read: true, write: true },
-  [TranscendPullResource.ActionItemCollections]: { read: true, write: true },
-  [TranscendPullResource.SystemDiscovery]: { read: true, write: true },
 };
 
 /**

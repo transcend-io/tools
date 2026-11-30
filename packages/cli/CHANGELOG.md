@@ -1,5 +1,127 @@
 # @transcend-io/cli
 
+## 13.9.0
+
+### Minor Changes
+
+- aa5e8bb: Add `transcend consent rollback` to roll Consent Manager bundles back to a prior airgap.js version. The SDK adds `rollbackConsentManager` and rollback lookup helpers.
+
+### Patch Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [aa5e8bb]
+- Updated dependencies [6bd42eb]
+  - @transcend-io/airgap.js-types@14.5.0
+  - @transcend-io/privacy-types@7.4.1
+  - @transcend-io/sdk@3.8.0
+  - @transcend-io/internationalization@4.3.0
+
+## 13.8.0
+
+### Minor Changes
+
+- c1dd80d: Add `--expectBundleId` and `--resources` to `transcend inventory push`. `--expectBundleId` stops the push, before the preview, when the consent manager bundle id of the organization differs or the organization has no consent manager. `--resources` pushes only the named top-level sections of the file, using the same names as `inventory pull --resources`.
+
+### Patch Changes
+
+- Updated dependencies [08e77a6]
+  - @transcend-io/privacy-types@7.4.0
+  - @transcend-io/airgap.js-types@14.4.0
+  - @transcend-io/sdk@3.7.1
+
+## 13.7.1
+
+### Patch Changes
+
+- 02fac5a: Clarified that `inventory push` respects `consent-manager.version` in `transcend.yml` and does not upgrade airgap.js; that upgrade is `consent update-consent-manager` only.
+
+## 13.7.0
+
+### Minor Changes
+
+- e65594d: Add `transcend inventory check` to validate a transcend.yml offline, with opt-in consent site and tracker rules.
+
+### Patch Changes
+
+- Updated dependencies [e65594d]
+  - @transcend-io/sdk@3.7.0
+
+## 13.6.0
+
+### Minor Changes
+
+- 39efde0: Add `transcend consent deploy` to deploy the Consent Manager bundle without changing the airgap.js version. Optional `--wait` polls deploy state until completion. The SDK adds `fetchConsentManagerDeployState` and `waitForConsentManagerDeploy`.
+- f252621: Add `transcend consent preview-deploy` to show pending consent manager deploy changes before you deploy.
+- 3833044: Add `isJunk` to `data-flows` and `cookies` and `includeInMetadata` to `consent-sites` in transcend.yml push and pull.
+
+### Patch Changes
+
+- 31d0dfa: Document consent as code in the `inventory push` and `consent update-consent-manager` readmes, and add a consent-as-code example. Fix CLI example YAML (`consent-manager-domains.yml`, `preflights.yml`, `us-state-consent-experience.yml`) so they decode, and add a test that every example decodes.
+- Updated dependencies [39efde0]
+- Updated dependencies [f132514]
+- Updated dependencies [3833044]
+  - @transcend-io/sdk@3.6.0
+
+## 13.5.0
+
+### Minor Changes
+
+- 9b34876: Support consent manager deployment webhook URL and headers in transcend.yml inventory push and pull.
+- 63e5999: Support consent manager `reportOnly` in transcend.yml inventory push and pull.
+
+### Patch Changes
+
+- Updated dependencies [9b34876]
+- Updated dependencies [63e5999]
+  - @transcend-io/sdk@3.5.0
+
+## 13.4.3
+
+### Patch Changes
+
+- 1f2072c: Align airgap.js-types with main ag-types for policy-update events and pending-event block() serialization. Add UserOrderField, AssessmentFormRawOrderField, and OPAExplainMode to privacy-types and consume them in admin and assessment MCP tools and policy CLI explain flags.
+- Updated dependencies [1f2072c]
+  - @transcend-io/airgap.js-types@14.3.0
+  - @transcend-io/privacy-types@7.3.0
+
+## 13.4.2
+
+### Patch Changes
+
+- d80abc6: Link the Policy Engine documentation from the bundled Policy Engine agent skill.
+- Updated dependencies [87ce10b]
+  - @transcend-io/privacy-types@7.2.0
+
+## 13.4.1
+
+### Patch Changes
+
+- f70a436: Config push and consent deploy now show a short summary of pending changes in the human confirmation prompt. New read-only tools `config_preview_push` and `consent_preview_deploy` return full diffs for agents to show in chat before running the gated tools.
+- 3214d5b: Pushing selected `transcend.yml` sections is safer when keys are minted with only section scopes.
+  - Data silo, preflight, and processing-activity pushes now include the view scope needed to resolve referenced data subjects. Missing subjects are no longer auto-created unless the push includes a `data-subjects` section.
+  - SDK helpers throw errors instead of calling `process.exit`, so servers and MCP hosts are not killed on validation failures.
+  - Data category sync reports per-item errors and no longer crashes the batch when one create fails.
+  - Data silo batch updates retry per silo when a chunk fails, so one bad silo does not block the rest.
+
+  If you push data silos that reference new data subject types without a `data-subjects` section, add those subjects to the yaml first.
+
+- ef4a7ba: Org config copy now pulls and pushes DSR workflow associations: linked data silos, preflight checks, and intake identifiers in `transcend.yml`.
+- Updated dependencies [2ec345c]
+- Updated dependencies [23bdda1]
+- Updated dependencies [f4c51c9]
+- Updated dependencies [5110643]
+- Updated dependencies [f70a436]
+- Updated dependencies [460eb96]
+- Updated dependencies [353a73d]
+- Updated dependencies [6eb83b5]
+- Updated dependencies [8bd784e]
+- Updated dependencies [faada80]
+- Updated dependencies [3214d5b]
+- Updated dependencies [ef4a7ba]
+  - @transcend-io/sdk@3.4.0
+  - @transcend-io/privacy-types@7.1.2
+
 ## 13.4.0
 
 ### Minor Changes

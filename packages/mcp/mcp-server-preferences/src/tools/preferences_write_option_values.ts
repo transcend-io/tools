@@ -12,7 +12,7 @@ import {
 export const WriteOptionValuesSchema = z.object({
   optionValues: ymlItemsSchema(
     'Option values to create or update. Same shape as the transcend.yml preference-options section.',
-    200,
+    { codec: ConsentPreferenceTopicOptionValue, max: 200 },
   ),
 });
 export type WriteOptionValuesInput = z.infer<typeof WriteOptionValuesSchema>;
@@ -26,7 +26,12 @@ export function createPreferencesWriteOptionValuesTool(clients: ToolClients) {
       'push`. Returns success and any errors.',
     category: 'Preference Management',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteOptionValuesSchema,
     handler: async ({ optionValues }) => {
       const items = decodeYmlItems<OptionValueInput>(

@@ -1,5 +1,65 @@
 # @transcend-io/mcp-server-docs
 
+## 0.10.0
+
+### Minor Changes
+
+- 660af23: `docs_list` rows now include an `access` field (`public` or `signedIn`) when docs.transcend.io marks a page. When a page needs sign-in, `docs_fetch` returns the public preview and explains how to sign in. Search uses a separate index for each sign-in, so gated article text never shows up in results for a caller without access. The `@transcend-io/mcp` server instructions tell agents how to use these fields.
+
+## 0.9.0
+
+### Minor Changes
+
+- faaf1a5: The Docs MCP server signs requests to docs.transcend.io when you pass a bearer token or set `TRANSCEND_DOCS_TOKEN`, uses separate caches per auth tier so signed-in content never leaks across callers, and surfaces each article's access level and preview status from the docs site.
+
+## 0.8.0
+
+### Minor Changes
+
+- 11136a9: When you run an MCP server with public HTTP mode (`--public-url` or `TRANSCEND_MCP_PUBLIC_URL`), the CLI now enforces multi-tenant Sombra only. Self-hosted Sombra organizations are refused so the hosted endpoint does not read data behind a customer-managed Sombra.
+
+### Patch Changes
+
+- 2eb3a57: Public hosted mode of the MCP HTTP transport (`TRANSCEND_MCP_PUBLIC_URL`) now accepts verified OAuth access tokens only. The server checks each `Authorization: Bearer` token with the authorization server (OAuth 2.0 Token Introspection) and requires the token to be active, unexpired, and issued for this server. API keys and session cookies are not accepted in this mode.
+  - Set `TRANSCEND_MCP_INTROSPECTION_CLIENT_ID` and `TRANSCEND_MCP_INTROSPECTION_CLIENT_SECRET` when you set a public URL. The server does not start without them.
+  - A missing or invalid token gets `401` with a `WWW-Authenticate` challenge. If the authorization server cannot be reached, the request gets `503`.
+  - Sombra-backed tools run only for organizations on the multi-tenant Sombra. Organizations that self-host Sombra get an error that points them to the locally installed server (`npx @transcend-io/mcp`).
+
+  Nothing changes when no public URL is set.
+
+- Updated dependencies [ba3f495]
+- Updated dependencies [793e0b7]
+- Updated dependencies [2eb3a57]
+- Updated dependencies [564d964]
+- Updated dependencies [a4c1caa]
+- Updated dependencies [2093f0e]
+  - @transcend-io/mcp-server-base@3.6.0
+
+## 0.7.0
+
+### Minor Changes
+
+- 94c3666: Add the MCP `openWorldHint` tool annotation. `defineTool` defaults it to `false`, and every tool now sets it explicitly (`true` for tools that email data subjects or assignees, trigger downstream integrations, run user code, or read external documentation).
+
+### Patch Changes
+
+- Updated dependencies [adf2a3e]
+- Updated dependencies [281045c]
+- Updated dependencies [d9e212f]
+- Updated dependencies [94c3666]
+- Updated dependencies [792e187]
+  - @transcend-io/mcp-server-base@3.4.0
+  - @transcend-io/privacy-types@7.5.0
+
+## 0.6.2
+
+### Patch Changes
+
+- 87ce10b: Add `McpToolErrorCode` to privacy-types as the canonical MCP tool failure codes (seven values). MCP packages import it from privacy-types directly (not re-exported through mcp-server-base). The former `ErrorCode` enum on mcp-server-base is removed.
+- Updated dependencies [87ce10b]
+  - @transcend-io/privacy-types@7.2.0
+  - @transcend-io/mcp-server-base@3.2.1
+
 ## 0.6.1
 
 ### Patch Changes

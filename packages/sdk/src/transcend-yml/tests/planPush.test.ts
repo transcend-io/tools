@@ -12,6 +12,7 @@ import {
   planHasChanges,
   planPush,
   renderPushPlan,
+  summarizePushPlan,
   type PushPlan,
 } from '../preview/index.js';
 
@@ -126,6 +127,29 @@ describe('planPush', () => {
     const item = itemAt(plan);
     expect(item.action).toBe('unchanged');
     expect(item.writeOnly).toEqual(['headers']);
+  });
+
+  it('treats consent-manager webhookHeaders as write-only in push preview', () => {
+    const secret = 'do-not-log-this-token';
+    const plan = planPush(
+      {
+        'consent-manager': {
+          webhookUrl: 'https://example.com/consent-deploy',
+          webhookHeaders: [{ name: 'x-transcend-token', value: secret, isSecret: true }],
+        },
+      },
+      {
+        'consent-manager': {
+          webhookUrl: 'https://example.com/consent-deploy',
+        },
+      },
+    );
+    const item = plan.resources.find((r) => r.resource === 'consent-manager')?.items[0];
+    expect(item?.writeOnly).toEqual(['webhookHeaders']);
+    expect(JSON.stringify(item)).not.toContain(secret);
+    const text = renderPushPlan(plan);
+    expect(text).toContain('webhookHeaders');
+    expect(text).not.toContain(secret);
   });
 
   it('treats listing every privacy action the same as omitting them', () => {
@@ -418,6 +442,15 @@ describe('planPush', () => {
     it('is true for creates, updates, and side effects', () => {
       expect(planHasChanges(planPush({ vendors: [{ title: 'A' }] }, {}))).toBe(true);
     });
+  });
+});
+
+describe('summarizePushPlan', () => {
+  it('includes totals and changed items', () => {
+    const plan = planPush({ vendors: [{ title: 'New' }] }, { vendors: [{ title: 'Old' }] });
+    const summary = summarizePushPlan(plan);
+    expect(summary).toContain('1 to create');
+    expect(summary).toContain('vendors');
   });
 });
 

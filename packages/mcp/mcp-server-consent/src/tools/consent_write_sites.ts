@@ -10,6 +10,7 @@ export const WriteSitesSchema = z.object({
   sites: ymlItemsSchema(
     'Sites to create or update, matched by host, like the consent-sites section of ' +
       'transcend.yml. Use consent_list_sites for current values.',
+    { codec: ConsentSiteInput },
   ),
 });
 export type WriteSitesInput = z.infer<typeof WriteSitesSchema>;
@@ -23,7 +24,12 @@ export function createConsentWriteSitesTool(clients: ToolClients) {
       'attributes per host. Hosts not in the list are not deleted.',
     category: 'Consent Management',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteSitesSchema,
     handler: async ({ sites }) => {
       const decoded = decodeYmlItems<ConsentSite>(ConsentSiteInput, sites, 'consent-sites', {

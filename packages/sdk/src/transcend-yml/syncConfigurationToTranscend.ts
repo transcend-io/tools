@@ -29,7 +29,9 @@ import {
   syncProcessingActivities,
   syncProcessingPurposes,
   syncConsentWorkflowTriggers,
+  syncSiloDiscoveryResults,
   syncWorkflowConfigs,
+  syncWorkflowConfigAssociations,
   syncPreferenceOptionValues,
   syncPurposes,
   syncPreferenceTopics,
@@ -123,6 +125,7 @@ export async function syncConfigurationToTranscend(
     partitions,
     'preference-workflow-configs': preferenceWorkflowConfigs,
     'workflow-configs': workflowConfigs,
+    'system-discovery': systemDiscovery,
   } = input;
 
   const preferenceOptions = input['preference-options'];
@@ -618,6 +621,20 @@ export async function syncConfigurationToTranscend(
     }
   }
 
+  if (workflowConfigs?.length) {
+    const workflowAssociationsSuccess = await syncWorkflowConfigAssociations(
+      client,
+      workflowConfigs,
+      {
+        pageSize,
+        logger,
+      },
+    );
+    if (!workflowAssociationsSuccess) {
+      recordError('workflow-configs', 'Failed to sync workflow config associations');
+    }
+  }
+
   // Update processing activities
   if (processingActivities) {
     const processingActivitySuccess = await syncProcessingActivities(client, processingActivities, {
@@ -625,6 +642,15 @@ export async function syncConfigurationToTranscend(
     });
     if (!processingActivitySuccess) {
       recordError('processing-activities', 'Failed to sync processing-activities');
+    }
+  }
+
+  if (systemDiscovery?.length) {
+    const systemDiscoverySuccess = await syncSiloDiscoveryResults(client, systemDiscovery, {
+      logger,
+    });
+    if (!systemDiscoverySuccess) {
+      recordError('system-discovery', 'Failed to sync system-discovery');
     }
   }
 

@@ -1,7 +1,6 @@
 import {
   createListResult,
   defineTool,
-  ErrorCode,
   getRequestAuth,
   groupBy,
   ToolError,
@@ -9,6 +8,8 @@ import {
   type ToolClients,
 } from '@transcend-io/mcp-server-base';
 import {
+  DocsAccess,
+  McpToolErrorCode,
   DocsGuideType,
   DocsListRouteMatch,
   DocsLookupSource,
@@ -117,7 +118,7 @@ const ROUTE_PRODUCT_LIMIT_WITH_QUERY = 5;
 function throwRouteIndexError(error: unknown): never {
   if (error instanceof RouteIndexUnavailableError) {
     throw new ToolError(
-      ErrorCode.API_ERROR,
+      McpToolErrorCode.ApiError,
       `${error.message}. Use query to search the docs instead.`,
     );
   }
@@ -133,28 +134,31 @@ function toProductRows(pages: RoutePage[], product: string) {
 }
 
 /**
- * Adds the one-line llms.txt summary to each row, matched by URL. Route and product
- * rows come from dashboard-routes.json, which has no summaries. A missing or failed
- * llms.txt index leaves the rows as they were, since the summary is a convenience.
+ * Adds the one-line llms.txt summary and the page's access marker to each row, matched by
+ * URL. Route and product rows come from dashboard-routes.json, which has neither. A missing
+ * or failed llms.txt index leaves the rows as they were, since both are conveniences.
  */
 async function withDescriptions<T extends { url: string }>(
   rows: T[],
-): Promise<Array<T & { description?: string }>> {
+): Promise<Array<T & { description?: string; access?: DocsAccess }>> {
   let entries;
   try {
     entries = await getIndex();
   } catch {
     return rows;
   }
-  const byUrl = new Map<string, string>();
-  for (const entry of entries) {
-    if (entry.description) {
-      byUrl.set(normalizeDocUrl(entry.url), entry.description);
+  const byUrl = new Map<string, { description?: string; access?: DocsAccess }>();
+  for (const { url, description, access } of entries) {
+    if (description || access) {
+      byUrl.set(normalizeDocUrl(url), {
+        ...(access && { access }),
+        ...(description && { description }),
+      });
     }
   }
   return rows.map((row) => {
-    const description = byUrl.get(normalizeDocUrl(row.url));
-    return description ? { ...row, description } : row;
+    const found = byUrl.get(normalizeDocUrl(row.url));
+    return found ? { ...row, ...found } : row;
   });
 }
 
@@ -170,7 +174,7 @@ async function listDocsByProduct({
   const title = findProductTitle(product);
   if (!title) {
     throw new ToolError(
-      ErrorCode.VALIDATION_ERROR,
+      McpToolErrorCode.ValidationError,
       `Unknown product '${product}'. Valid products: ${docsProductTitles.join(', ')}.`,
     );
   }
@@ -183,7 +187,7 @@ async function listDocsByProduct({
   }
   if (!data.products) {
     throw new ToolError(
-      ErrorCode.API_ERROR,
+      McpToolErrorCode.ApiError,
       'The docs index has no product data, so product is not available. Use query to ' +
         'search the docs instead.',
     );
@@ -231,7 +235,7 @@ async function listDocsForRoute({ route, query }: { route: string; query?: strin
     path = normalizeRoute(route);
   } catch (error) {
     throw new ToolError(
-      ErrorCode.VALIDATION_ERROR,
+      McpToolErrorCode.ValidationError,
       error instanceof Error ? error.message : String(error),
     );
   }
@@ -345,25 +349,31 @@ export function createDocsListTool(_clients?: ToolClients) {
     description:
       'List or search Transcend documentation. Prefer route for a Dashboard page, product ' +
       'for a product area, or query for full-text search. Rows may include a one-line index ' +
-      'description. section lists one llms.txt section; omit arguments for section names. ' +
-      'Then call docs_fetch with a url.',
+      'description and access (public or signedIn). Signed-out, a signedIn page returns only ' +
+      'a preview from docs_fetch. section lists one llms.txt section; omit arguments for ' +
+      'section names. Then call docs_fetch with a url.',
     category: 'Documentation',
     readOnly: true,
     requireAuth: false,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
     zodSchema: DocsListSchema,
     handler: async ({ section, query, route, product, integration }) => {
       if (section !== undefined && (route !== undefined || product !== undefined)) {
         const other = route !== undefined ? 'route' : 'product';
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           `${other} cannot be combined with section. Pass ${other} alone or with query to find ` +
             'docs for a page or product, or drop it to browse a section.',
         );
       }
       if (route !== undefined && product !== undefined) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'route cannot be combined with product. A route already resolves to its product: ' +
             'pass route, or pass product to list that product directly.',
         );
@@ -373,7 +383,7 @@ export function createDocsListTool(_clients?: ToolClients) {
         (route !== undefined || product !== undefined || section !== undefined)
       ) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'integration cannot be combined with route, product, or section. Pass integration ' +
             'alone or with query to list public integration guides.',
         );
@@ -382,7 +392,7 @@ export function createDocsListTool(_clients?: ToolClients) {
       // A blank route would look up `/`, which has no docs, and report an empty success.
       if (route !== undefined && route.trim() === '') {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'route was empty. Pass an Admin Dashboard route pattern, path, or app URL, or omit ' +
             'route.',
         );
@@ -392,7 +402,7 @@ export function createDocsListTool(_clients?: ToolClients) {
       // the section overview would answer a search with a browse and report success.
       if (query !== undefined && query.trim() === '') {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'query was empty. Pass the most distinctive terms for the topic, or omit query ' +
             'entirely to browse the sections.',
         );
@@ -409,7 +419,7 @@ export function createDocsListTool(_clients?: ToolClients) {
       const integrationName = integration?.trim();
       if (integrationName !== undefined && integrationName.length === 0) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'integration was empty. Pass a catalog integrationName, or omit integration.',
         );
       }
@@ -422,14 +432,14 @@ export function createDocsListTool(_clients?: ToolClients) {
           routeData = await getRouteIndex();
         } catch (error) {
           throw new ToolError(
-            ErrorCode.API_ERROR,
+            McpToolErrorCode.ApiError,
             `Could not load dashboard-routes.json (${error instanceof Error ? error.message : String(error)}). ` +
               'Use query without integration, or retry later.',
           );
         }
         if (!routeData.integrations) {
           throw new ToolError(
-            ErrorCode.API_ERROR,
+            McpToolErrorCode.ApiError,
             'dashboard-routes.json does not include integrations yet (docs may not be deployed). ' +
               'Use query to search integration docs, or retry after docs deploy.',
           );
@@ -438,7 +448,7 @@ export function createDocsListTool(_clients?: ToolClients) {
         if (!key) {
           const names = [...Object.keys(routeData.integrations)].sort();
           throw new ToolError(
-            ErrorCode.VALIDATION_ERROR,
+            McpToolErrorCode.ValidationError,
             `Unknown integrationName '${integrationName}'. Published names: ${names.join(', ')}.`,
           );
         }
@@ -463,7 +473,7 @@ export function createDocsListTool(_clients?: ToolClients) {
       // an empty list that looks like "no such articles" rather than a typo.
       if (section !== undefined && !Object.hasOwn(sectionCounts, section)) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           `Unknown section '${section}'. Valid sections: ${Object.keys(sectionCounts).join(', ')}.`,
         );
       }
@@ -516,10 +526,11 @@ export function createDocsListTool(_clients?: ToolClients) {
       const filtered = scopedEntries.filter((entry) => entry.section === section);
       const page = filtered.slice(0, SECTION_LISTING_LIMIT);
       return createListResult(
-        page.map(({ title, section: entrySection, url, description }) => ({
+        page.map(({ title, section: entrySection, url, description, access }) => ({
           title,
           section: entrySection,
           url,
+          ...(access && { access }),
           ...(description && { description }),
         })),
         {
