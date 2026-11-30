@@ -1,5 +1,16 @@
 # @transcend-io/mcp
 
+## 2.6.0
+
+### Minor Changes
+
+- 660af23: `docs_list` rows now include an `access` field (`public` or `signedIn`) when docs.transcend.io marks a page. When a page needs sign-in, `docs_fetch` returns the public preview and explains how to sign in. Search uses a separate index for each sign-in, so gated article text never shows up in results for a caller without access. The `@transcend-io/mcp` server instructions tell agents how to use these fields.
+
+### Patch Changes
+
+- Updated dependencies [660af23]
+  - @transcend-io/mcp-server-docs@0.10.0
+
 ## 2.5.1
 
 ### Patch Changes
