@@ -1,5 +1,12 @@
 # @transcend-io/mcp
 
+## 2.5.1
+
+### Patch Changes
+
+- Updated dependencies [faaf1a5]
+  - @transcend-io/mcp-server-docs@0.9.0
+
 ## 2.5.0
 
 ### Minor Changes
