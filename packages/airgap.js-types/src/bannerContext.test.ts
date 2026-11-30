@@ -4,11 +4,37 @@ import { describe, expect, it } from 'vitest';
 import {
   BannerContext,
   BannerContextOverridesDropped,
-  bannerContextMobileFixture,
-  bannerContextWebFixture,
   CoreTrackingConsentDetails,
   StoredBannerContext,
 } from './index.js';
+
+const bannerContextWebFixture: BannerContext = {
+  version: 1,
+  property: 'web',
+  deploymentId: 'b90bbba4-cf11-40d4-9203-1f6424098694',
+  experience: 'eu-gdpr',
+  variant: 'default',
+  theme: 'light',
+  locale: 'en',
+  layersSeen: ['banner', 'modal'],
+  signals: ['GPC'],
+  overrides: {
+    forceTheme: 'light',
+    uiVariables: { brandName: 'Acme' },
+  },
+};
+
+const bannerContextMobileFixture: BannerContext = {
+  version: 1,
+  property: 'mobile',
+  deploymentId: '676e2789-6da2-4641-8224-48be5ff029de',
+  experience: 'us-cpra',
+  variant: 'compact',
+  theme: 'dark',
+  locale: 'en-US',
+  layersSeen: ['banner'],
+  signals: [],
+};
 
 const decodeRight = (input: unknown): BannerContext => {
   const decoded = BannerContext.decode(input);
@@ -123,14 +149,14 @@ describe('StoredBannerContext', () => {
   });
 });
 
-describe('CoreTrackingConsentDetails metadata.bannerContext', () => {
+describe('CoreTrackingConsentDetails metadata.tcmp.bannerContext', () => {
   it.each([bannerContextWebFixture, 'not-an-object', null, 42, { version: 'bad' }])(
     'decodes bannerContext %o',
     (bannerContext) => {
       const decoded = CoreTrackingConsentDetails.decode({
         confirmed: true,
         timestamp: '2026-11-20T00:00:00.000Z',
-        metadata: { bannerContext },
+        metadata: { tcmp: { bannerContext } },
       });
       expect(isRight(decoded)).toBe(true);
     },

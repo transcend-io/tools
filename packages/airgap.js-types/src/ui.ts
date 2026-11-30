@@ -394,36 +394,6 @@ export const StoredBannerContext = t.exact(
 /** Type override */
 export type StoredBannerContext = t.TypeOf<typeof StoredBannerContext>;
 
-/** Valid `BannerContext` sent by the web consent UI. */
-export const bannerContextWebFixture: BannerContext = {
-  version: 1,
-  property: 'web',
-  deploymentId: 'b90bbba4-cf11-40d4-9203-1f6424098694',
-  experience: 'eu-gdpr',
-  variant: 'default',
-  theme: 'light',
-  locale: 'en',
-  layersSeen: ['banner', 'modal'],
-  signals: ['GPC'],
-  overrides: {
-    forceTheme: 'light',
-    uiVariables: { brandName: 'Acme' },
-  },
-};
-
-/** Valid `BannerContext` sent by the mobile consent UI. */
-export const bannerContextMobileFixture: BannerContext = {
-  version: 1,
-  property: 'mobile',
-  deploymentId: '676e2789-6da2-4641-8224-48be5ff029de',
-  experience: 'us-cpra',
-  variant: 'compact',
-  theme: 'dark',
-  locale: 'en-US',
-  layersSeen: ['banner'],
-  signals: [],
-};
-
 /**
  * Properties exposed on `self` by the Transcend Smart Quarantine
  */
