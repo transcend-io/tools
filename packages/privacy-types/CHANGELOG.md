@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 7.7.0
+
+### Minor Changes
+
+- e878d11: Add `ConsentEnvironment` and `CONSENT_ENVIRONMENT_BUNDLE_PATH` for consent manager CDN bundle paths (`cm`, `cm-test`, `cm-staging`).
+
 ## 7.6.0
 
 ### Minor Changes
