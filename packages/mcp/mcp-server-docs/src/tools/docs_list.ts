@@ -134,8 +134,8 @@ function toProductRows(pages: RoutePage[], product: string) {
 }
 
 /**
- * Adds the one-line llms.txt summary and the page's access to each row, matched by URL.
- * Route and product rows come from dashboard-routes.json, which has neither. A missing
+ * Adds the one-line llms.txt summary and the page's access marker to each row, matched by
+ * URL. Route and product rows come from dashboard-routes.json, which has neither. A missing
  * or failed llms.txt index leaves the rows as they were, since both are conveniences.
  */
 async function withDescriptions<T extends { url: string }>(
@@ -147,12 +147,14 @@ async function withDescriptions<T extends { url: string }>(
   } catch {
     return rows;
   }
-  const byUrl = new Map<string, { description?: string; access: DocsAccess }>();
-  for (const entry of entries) {
-    byUrl.set(normalizeDocUrl(entry.url), {
-      access: entry.access,
-      ...(entry.description && { description: entry.description }),
-    });
+  const byUrl = new Map<string, { description?: string; access?: DocsAccess }>();
+  for (const { url, description, access } of entries) {
+    if (description || access) {
+      byUrl.set(normalizeDocUrl(url), {
+        ...(access && { access }),
+        ...(description && { description }),
+      });
+    }
   }
   return rows.map((row) => {
     const found = byUrl.get(normalizeDocUrl(row.url));
@@ -528,7 +530,7 @@ export function createDocsListTool(_clients?: ToolClients) {
           title,
           section: entrySection,
           url,
-          access,
+          ...(access && { access }),
           ...(description && { description }),
         })),
         {

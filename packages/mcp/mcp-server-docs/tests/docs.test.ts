@@ -264,7 +264,7 @@ describe('gated docs', () => {
   const PUBLIC_URL = 'https://docs.transcend.io/docs/articles/consent-management.md';
   const gatedLlms = [
     '- General',
-    `  - [DSR Automation](${GATED_URL}): Automate requests`,
+    `  - [DSR Automation](${GATED_URL}): Automate requests {access: signedIn}`,
     `  - [Consent Management](${PUBLIC_URL}): Overview {access: public}`,
   ].join('\n');
 

@@ -32,13 +32,11 @@ describe('parseLlmsTxt', () => {
       section: 'General',
       title: 'DSR Automation',
       url: 'https://docs.transcend.io/docs/articles/dsr-automation.md',
-      access: DocsAccess.SignedIn,
     });
     expect(entries[2]).toEqual({
       section: 'Use Case Guides',
       title: 'Regional Experiences',
       url: 'https://docs.transcend.io/docs/articles/use-case-guides/regional-experiences.md',
-      access: DocsAccess.SignedIn,
     });
   });
 
@@ -52,7 +50,6 @@ describe('parseLlmsTxt', () => {
         section: 'General',
         title: 'Kept',
         url: 'https://docs.transcend.io/docs/articles/kept.md',
-        access: DocsAccess.SignedIn,
       },
     ]);
   });
@@ -67,7 +64,6 @@ describe('parseLlmsTxt nested format', () => {
       section: 'Overview',
       title: 'Glossary',
       url: 'https://docs.transcend.io/docs/overview/glossary',
-      access: DocsAccess.SignedIn,
       description: 'Glossary of terminology used throughout the Transcend platform',
     });
     expect(entries.every((entry) => entry.url.startsWith('https://docs.transcend.io/'))).toBe(true);
@@ -108,7 +104,6 @@ describe('parseLlmsTxt nested format', () => {
         section: 'Privacy Center',
         title: 'Multi-brand',
         url: 'https://docs.transcend.io/docs/privacy-center/multi-brand',
-        access: DocsAccess.SignedIn,
       },
     ]);
   });
@@ -186,7 +181,7 @@ describe('getBody', () => {
 });
 
 describe('parseLlmsTxt access markers', () => {
-  it('reads {access: public} and defaults unmarked pages to signedIn', () => {
+  it('reads access markers and leaves unmarked pages without access', () => {
     const raw = [
       '- Overview',
       '  - [Home](/docs/home): Start here {access: public}',
@@ -199,9 +194,10 @@ describe('parseLlmsTxt access markers', () => {
       ['Home', DocsAccess.Public],
       ['Setup', DocsAccess.Public],
       ['Internal', DocsAccess.SignedIn],
-      ['Unmarked', DocsAccess.SignedIn],
+      ['Unmarked', undefined],
     ]);
     expect(entries[0]?.description).toBe('Start here');
+    expect(entries[3]).not.toHaveProperty('access');
   });
 });
 
