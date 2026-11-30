@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-docs
 
+## 0.9.0
+
+### Minor Changes
+
+- faaf1a5: The Docs MCP server signs requests to docs.transcend.io when you pass a bearer token or set `TRANSCEND_DOCS_TOKEN`, uses separate caches per auth tier so signed-in content never leaks across callers, and surfaces each article's access level and preview status from the docs site.
+
 ## 0.8.0
 
 ### Minor Changes
