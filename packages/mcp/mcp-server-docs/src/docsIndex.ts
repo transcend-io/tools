@@ -85,8 +85,8 @@ export interface DocEntry {
   url: string;
   /** One-line summary from llms.txt. Absent in the older `## Section` layout. */
   description?: string;
-  /** Who may read the full page. A page with no marker in llms.txt is signed-in only. */
-  access: DocsAccess;
+  /** Who may read the full page, from its llms.txt marker. Absent when the line has no marker. */
+  access?: DocsAccess;
 }
 
 /** Section for a top-level link that sits outside every group (the docs home, the changelog). */
@@ -106,8 +106,9 @@ const ACCESS_MARKER = /\s*\{access:\s*(public|signedIn)\}\s*$/;
  *   links nested under them at any depth. The top-level label is the section.
  * - The older one: `## Section` headers followed by `- [Title](url)` items.
  *
- * A line may end with `{access: public}` or `{access: signedIn}`. Without one the page is
- * signed-in only, matching the docs frontmatter default.
+ * A line may end with `{access: public}` or `{access: signedIn}`. Without one the entry has
+ * no `access`. The docs site adds markers only once its access gate is on, so a missing
+ * marker does not mean the page is gated.
  *
  * Relative URLs resolve against {@link DOCS_ORIGIN}. A top-level link outside any
  * group goes in the `General` section, or in the active `##` section when there is one.
@@ -122,7 +123,7 @@ export function parseLlmsTxt(raw: string): DocEntry[] {
 
   for (const rawLine of raw.split('\n')) {
     const marker = ACCESS_MARKER.exec(rawLine);
-    const access = marker?.[1] === DocsAccess.Public ? DocsAccess.Public : DocsAccess.SignedIn;
+    const access = parseDocsAccess(marker?.[1]);
     const line = marker ? rawLine.slice(0, marker.index) : rawLine;
     const header = SECTION_HEADER.exec(line);
     if (header?.[1]) {
@@ -150,7 +151,13 @@ export function parseLlmsTxt(raw: string): DocEntry[] {
       }
       seenUrls.add(url);
       const description = rawDescription.trim();
-      entries.push({ section, title, url, access, ...(description && { description }) });
+      entries.push({
+        section,
+        title,
+        url,
+        ...(access && { access }),
+        ...(description && { description }),
+      });
       continue;
     }
 
@@ -240,7 +247,8 @@ interface DocsResponse {
   preview: boolean;
 }
 
-function parseAccessHeader(value: string | null): DocsAccess | undefined {
+/** Reads a {@link DocsAccess} from an llms.txt marker or the `X-Docs-Access` header. */
+function parseDocsAccess(value: string | null | undefined): DocsAccess | undefined {
   return value === DocsAccess.Public || value === DocsAccess.SignedIn ? value : undefined;
 }
 
@@ -265,7 +273,7 @@ async function fetchDocs(
     }
     throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
   }
-  const access = parseAccessHeader(response.headers.get(ACCESS_HEADER));
+  const access = parseDocsAccess(response.headers.get(ACCESS_HEADER));
   return {
     text: await response.text(),
     ...(access && { access }),
