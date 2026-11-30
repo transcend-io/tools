@@ -5,6 +5,7 @@ export * from './assessmentQuestion.js';
 export * from './attribute.js';
 export * from './browserTimeZones.js';
 export * from './code.js';
+export * from './consentEnvironment.js';
 export * from './consentManager.js';
 export * from './consentManagerInput.js';
 export * from './consentReceipt.js';
