@@ -792,6 +792,9 @@ importers:
 
   packages/mcp/mcp-server-consent:
     dependencies:
+      '@transcend-io/airgap.js-types':
+        specifier: workspace:^
+        version: link:../../airgap.js-types
       '@transcend-io/mcp-server-base':
         specifier: workspace:^
         version: link:../mcp-server-base
