@@ -482,6 +482,7 @@ describe('createLazyOAuth click-to-sign-in', () => {
   });
 
   it('rejects when URL-mode elicitation declines', async () => {
+    let nowMs = 1_700_000_000_000;
     vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
       authorizationUrl: TEST_AUTHORIZATION_URL,
       redirectUri: 'http://127.0.0.1:1/callback',
@@ -492,7 +493,11 @@ describe('createLazyOAuth click-to-sign-in', () => {
     });
     const lazyOAuth = createPromptLazyOAuth({
       elicit: vi.fn().mockResolvedValue(undefined),
-      elicitUrl: vi.fn().mockResolvedValue({ action: 'decline' }),
+      elicitUrl: vi.fn(async () => {
+        nowMs += 300;
+        return { action: 'decline' };
+      }),
+      now: () => nowMs,
     });
 
     await mcpSessionContext.run(sessionWithUrlElicitation(), async () => {

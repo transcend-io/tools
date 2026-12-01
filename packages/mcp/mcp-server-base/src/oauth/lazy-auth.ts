@@ -11,7 +11,6 @@ import {
   requestElicitation,
   requestUrlElicitation,
 } from '../mcp-session-context.js';
-import { toolCallContext } from '../tool-call-context.js';
 import { withProgressHeartbeat } from '../tools/confirmation/progress-heartbeat.js';
 import {
   getOAuthClientIdFromEnv,
@@ -22,16 +21,13 @@ import {
 import {
   formatOAuthLoginPendingNudgeMessage,
   formatOAuthSignInLinkMessage,
-  formatOAuthSignInPrompt,
   OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
-  OAUTH_CALLBACK_TIMEOUT_MS,
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
   OAUTH_LOGIN_REOPEN_MS,
   OAUTH_LOGIN_SILENT_ATTACH_MS,
   OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS,
   OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
   OAUTH_SIGN_IN_ELSEWHERE_AGENT_MESSAGE,
-  OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS,
 } from './constants.js';
 import { isErrnoException } from './credential-store/config-directory.js';
 import { experimentalToolsEnabled } from './env.js';
@@ -40,6 +36,7 @@ import { startOAuthLogin, waitForAuthorizationGrant } from './oauth-flow.js';
 import { openBrowser } from './open-browser.js';
 import {
   requestSignIn,
+  requestSignInViaUrl,
   SignInAbandonedError,
   SignInAnswer,
   throwIfRequestAbandoned,
@@ -256,27 +253,23 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
     // login started by an earlier call may be close to expiry.
     await discardLogin();
     const login = await startLogin(client, logger);
-    let answer: Awaited<ReturnType<typeof requestUrlElicitation>>;
+    let answer: SignInAnswer;
     try {
-      answer = await elicitUrl(
-        formatOAuthSignInPrompt(authorizationHost, toolCallContext.getStore()?.toolName),
-        login.authorizationUrl,
-        // The link in the prompt stops working with its login, so the prompt must not outlive it.
-        { timeout: Math.min(OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS, OAUTH_CALLBACK_TIMEOUT_MS) },
-      );
-    } catch (error) {
-      if (getMcpSession()?.request?.signal.aborted === true) {
-        // The caller gave up. Nobody will use this login, so close its listener.
-        await discardLogin();
-        throwIfRequestAbandoned();
-      }
-      logger.warn('Host failed to show the sign-in link prompt', {
-        error: error instanceof Error ? error.message : String(error),
+      answer = await requestSignInViaUrl({
+        authorizationHost,
+        authorizationUrl: login.authorizationUrl,
+        elicitUrl,
+        now,
+        logger,
       });
-      return null;
+    } catch (error) {
+      if (error instanceof SignInAbandonedError) {
+        await discardLogin();
+      }
+      throw error;
     }
-    if (!answer) return null;
-    if (answer.action !== 'accept') return declineSignIn();
+    if (answer === SignInAnswer.Unasked) return null;
+    if (answer === SignInAnswer.Declined) return declineSignIn();
     login.isUnderway = true;
     return login;
   };

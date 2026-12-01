@@ -7,10 +7,12 @@ import {
   getMcpSession,
   NO_ELICITATION_FIELDS,
   type requestElicitation,
+  type requestUrlElicitation,
 } from '../mcp-session-context.js';
 import { toolCallContext } from '../tool-call-context.js';
 import {
   formatOAuthSignInPrompt,
+  OAUTH_CALLBACK_TIMEOUT_MS,
   OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE,
   OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS,
 } from './constants.js';
@@ -30,6 +32,19 @@ export interface RequestSignInOptions {
   authorizationHost: string;
   /** Shows the prompt in the host; resolves `undefined` when the host cannot show one */
   elicit: typeof requestElicitation;
+  /** Clock used to time the host's answer */
+  now: () => number;
+  /** Logger for a prompt the host failed to show */
+  logger: Logger;
+}
+
+export interface RequestSignInViaUrlOptions {
+  /** Host of the authorization URL the browser opens, named in the prompt */
+  authorizationHost: string;
+  /** Consent URL the host opens when the user accepts */
+  authorizationUrl: string;
+  /** Asks the host to show the link prompt */
+  elicitUrl: typeof requestUrlElicitation;
   /** Clock used to time the host's answer */
   now: () => number;
   /** Logger for a prompt the host failed to show */
@@ -66,6 +81,45 @@ export async function requestSignIn(options: RequestSignInOptions): Promise<Sign
   if (
     answer.action === 'decline' &&
     declineCameFromUndeliveredPrompt('the sign-in prompt', now() - askedAt)
+  ) {
+    return SignInAnswer.Unasked;
+  }
+  return SignInAnswer.Declined;
+}
+
+/**
+ * Asks the user, through URL-mode elicitation, whether to open the consent link.
+ *
+ * Opens nothing itself; the caller starts the login and marks it underway on
+ * {@link SignInAnswer.Accepted}.
+ */
+export async function requestSignInViaUrl(
+  options: RequestSignInViaUrlOptions,
+): Promise<SignInAnswer> {
+  const { authorizationHost, authorizationUrl, elicitUrl, now, logger } = options;
+  const askedAt = now();
+  let answer: Awaited<ReturnType<typeof requestUrlElicitation>>;
+  try {
+    answer = await elicitUrl(
+      formatOAuthSignInPrompt(authorizationHost, toolCallContext.getStore()?.toolName),
+      authorizationUrl,
+      { timeout: Math.min(OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS, OAUTH_CALLBACK_TIMEOUT_MS) },
+    );
+  } catch (error) {
+    if (getMcpSession()?.request?.signal.aborted === true) {
+      throw abandonedError();
+    }
+    logger.warn('Host failed to show the sign-in link prompt', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return SignInAnswer.Unasked;
+  }
+
+  if (!answer) return SignInAnswer.Unasked;
+  if (answer.action === 'accept') return SignInAnswer.Accepted;
+  if (
+    answer.action === 'decline' &&
+    declineCameFromUndeliveredPrompt('the sign-in link prompt', now() - askedAt)
   ) {
     return SignInAnswer.Unasked;
   }
