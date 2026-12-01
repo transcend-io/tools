@@ -76,7 +76,6 @@ describe('buildPendingUpdates', () => {
             attributes: [{ key: 'Source', values: ['transcend-cli'] }],
             isSilent: true,
             skipWorkflowTrigger: false,
-            forceTriggerWorkflow: false,
           },
         }),
       ],
@@ -125,6 +124,28 @@ describe('buildPendingUpdates', () => {
       timestampColumn: undefined,
     });
     expect(missing['a@example.com']!.timestamp).toBe(NOW.toISOString());
+  });
+
+  it('includes forceTriggerWorkflow in workflowSettings only when forceTriggerWorkflows is true', () => {
+    const withForce = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowA },
+      forceTriggerWorkflows: true,
+    });
+    expect(withForce['a@example.com']).toEqual(
+      expect.objectContaining({
+        purposes: [
+          expect.objectContaining({
+            workflowSettings: {
+              attributes: [{ key: 'Source', values: ['transcend-cli'] }],
+              isSilent: true,
+              skipWorkflowTrigger: false,
+              forceTriggerWorkflow: true,
+            },
+          }),
+        ],
+      }),
+    );
   });
 
   it('adds metadata only when mapped columns have values', () => {

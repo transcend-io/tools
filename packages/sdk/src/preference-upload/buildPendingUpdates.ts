@@ -120,7 +120,7 @@ export function buildPendingUpdates(
           attributes: workflowAttrs,
           isSilent,
           skipWorkflowTrigger: skipWorkflowTriggers,
-          forceTriggerWorkflow: forceTriggerWorkflows,
+          ...(forceTriggerWorkflows ? { forceTriggerWorkflow: forceTriggerWorkflows } : {}),
         },
       })),
       ...(metadata && metadata.length > 0 ? { metadata } : {}),
