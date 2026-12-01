@@ -11,7 +11,7 @@ import {
 } from '../src/oauth/oauth-flow.js';
 import { configureOAuthScopes, resetConfiguredOAuthScopes } from '../src/oauth/scopes.js';
 import type { PendingOAuthSession } from '../src/oauth/types.js';
-import { getAvailablePort } from './helpers/get-available-port.js';
+import { getAvailablePort } from './helpers/get-available-port.test.js';
 
 describe('buildAuthorizationUrl', () => {
   it('includes PKCE, state, and scope parameters', () => {
