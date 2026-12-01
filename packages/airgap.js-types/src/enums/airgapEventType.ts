@@ -18,8 +18,8 @@ export type AirgapConsentEventType =
  */
 export const AirgapEventType = {
   ...AirgapConsentEventType,
-  /** Consent sync to the backend failed */
-  ConsentSyncError: 'consent-sync-error',
+  /** Recoverable airgap.js failure; filter with detail.type (AirgapError) */
+  Error: 'error',
   /** Tracking purpose map finished loading */
   PurposeMapLoad: 'purpose-map-load',
   /** Privacy policy configuration was updated */

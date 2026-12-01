@@ -4,8 +4,9 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { TrackingConsent } from './core.js';
 import {
   type AirgapAPI,
+  AirgapError,
+  type AirgapErrorEventDetails,
   InitialViewState,
-  type SyncErrorEventDetails,
   ViewState,
 } from './index.js';
 
@@ -34,14 +35,17 @@ describe('@transcend-io/airgap.js-types', () => {
     expect(isLeft(decoded)).toBe(true);
   });
 
-  it('types the consent-sync-error listener payload', () => {
-    const listenForSyncErrors = (airgap: AirgapAPI): void => {
-      airgap.addEventListener('consent-sync-error', ({ detail }) => {
-        expectTypeOf(detail).toEqualTypeOf<SyncErrorEventDetails>();
+  it('types the error listener payload for AirgapError.Sync', () => {
+    expect(AirgapError.Sync).toBe('sync');
+
+    const listenForErrors = (airgap: AirgapAPI): void => {
+      airgap.addEventListener('error', ({ detail }) => {
+        expectTypeOf(detail).toEqualTypeOf<AirgapErrorEventDetails>();
+        expectTypeOf(detail.type).toEqualTypeOf<typeof AirgapError.Sync>();
         expectTypeOf(detail.retriesExhausted).toEqualTypeOf<boolean>();
       });
     };
 
-    expectTypeOf(listenForSyncErrors).parameter(0).toEqualTypeOf<AirgapAPI>();
+    expectTypeOf(listenForErrors).parameter(0).toEqualTypeOf<AirgapAPI>();
   });
 });

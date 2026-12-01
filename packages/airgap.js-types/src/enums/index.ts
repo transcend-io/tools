@@ -6,4 +6,5 @@ export * from './consentDeployModule.js';
 export * from './experience.js';
 export * from './consentExpiry.js';
 export * from './syncErrorReason.js';
+export * from './airgapError.js';
 export * from './airgapEventType.js';

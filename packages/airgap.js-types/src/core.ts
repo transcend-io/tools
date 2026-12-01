@@ -3,6 +3,7 @@ import { FixedLengthArray, valuesOf } from '@transcend-io/type-utils';
 // external
 import * as t from 'io-ts';
 
+import type { AirgapError } from './enums/airgapError.js';
 // local
 import {
   AirgapConsentEventType,
@@ -388,8 +389,8 @@ export type AirgapAPI = Readonly<{
       options?: boolean | AddEventListenerOptions | undefined,
     ): void;
     (
-      type: typeof AirgapEventType.ConsentSyncError,
-      callback: ((evt: SyncErrorEventPayload) => void) | null,
+      type: typeof AirgapEventType.Error,
+      callback: ((evt: AirgapErrorEventPayload) => void) | null,
       options?: boolean | AddEventListenerOptions | undefined,
     ): void;
   };
@@ -447,8 +448,10 @@ export type ConsentChangeEventDetails = {
   signals?: Set<UserPrivacySignal> | null;
 };
 
-/** Details of the `consent-sync-error` event */
-export interface SyncErrorEventDetails {
+/** Details of an `error` event with type AirgapError.Sync */
+export interface AirgapSyncErrorDetails {
+  /** Error type discriminator */
+  type: typeof AirgapError.Sync;
   /** Failure reason */
   reason: SyncErrorReason;
   /** HTTP status when reason is 'http', otherwise null */
@@ -463,9 +466,12 @@ export interface SyncErrorEventDetails {
   retriesExhausted: boolean;
 }
 
-export interface SyncErrorEventPayload {
-  /** consent sync error event details */
-  detail: SyncErrorEventDetails;
+/** Grows by one variant per AirgapError member */
+export type AirgapErrorEventDetails = AirgapSyncErrorDetails;
+
+export interface AirgapErrorEventPayload {
+  /** airgap error event details */
+  detail: AirgapErrorEventDetails;
 }
 
 /** Removable process (can remove watchers, overrides, and protections) */
