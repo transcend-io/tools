@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 7.9.0
+
+### Minor Changes
+
+- 4191609: Add enums for consent manager deployment webhook `configChanges` rule kinds and change types.
+
 ## 7.8.0
 
 ### Minor Changes
