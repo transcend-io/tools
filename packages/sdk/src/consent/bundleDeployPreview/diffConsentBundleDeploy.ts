@@ -1,19 +1,17 @@
+import { ConsentDeployModuleKey } from '@transcend-io/airgap.js-types';
 import { LOCALE_KEY } from '@transcend-io/internationalization';
 import { diffCss, diffJson, diffLines } from 'diff';
 import { isEqual } from 'lodash-es';
 
-import {
-  ConsentDeployModuleKey,
-  type ConsentBundleDeployDiff,
-  type ConsentBundleDeployDiffInputs,
-  type ConsentDeployModuleKeyValue,
-  type ConsentModuleDiff,
-  type PendingConsentBundleConfig,
+import type {
+  ConsentBundleDeployDiff,
+  ConsentBundleDeployDiffInputs,
+  ConsentDeployModuleKeyValue,
+  ConsentModuleDiff,
+  PendingConsentBundleConfig,
 } from './types.js';
 
 const MAX_PATCH_CHARS = 12_000;
-
-export { ConsentDeployModuleKey } from './types.js';
 
 type CoreForDiff = Record<string, unknown> & {
   loadOptions?: {

@@ -457,6 +457,18 @@ enum OrderDirection {
   DESC
 }
 
+enum UserOrderField {
+  name
+  createdAt
+  updatedAt
+}
+
+enum AssessmentFormRawOrderField {
+  statusRank
+  submittedAt
+  title
+}
+
 enum SombraHostedMethod {
   MULTI_TENANT
   SINGLE_TENANT
@@ -502,6 +514,7 @@ enum IdentifierType {
   adobeTargetId
   adobeCampaignRecipientId
   transcend
+  transcendVisitorId
 }
 
 enum CompletedRequestStatus {
@@ -825,6 +838,8 @@ enum DatabaseModelName {
   WorkflowConfigPurpose
   ConsentSiteAirgapDataFlow
   ConsentSiteAirgapCookie
+  ConsentSitePathAirgapDataFlow
+  ConsentSitePathAirgapCookie
   ConsentSiteAttributeValue
   WorkflowPreferenceMappingConfig
   PurposeSubject
@@ -1007,6 +1022,7 @@ enum DatabaseModelName {
   vendor
   businessEntity
   experience
+  regionReprompt
   consentManagerUi
   shopifyAccessToken
   externalOAuthToken
@@ -1047,6 +1063,7 @@ enum DatabaseModelName {
   sensitiveCategory
   dataSiloClassificationStatistic
   consentSite
+  consentSitePath
   consentUiVariant
   consentUiVariantVersion
   dataSiloDiscoveryResult
@@ -1988,6 +2005,26 @@ enum ConsentExpiryBehavior {
 
 enum IABSignal {
   GPP_USP
+  GPP_USCA
+  GPP_USVA
+  GPP_USCO
+  GPP_USUT
+  GPP_USCT
+  GPP_USFL
+  GPP_USMT
+  GPP_USOR
+  GPP_USTX
+  GPP_USDE
+  GPP_USIA
+  GPP_USNE
+  GPP_USNH
+  GPP_USNJ
+  GPP_USTN
+  GPP_USMN
+  GPP_USMD
+  GPP_USIN
+  GPP_USKY
+  GPP_USRI
 }
 
 enum IabAgreement {
@@ -2009,12 +2046,6 @@ enum TrackerOverrideModule {
   VimeoDNT
   WistiaDNT
   YouTubePrivacyEnhancedMode
-}
-
-enum AssessmentFormRawOrderField {
-  statusRank
-  submittedAt
-  title
 }
 
 enum AssessmentQuestionCommentType {
@@ -2202,6 +2233,13 @@ enum BundleDeployStatus {
   TEST_ERROR
 }
 
+enum ConsentSitePathOrderField {
+  depth
+  lastDiscoveredAt
+  occurrences
+  path
+}
+
 enum ConsentTrackerFilter {
   LIVE
   NEEDS_REVIEW
@@ -2250,6 +2288,11 @@ enum PurposeOrderField {
   name
   createdAt
   updatedAt
+}
+
+enum RecordBrowserConsentOption {
+  on
+  off
 }
 
 enum RegimeEvent {
@@ -2499,6 +2542,17 @@ enum DataSiloNullableFilters {
   OWNERS
 }
 
+enum DataSiloProcessingDiagnosisKind {
+  DISCONNECTED
+  NOT_RESPONDING
+  ERRORS
+  ACTION_REQUIRED
+  VENDOR_RATE_LIMITED
+  TRANSCEND_RATE_LIMITED
+  PROCESSING
+  ALL_CLEAR
+}
+
 enum DataSubjectClass {
   END_USER
   EMPLOYEE
@@ -2719,6 +2773,33 @@ enum VendorOrderField {
   title
   createdAt
   updatedAt
+}
+
+enum VisualRequestDataSiloStatus {
+  QUEUED
+  WAITING
+  SKIPPED
+  ERROR
+  RESOLVED
+  ACTION_REQUIRED
+  REMOTE_PROCESSING
+  SKIPPED_DUE_TO_EXCEPTION
+  CANCELED_AFTER_REQUEST_CLOSED
+  TRANSCEND_RATE_LIMITED
+  VENDOR_RATE_LIMITED
+  WAITING_ON_DEPENDENCIES
+  WAITING_ON_OWNER_APPROVAL
+  WAITING_ON_OTHER_REQUESTS
+  DATA_SILO_DISCONNECTED
+  DATA_SILO_PAUSED
+  REQUEST_PENDING
+  MANUAL
+}
+
+enum VisualRequestDataSiloStatusSeverity {
+  BLOCKED
+  NEEDS_ATTENTION
+  IN_PROGRESS
 }
 
 enum DropBrokerEnvironment {
@@ -3338,27 +3419,6 @@ enum UpdateRequestDataSiloStatus {
   ACTION_REQUIRED
   SKIPPED
   SKIPPED_DUE_TO_EXCEPTION
-}
-
-enum VisualRequestDataSiloStatus {
-  QUEUED
-  WAITING
-  SKIPPED
-  ERROR
-  RESOLVED
-  ACTION_REQUIRED
-  REMOTE_PROCESSING
-  SKIPPED_DUE_TO_EXCEPTION
-  CANCELED_AFTER_REQUEST_CLOSED
-  TRANSCEND_RATE_LIMITED
-  VENDOR_RATE_LIMITED
-  WAITING_ON_DEPENDENCIES
-  WAITING_ON_OWNER_APPROVAL
-  WAITING_ON_OTHER_REQUESTS
-  DATA_SILO_DISCONNECTED
-  DATA_SILO_PAUSED
-  REQUEST_PENDING
-  MANUAL
 }
 
 enum MissingIdBehavior {
@@ -4380,6 +4440,7 @@ enum FeatureDefinitionName {
   ASSESSMENTS
   ASSESSMENTS_MAX_FILE_SIZE
   AUDITOR_MONTHLY_USAGE_LIMIT
+  BROWSER_RECORD_OF_CONSENT
   CONSENT_WORKFLOWS
   CUSTOM_DOMAIN_UI
   DATA_LINEAGE
@@ -4679,12 +4740,6 @@ enum UserLoginMethod {
   LOCAL
   SSO
   ROLE
-}
-
-enum UserOrderField {
-  name
-  createdAt
-  updatedAt
 }
 
 enum VendorsColumnName {
@@ -5310,6 +5365,14 @@ enum PrivacyCenterIntlMessageType {
   ATTRIBUTE_VALUE_NAME
 }
 
+enum McpPlatformOAuthClientHost {
+  cursor
+  claude
+  chatgpt
+  claudeCode
+  codex
+}
+
 enum OAuthClientMcpServer {
   admin
   assessment
@@ -5434,6 +5497,7 @@ type Query {
   dataSiloCountsByCountry(input: DataSiloCountsByCountryInput!): DataSilosByCountry!
   dataSiloErrorRollup(first: Int, offset: Int = 0, last: Int, filterBy: DataSiloErrorRollupFilterInput!): DataSiloErrorRollupPayload!
   dataSiloLineage(filterBy: DataSiloLineageFiltersInput): DataSiloLineagePayload!
+  dataSiloProcessingHealth(input: DataSiloProcessingHealthInput!): DataSiloProcessingHealth!
   dataSiloRateLimits(id: ID!): DataSiloRateLimitsPayload!
   dataSiloReduced(input: DataSiloReducedQueryInput!): DataSiloReduced!
   dataSilos(first: Int, offset: Int = 0, last: Int, filterBy: DataSiloFiltersInput, orderBy: [DataSiloBulkPreviewOrder!], useMaster: Boolean, isExportCsv: Boolean): DataSilosPayload!
@@ -5784,6 +5848,7 @@ type Mutation {
   downloadAndDecryptEvent(input: DownloadAndDecryptEventInput!, lookup: PrivacyCenterLookupInput): DownloadAndDecryptEventPayload!
   duplicateApiKey(id: ID!): DuplicateApiKeyPayload!
   duplicateMaestroRule(id: ID!): DuplicateMaestroRulePayload!
+  duplicateOauthClient(id: String!): DuplicateOauthClientPayload!
   employeeAppendConsentPreferenceIdentifiers(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeAppendConsentPreferenceIdentifiersPayload!
   employeeDeleteConsentPreferenceIdentifiers(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeDeleteConsentPreferenceIdentifiersPayload!
   employeeDeleteConsentPreferenceRecords(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeDeleteConsentPreferenceRecordsPayload!
@@ -9558,6 +9623,7 @@ type ConsentManager {
   state: BundleDeployStatus!
   configuration: ConsentManagerBundleConfig!
   bundleURL: String!
+  deploymentId: String
   testBundleURL: String!
   onboardingStatus: ConsentManagerOnboardingStatus!
   lastDeployedAt: Date
@@ -9597,6 +9663,8 @@ type ConsentManagerBundleConfig {
   consentPrecedence: ConsentPrecedenceOption!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
+  recordBrowserConsent: RecordBrowserConsentOption
+  recordBrowserConsentEndpoint: String
   useDefaultTcfSettings: Boolean
   strategy: TelemetryPartitionStrategy
 }
@@ -9834,6 +9902,27 @@ type ConsentSiteHostPreview {
   name: String!
   site: String!
   host: String!
+}
+
+type ConsentSitePath {
+  id: ID!
+  path: String!
+  depth: Int!
+  occurrences: Float!
+  dataFlowCount: Int!
+  cookieCount: Int!
+  exampleUrl: String
+  lastDiscoveredAt: Date!
+  parentId: ID
+  consentSiteId: ID!
+  childCount: Int!
+  topDataFlows: [DataFlow!]!
+  topCookies: [Cookie!]!
+}
+
+input ConsentSitePathOrder {
+  field: ConsentSitePathOrderField!
+  direction: OrderDirection!
 }
 
 type ConsentSitePreview {
@@ -10174,6 +10263,8 @@ input CookiesFiltersInput {
   attributeValueIds: [ID!]
   consentSiteFilterRangeDays: Int
   consentSiteIds: [ID!]
+  consentSitePathIds: [ID!]
+  includeDescendantPaths: Boolean
   consentSiteHosts: [String!]
   consentSiteSites: [String!]
   service: String
@@ -11737,6 +11828,8 @@ input DataFlowsFiltersInput {
   attributeValueIds: [ID!]
   consentSiteFilterRangeDays: Int
   consentSiteIds: [ID!]
+  consentSitePathIds: [ID!]
+  includeDescendantPaths: Boolean
   consentSiteHosts: [String!]
   consentSiteSites: [String!]
   source: ConsentTrackerSource
@@ -12541,6 +12634,48 @@ type DataSiloPreview implements DataSiloInterface {
   catalog: Catalog!
   pluginId: ID
   slug: String!
+}
+
+type DataSiloProcessingDiagnosis {
+  kind: DataSiloProcessingDiagnosisKind!
+  severity: VisualRequestDataSiloStatusSeverity!
+  etaHours: Float
+}
+
+type DataSiloProcessingHealth {
+  buckets: [DataSiloProcessingHealthBucket!]!
+  lastApiResponseAt: Date
+  lastCompletedAt: Date
+  completedLast24h: Int!
+  daily: [DataSiloProcessingHealthDailyBucket!]!
+  diagnosis: DataSiloProcessingDiagnosis!
+}
+
+type DataSiloProcessingHealthBucket {
+  visualStatus: VisualRequestDataSiloStatus!
+  jobCount: Int!
+  oldestCreatedAt: Date
+  nextScheduledAt: Date
+}
+
+type DataSiloProcessingHealthDailyBucket {
+  date: String!
+  apiResponseCount: Int!
+  completionCount: Int!
+}
+
+input DataSiloProcessingHealthFilterInput {
+  startDate: Date
+  endDate: Date
+  isTest: Boolean
+  dropRunIds: [ID!]
+  attributeValueIds: [ID!]
+  partitionIds: [ID!]
+}
+
+input DataSiloProcessingHealthInput {
+  dataSiloId: ID!
+  filterBy: DataSiloProcessingHealthFilterInput
 }
 
 type DataSiloRateLimitsPayload {
@@ -13476,6 +13611,7 @@ type DeployConsentManagerBundlePayload {
 
 input DeployConsentManagerInput {
   bundleType: ConsentBundleType
+  bundleTypes: [ConsentBundleType!]
 }
 
 type DeployDraftVersionForPrivacyCenterPayload {
@@ -13527,6 +13663,7 @@ input DeprecatedRequestIdentifiersInput {
   adobeTargetId: [DeprecatedRequestIdentifierInput!]
   adobeCampaignRecipientId: [DeprecatedRequestIdentifierInput!]
   transcend: [DeprecatedRequestIdentifierInput!]
+  transcendVisitorId: [DeprecatedRequestIdentifierInput!]
 }
 
 type DescriptionTextTheme {
@@ -14038,6 +14175,11 @@ type DuplicateApiKeyPayload {
 type DuplicateMaestroRulePayload {
   clientMutationId: String
   maestroRule: MaestroRule!
+}
+
+type DuplicateOauthClientPayload {
+  clientMutationId: String
+  oauthClient: CreatedOauthClient!
 }
 
 type EmailDomain {
@@ -14569,6 +14711,14 @@ input FilterConsentSiteInput {
   description: String
   includeNulls: [String!]
   attributeValueIds: [ID!]
+}
+
+input FilterConsentSitePathsInput {
+  consentSiteId: ID!
+  parentId: ID
+  text: String
+  minOccurrences: Float
+  lastDiscoveredAfter: Date
 }
 
 input FireIntegrationsInput {
@@ -15796,6 +15946,11 @@ input OAuthConnectionStatusInput {
   externalServiceCode: ExternalOauthServiceCode!
 }
 
+type OAuthConsentOrganization {
+  id: ID!
+  name: String!
+}
+
 type OAuthConsentScopePreview {
   scopes: [OAuthConsentScopePreviewEntry!]!
   grantableScopeCount: Int!
@@ -15810,6 +15965,7 @@ type OAuthConsentScopePreviewEntry {
 
 input OAuthConsentScopePreviewInput {
   uid: String!
+  organizationId: ID
 }
 
 type OAuthExternalAccessEntryIds {
@@ -15832,6 +15988,8 @@ type OAuthInteractionDetails {
   requestedScopes: [ScopeName!]!
   organizationId: ID
   organizationName: String
+  isPlatformClient: Boolean
+  selectableOrganizations: [OAuthConsentOrganization!]
   expired: Boolean!
   createdAt: Date
 }
@@ -16031,11 +16189,11 @@ type OrganizationPreviewForPrivacyCenter {
 }
 
 type OrganizationTCFSpecialPurposes {
-  id: Int
-  name: String
+  id: Int!
+  name: String!
   description: String
   dataRetentionPeriod: Int
-  illustrations: [String!]
+  illustrations: [String!]!
   isApplicable: Boolean!
   vendorsDeclaring: Int!
 }
@@ -18865,6 +19023,19 @@ type RiskMatrixRow {
   title: String!
 }
 
+type RocCollectionContextSchema {
+  channel: String
+  visitorId: String
+  receiptId: String
+  trigger: String
+  signals: [String!]
+  regimes: [String!]
+  pageUrl: String
+  origin: String
+  receivedAt: String
+  deploymentId: String
+}
+
 type RocPreferenceSchema {
   topic: String!
   choice: PreferenceChoiceSchema
@@ -18885,6 +19056,7 @@ type RocRawConsentRecordSchema {
   partition: String
   identifiers: [PreferenceStoreIdentifierSchema!]
   metadata: String
+  collection: RocCollectionContextSchema
 }
 
 type RocUserRecordDiffSchema {
@@ -19856,6 +20028,7 @@ input SignedRequestIdentifiersInput {
   adobeTargetId: [SignedRequestIdentifierInput!]
   adobeCampaignRecipientId: [SignedRequestIdentifierInput!]
   transcend: [SignedRequestIdentifierInput!]
+  transcendVisitorId: [SignedRequestIdentifierInput!]
 }
 
 type SignOutDevicePayload {
@@ -20597,6 +20770,11 @@ input TablesPreferencesInput {
   MAESTRO_RULES: TablePreferencesInput
   ACTION_ITEMS: TablePreferencesInput
   CUSTOM_FUNCTION_ACTIVITY: TablePreferencesInput
+  REQUEST_DETAIL_IDENTIFIERS: TablePreferencesInput
+  REQUEST_DETAIL_ATTACHMENTS: TablePreferencesInput
+  REQUEST_DETAIL_PREFLIGHT_JOBS: TablePreferencesInput
+  REQUEST_DETAIL_DOWNLOAD_ACTIVITY: TablePreferencesInput
+  REQUEST_DETAIL_INTEGRATIONS: TablePreferencesInput
 }
 
 type TCFDataCategory {
@@ -22262,6 +22440,8 @@ input UpdateLoadOptionsInput {
   id: ID!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
+  recordBrowserConsent: RecordBrowserConsentOption
+  recordBrowserConsentEndpoint: String
   syncEndpoint: String
   partition: String
   syncGroups: String

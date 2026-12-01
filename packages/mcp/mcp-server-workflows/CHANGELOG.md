@@ -1,5 +1,15 @@
 # @transcend-io/mcp-server-workflows
 
+## 1.4.1
+
+### Patch Changes
+
+- Updated dependencies [c9c3057]
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+  - @transcend-io/mcp-server-base@3.9.1
+  - @transcend-io/mcp-server-config@0.5.1
+
 ## 1.4.0
 
 ### Minor Changes

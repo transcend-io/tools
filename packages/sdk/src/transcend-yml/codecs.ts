@@ -1,6 +1,13 @@
 import { UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
 import { LOCALE_KEY } from '@transcend-io/internationalization';
 import {
+  ConsentManagerConnectionStatus,
+  CustomSiloConnectionStrategy,
+  DataProcessingAgreementStatus,
+  HasPersonalDataStatus,
+  PrivacyRequestConnectionStatus,
+  TemplateProduct,
+  TemplateType,
   DataCategoryType,
   EnricherType,
   ProcessingPurpose,
@@ -62,16 +69,6 @@ import { applyEnum, valuesOf } from '@transcend-io/type-utils';
 /* eslint-disable max-lines */
 import * as t from 'io-ts';
 
-import {
-  ConsentManagerConnectionStatus,
-  CustomSiloConnectionStrategy,
-  DataProcessingAgreementStatus,
-  HasPersonalDataStatus,
-  PrivacyRequestConnectionStatus,
-  TemplateDeliveryType,
-  TemplateProduct,
-} from './enums.js';
-
 const RequestActionCodec = valuesOf(RequestAction, 'RequestAction');
 const DataSubjectClassCodec = valuesOf(DataSubjectClass, 'DataSubjectClass');
 const ProcessingPurposeCodec = valuesOf(ProcessingPurpose, 'ProcessingPurpose');
@@ -92,7 +89,7 @@ const CodePackageTypeCodec = valuesOf(CodePackageType, 'CodePackageType');
 const DataFlowScopeCodec = valuesOf(DataFlowScope, 'DataFlowScope');
 const ConsentTrackerStatusCodec = valuesOf(ConsentTrackerStatus, 'ConsentTrackerStatus');
 const ComparisonOperatorCodec = valuesOf(ComparisonOperator, 'ComparisonOperator');
-const TemplateDeliveryTypeCodec = valuesOf(TemplateDeliveryType, 'TemplateDeliveryType');
+const TemplateTypeCodec = valuesOf(TemplateType, 'TemplateType');
 const TemplateProductCodec = valuesOf(TemplateProduct, 'TemplateProduct');
 
 const DataProcessingAgreementStatusCodec = valuesOf(
@@ -134,7 +131,7 @@ export const TemplateInput = t.intersection([
     /** Template body HTML */
     body: t.string,
     /** Template delivery type */
-    type: TemplateDeliveryTypeCodec,
+    type: TemplateTypeCodec,
     /** Product line the template belongs to */
     product: TemplateProductCodec,
   }),

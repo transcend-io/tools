@@ -39,6 +39,12 @@ export const OAUTH_CLIENT_VERIFY_TIMEOUT_MS = 5_000;
 /** Maximum time to wait for the browser OAuth callback. */
 export const OAUTH_CALLBACK_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** Elapsed time before a late joiner nudges the user with the consent URL. */
+export const OAUTH_LOGIN_SILENT_ATTACH_MS = 5_000;
+
+/** Elapsed time before a late joiner reopens the browser in addition to the URL nudge. */
+export const OAUTH_LOGIN_REOPEN_MS = 60_000;
+
 /** Maximum time the sign-in prompt stays open in the host. */
 export const OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -54,6 +60,12 @@ export const OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE = `OAuth sign-in timed out. ${
 
 /** Agent-facing message when the user denies OAuth consent in the browser. */
 export const OAUTH_CALLBACK_DENIED_AGENT_MESSAGE = `OAuth sign-in was denied. ${OAUTH_CALLBACK_AGENT_NO_RETRY_INSTRUCTION}`;
+
+/** Agent-facing message when an in-flight OAuth login has not completed yet. */
+export const OAUTH_LOGIN_PENDING_NUDGE_AGENT_MESSAGE =
+  'OAuth sign-in from an earlier request is still in progress and has not completed. ' +
+  'If the user closed the consent window, ask them to open this URL to continue: {authorizationUrl}. ' +
+  'Wait for the user to complete sign-in before proceeding. Do not retry automatically.';
 
 /** Agent-facing message when the user declines the sign-in prompt. */
 export const OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE = `The user declined sign-in. ${OAUTH_CALLBACK_AGENT_NO_RETRY_INSTRUCTION}`;
@@ -143,4 +155,11 @@ export function formatOAuthSignInLinkMessage(authorizationUrl: string): string {
     'Wait until the user says they signed in, then retry once. Do not retry before that. ' +
     `The link expires within ${minutes} minutes.`
   );
+}
+
+/**
+ * Returns the agent-facing message for an in-flight OAuth login that has not completed.
+ */
+export function formatOAuthLoginPendingNudgeMessage(authorizationUrl: string): string {
+  return OAUTH_LOGIN_PENDING_NUDGE_AGENT_MESSAGE.replace('{authorizationUrl}', authorizationUrl);
 }

@@ -46,6 +46,32 @@ export const ConsentBundleType = {
 /** Override type */
 export type ConsentBundleType = (typeof ConsentBundleType)[keyof typeof ConsentBundleType];
 
+export const DeploymentConfigChangeKind = {
+  /** A request host rule in the purpose map */
+  Host: 'HOST',
+  /** A cookie rule */
+  Cookie: 'COOKIE',
+  /** A regulated path, query parameter, or regex rule */
+  Path: 'PATH',
+} as const;
+
+/** Union of host, cookie, and path rule kinds in a deploy config diff. */
+export type DeploymentConfigChangeKind =
+  (typeof DeploymentConfigChangeKind)[keyof typeof DeploymentConfigChangeKind];
+
+export const DeploymentConfigChangeType = {
+  /** The rule exists only in the new config */
+  Added: 'ADDED',
+  /** The rule exists in both configs with different purposes */
+  Changed: 'CHANGED',
+  /** The rule exists only in the previous config */
+  Removed: 'REMOVED',
+} as const;
+
+/** Whether a rule was added, changed, or removed between deploys. */
+export type DeploymentConfigChangeType =
+  (typeof DeploymentConfigChangeType)[keyof typeof DeploymentConfigChangeType];
+
 export const UnknownRequestPolicy = {
   Allow: 'ALLOW',
   RequireFullConsent: 'REQUIRE_FULL_CONSENT',
@@ -228,6 +254,8 @@ export const CookieOrderField = {
   UpdatedAt: 'updatedAt',
   /** The number of occurrences (traffic) of this cookie */
   Occurrences: 'occurrences',
+  /** When the cookie was last discovered */
+  LastDiscoveredAt: 'lastDiscoveredAt',
 } as const;
 
 /** Type override */
@@ -247,6 +275,8 @@ export const DataFlowOrderField = {
   Occurrences: 'occurrences',
   /** The SaaS tool associated with these data flows */
   Service: 'service',
+  /** When the data flow was last discovered */
+  LastDiscoveredAt: 'lastDiscoveredAt',
 } as const;
 
 /** Type override */

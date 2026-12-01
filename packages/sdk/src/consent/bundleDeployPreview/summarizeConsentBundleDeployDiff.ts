@@ -1,10 +1,7 @@
+import { ConsentDeployModuleKey } from '@transcend-io/airgap.js-types';
 import { ConsentBundleType } from '@transcend-io/privacy-types';
 
-import {
-  ConsentDeployModuleKey,
-  type ConsentBundleDeployDiff,
-  type ConsentDeployModuleKeyValue,
-} from './types.js';
+import { type ConsentBundleDeployDiff, type ConsentDeployModuleKeyValue } from './types.js';
 
 /** Max highlights listed per module before the rest collapse into "and N more" */
 const MAX_HIGHLIGHTS_PER_MODULE = 5;

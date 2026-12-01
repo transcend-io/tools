@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { startCallbackServer } from '../src/oauth/callback-server.js';
 import { generateOAuthState } from '../src/oauth/pkce.js';
-import { getAvailablePort } from './helpers/get-available-port.js';
+import { getAvailablePort } from './helpers/get-available-port.test.js';
 
 describe('startCallbackServer', () => {
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
