@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-base
 
+## 3.10.0
+
+### Minor Changes
+
+- e0b35f7: Adds MCP session context helpers for capability-aware URL elicitation, moves the Cursor decline quirk into capabilities, and extends OAuth sign-in prompt and confirmation tooling used by MCP OAuth flows.
+
 ## 3.9.1
 
 ### Patch Changes
