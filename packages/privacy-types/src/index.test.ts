@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DefaultDataSubCategoryType,
   DefaultPurposeSubCategoryType,
+  DeploymentConfigChangeKind,
+  DeploymentConfigChangeType,
   LocaleCodec,
   PrivacyCenterAccessTokenFormat,
   McpToolErrorCode,
@@ -46,5 +48,10 @@ describe('@transcend-io/privacy-types', () => {
     expect(LocaleCodec.name).toBe('Locale');
     expect(LocaleCodec.is('en')).toBe(true);
     expect(LocaleCodec.is('not-a-locale')).toBe(false);
+  });
+
+  it('exports deployment webhook config change enums', () => {
+    expect(Object.values(DeploymentConfigChangeKind)).toEqual(['HOST', 'COOKIE', 'PATH']);
+    expect(Object.values(DeploymentConfigChangeType)).toEqual(['ADDED', 'CHANGED', 'REMOVED']);
   });
 });
