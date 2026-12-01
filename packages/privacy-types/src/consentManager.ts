@@ -228,6 +228,8 @@ export const CookieOrderField = {
   UpdatedAt: 'updatedAt',
   /** The number of occurrences (traffic) of this cookie */
   Occurrences: 'occurrences',
+  /** When the cookie was last discovered */
+  LastDiscoveredAt: 'lastDiscoveredAt',
 } as const;
 
 /** Type override */
@@ -247,6 +249,8 @@ export const DataFlowOrderField = {
   Occurrences: 'occurrences',
   /** The SaaS tool associated with these data flows */
   Service: 'service',
+  /** When the data flow was last discovered */
+  LastDiscoveredAt: 'lastDiscoveredAt',
 } as const;
 
 /** Type override */
