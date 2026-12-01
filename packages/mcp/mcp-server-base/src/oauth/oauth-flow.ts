@@ -2,6 +2,7 @@ import type { Logger } from '../clients/graphql/base.js';
 import { startCallbackServer } from './callback-server.js';
 import { getOAuthClientId } from './client-registry.js';
 import { fetchAuthorizationServerMetadata } from './metadata.js';
+import type { openBrowser } from './open-browser.js';
 import { generateOAuthState, generatePkcePair } from './pkce.js';
 import { getOAuthScopes } from './scopes.js';
 import type { OAuthAuthorizationGrant, PendingOAuthSession } from './types.js';
@@ -11,6 +12,8 @@ export interface StartOAuthLoginOptions {
   issuer: string;
   /** Logger for progress (must write to stderr in stdio mode) */
   logger: Logger;
+  /** When set, opens the consent URL after it is built */
+  openBrowser?: typeof openBrowser;
 }
 
 /**
@@ -77,6 +80,11 @@ export async function startOAuthLogin(
       state,
       scopes,
     });
+
+    if (options.openBrowser) {
+      logger.info('Opening browser for OAuth consent', { authorizationUrl });
+      await options.openBrowser(authorizationUrl, logger);
+    }
 
     return {
       authorizationUrl,

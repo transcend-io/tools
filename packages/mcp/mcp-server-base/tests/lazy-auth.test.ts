@@ -1,15 +1,21 @@
 import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { McpClientCapability } from '../src/capabilities/types.js';
 import { SimpleLogger } from '../src/clients/graphql/base.js';
 import { ToolError } from '../src/errors.js';
+import { mcpSessionContext, type McpSession } from '../src/mcp-session-context.js';
 import { resetOAuthClientState } from '../src/oauth/client-registry.js';
 import { setResolvedOAuthIssuer, setResolvedTranscendApiUrl } from '../src/oauth/config.js';
 import {
+  formatOAuthSignInLinkMessage,
   OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
+  OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS,
+  OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
 } from '../src/oauth/constants.js';
 import { createMemoryCredentialStore } from '../src/oauth/credential-store/memory-store.js';
+import { TRANSCEND_MCP_EXPERIMENTAL_ENV } from '../src/oauth/env.js';
 import {
   createLazyOAuth,
   ensureLazyOAuthAuth,
@@ -21,6 +27,7 @@ import {
 import * as metadata from '../src/oauth/metadata.js';
 import * as oauthFlow from '../src/oauth/oauth-flow.js';
 import * as requestSignInModule from '../src/oauth/request-sign-in.js';
+import { SignInAbandonedError } from '../src/oauth/request-sign-in.js';
 import { configureOAuthScopes, resetConfiguredOAuthScopes } from '../src/oauth/scopes.js';
 import * as tokenExchange from '../src/oauth/token-exchange.js';
 import * as tokenManager from '../src/oauth/token-manager.js';
@@ -38,6 +45,7 @@ describe('ensureLazyOAuthAuth', () => {
   const originalClientSecret = process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
   const originalCredentialStore = process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
+  const originalExperimental = process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV];
 
   function enableLazyOAuthTestEnv(): void {
     process.env.TRANSCEND_OAUTH_ISSUER = 'https://yo.com:4001';
@@ -66,6 +74,10 @@ describe('ensureLazyOAuthAuth', () => {
     );
   }
 
+  function enableClickToSignIn(): void {
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
+  }
+
   function mockUserAcceptedSignInPrompt(): void {
     vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
       requestSignInModule.SignInAnswer.Accepted,
@@ -77,6 +89,7 @@ describe('ensureLazyOAuthAuth', () => {
     resetOAuthClientState();
     resetConfiguredOAuthScopes();
     vi.restoreAllMocks();
+    enableClickToSignIn();
     mockUserAcceptedSignInPrompt();
     delete process.env.TRANSCEND_API_KEY;
     delete process.env.TRANSCEND_OAUTH_ISSUER;
@@ -107,6 +120,9 @@ describe('ensureLazyOAuthAuth', () => {
 
     if (originalCredentialStore === undefined) delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
     else process.env.TRANSCEND_MCP_CREDENTIAL_STORE = originalCredentialStore;
+
+    if (originalExperimental === undefined) delete process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV];
+    else process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = originalExperimental;
   });
 
   it('no-ops when OAuth mode is disabled', async () => {
@@ -334,6 +350,197 @@ describe('ensureLazyOAuthAuth', () => {
   });
 });
 
+describe('createLazyOAuth click-to-sign-in', () => {
+  const logger = new SimpleLogger();
+  const client: tokenManager.OAuthClientCredentials = {
+    issuer: 'https://yo.com:4001',
+    clientId: 'client-abc',
+    clientSecret: 'secret',
+    scopes: ['ViewRequests', 'offline_access'],
+  };
+  const TEST_AUTHORIZATION_URL =
+    'https://yo.com:4001/oauth/authorize?client_id=client-abc&response_type=code';
+
+  function sessionWithUrlElicitation(): McpSession {
+    return {
+      client: {
+        capabilities: new Set([McpClientCapability.ElicitationUrl]),
+        host: 'cursor',
+      },
+      server: { elicitInput: vi.fn() } as McpSession['server'],
+    };
+  }
+
+  function createPromptLazyOAuth(
+    overrides: Partial<Parameters<typeof createLazyOAuth>[0]> = {},
+  ): ReturnType<typeof createLazyOAuth> {
+    const store = createMemoryCredentialStore();
+    return createLazyOAuth({
+      tokenManager: tokenManager.createOAuthTokenManager({ store }),
+      resolveClient: () => client,
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
+    mockAuthorizationMetadataAndExchange();
+  });
+
+  function mockAuthorizationMetadataAndExchange(): void {
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: client.issuer,
+      authorizationEndpoint: `${client.issuer}/oauth/authorize`,
+      tokenEndpoint: `${client.issuer}/oauth/token`,
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      storedTokensFromTokenResponse({
+        response: { access_token: 'access', expires_in: 3600 },
+        issuer: client.issuer,
+        clientId: client.clientId,
+      }),
+    );
+  }
+
+  it('rejects sign-in when the user declines the host prompt', async () => {
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue({ action: 'decline' }),
+    });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    } satisfies Partial<ToolError>);
+  });
+
+  it('keeps a declined answer on cooldown without starting a new login', async () => {
+    let nowMs = 1_700_000_000_000;
+    const elicit = vi.fn().mockResolvedValue({ action: 'decline' });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit,
+      now: () => nowMs,
+    });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin');
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(startSpy).not.toHaveBeenCalled();
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(elicit).toHaveBeenCalledTimes(1);
+
+    nowMs += OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS + 1;
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(elicit).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns a sign-in link when the host cannot ask', async () => {
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: formatOAuthSignInLinkMessage(TEST_AUTHORIZATION_URL),
+    } satisfies Partial<ToolError>);
+  });
+
+  it('starts login when URL-mode elicitation accepts', async () => {
+    const waitForCallback = vi.fn().mockResolvedValue({ code: 'abc', state: 'xyz' });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback,
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+      elicitUrl: vi.fn().mockResolvedValue({ action: 'accept' }),
+    });
+
+    await mcpSessionContext.run(sessionWithUrlElicitation(), async () => {
+      await lazyOAuth.ensureAuth(logger);
+    });
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(lazyOAuth.isSessionReady()).toBe(true);
+  });
+
+  it('rejects when URL-mode elicitation declines', async () => {
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+      elicitUrl: vi.fn().mockResolvedValue({ action: 'decline' }),
+    });
+
+    await mcpSessionContext.run(sessionWithUrlElicitation(), async () => {
+      await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+        message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+      } satisfies Partial<ToolError>);
+    });
+  });
+
+  it('stops waiting when the caller abandons a shared sign-in prompt', async () => {
+    let resolveElicit: (() => void) | undefined;
+    const elicit = vi.fn(
+      () =>
+        new Promise<{ action: 'accept' }>((resolve) => {
+          resolveElicit = () => resolve({ action: 'accept' });
+        }),
+    );
+    const lazyOAuth = createPromptLazyOAuth({ elicit });
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn().mockResolvedValue({ code: 'abc', state: 'xyz' }),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const first = lazyOAuth.ensureAuth(logger);
+    await vi.waitFor(() => expect(resolveElicit).toBeDefined());
+
+    const controller = new AbortController();
+    const session: McpSession = {
+      client: { capabilities: new Set(), host: 'cursor' },
+      server: { elicitInput: vi.fn() } as McpSession['server'],
+      request: { id: 2, signal: controller.signal },
+    };
+
+    await mcpSessionContext.run(session, async () => {
+      const second = lazyOAuth.ensureAuth(logger);
+      controller.abort();
+      await expect(second).rejects.toBeInstanceOf(SignInAbandonedError);
+    });
+
+    resolveElicit!();
+    await first;
+  });
+});
+
 describe('createLazyOAuth', () => {
   const logger = new SimpleLogger();
   const client: tokenManager.OAuthClientCredentials = {
@@ -345,6 +552,7 @@ describe('createLazyOAuth', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
     vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
       requestSignInModule.SignInAnswer.Accepted,
     );

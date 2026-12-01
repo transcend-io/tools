@@ -72,8 +72,15 @@ export async function requestSignIn(options: RequestSignInOptions): Promise<Sign
   return SignInAnswer.Declined;
 }
 
-function abandonedError(): ToolError {
-  return new ToolError(McpToolErrorCode.AuthError, OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE, false);
+/** The current MCP request ended before sign-in finished. */
+export class SignInAbandonedError extends ToolError {
+  constructor() {
+    super(McpToolErrorCode.AuthError, OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE, false);
+  }
+}
+
+function abandonedError(): SignInAbandonedError {
+  return new SignInAbandonedError();
 }
 
 /**
