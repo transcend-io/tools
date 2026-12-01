@@ -7,7 +7,8 @@ vi.mock('../../api/makeGraphQLRequest.js', () => ({
   makeGraphQLRequest: (...args: unknown[]) => makeGraphQLRequest(...args),
 }));
 
-import { TemplateDeliveryType } from '../../transcend-yml/enums.js';
+import { TemplateType } from '@transcend-io/privacy-types';
+
 import { syncTemplate } from '../syncTemplates.js';
 
 describe('syncTemplate', () => {
@@ -38,7 +39,7 @@ describe('syncTemplate', () => {
       title: 'Receipt',
       subject: 'Your request',
       body: '<p>Hello</p>',
-      type: TemplateDeliveryType.Email,
+      type: TemplateType.Email,
     });
 
     expect(makeGraphQLRequest).toHaveBeenLastCalledWith(
@@ -51,7 +52,7 @@ describe('syncTemplate', () => {
             title: 'Receipt',
             subject: 'Your request',
             template: '<p>Hello</p>',
-            type: TemplateDeliveryType.Email,
+            type: TemplateType.Email,
           },
         },
       }),

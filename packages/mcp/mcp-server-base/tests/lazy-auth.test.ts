@@ -1,35 +1,21 @@
-import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import type { ElicitResult } from '@modelcontextprotocol/sdk/types.js';
 import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HUMAN_RESPONSE_FLOOR_MS } from '../src/capabilities/cursor-decline-quirk.js';
-import { McpClientCapability, McpHostClient } from '../src/capabilities/types.js';
+import { McpClientCapability } from '../src/capabilities/types.js';
 import { SimpleLogger } from '../src/clients/graphql/base.js';
 import { ToolError } from '../src/errors.js';
-import {
-  mcpSessionContext,
-  NO_ELICITATION_FIELDS,
-  type McpSession,
-  type requestElicitation,
-  type requestUrlElicitation,
-} from '../src/mcp-session-context.js';
+import { mcpSessionContext, type McpSession } from '../src/mcp-session-context.js';
 import { resetOAuthClientState } from '../src/oauth/client-registry.js';
 import { setResolvedOAuthIssuer, setResolvedTranscendApiUrl } from '../src/oauth/config.js';
 import {
+  formatOAuthSignInLinkMessage,
   OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
-  OAUTH_CALLBACK_TIMEOUT_MS,
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
-  OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE,
   OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS,
   OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
-  OAUTH_SIGN_IN_ELSEWHERE_AGENT_MESSAGE,
-  OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS,
-  formatOAuthSignInLinkMessage,
-  formatOAuthSignInPrompt,
 } from '../src/oauth/constants.js';
 import { createMemoryCredentialStore } from '../src/oauth/credential-store/memory-store.js';
-import type { CredentialStore } from '../src/oauth/credential-store/types.js';
+import { TRANSCEND_MCP_EXPERIMENTAL_ENV } from '../src/oauth/env.js';
 import {
   createLazyOAuth,
   ensureLazyOAuthAuth,
@@ -40,14 +26,13 @@ import {
 } from '../src/oauth/lazy-auth.js';
 import * as metadata from '../src/oauth/metadata.js';
 import * as oauthFlow from '../src/oauth/oauth-flow.js';
-import * as openBrowserModule from '../src/oauth/open-browser.js';
+import * as requestSignInModule from '../src/oauth/request-sign-in.js';
+import { SignInAbandonedError } from '../src/oauth/request-sign-in.js';
 import { configureOAuthScopes, resetConfiguredOAuthScopes } from '../src/oauth/scopes.js';
 import * as tokenExchange from '../src/oauth/token-exchange.js';
 import * as tokenManager from '../src/oauth/token-manager.js';
 import * as tokenRefresh from '../src/oauth/token-refresh.js';
 import { storedTokensFromTokenResponse } from '../src/oauth/token-store.js';
-import type { PendingOAuthSession } from '../src/oauth/types.js';
-import { toolCallContext } from '../src/tool-call-context.js';
 import { createFakeAuthorizationServer } from './helpers/fake-authorization-server.js';
 
 describe('ensureLazyOAuthAuth', () => {
@@ -60,6 +45,7 @@ describe('ensureLazyOAuthAuth', () => {
   const originalClientSecret = process.env.TRANSCEND_OAUTH_CLIENT_SECRET;
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
   const originalCredentialStore = process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
+  const originalExperimental = process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV];
 
   function enableLazyOAuthTestEnv(): void {
     process.env.TRANSCEND_OAUTH_ISSUER = 'https://yo.com:4001';
@@ -88,35 +74,23 @@ describe('ensureLazyOAuthAuth', () => {
     );
   }
 
-  function createPendingOAuthSession(): {
-    session: PendingOAuthSession;
-    resolveCallback: () => void;
-  } {
-    let resolveCallback: (() => void) | undefined;
-    const waitForCallback = vi.fn(
-      () =>
-        new Promise<{ code: string; state: string }>((resolve) => {
-          resolveCallback = () => resolve({ code: 'abc', state: 'xyz' });
-        }),
+  function enableClickToSignIn(): void {
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
+  }
+
+  function mockUserAcceptedSignInPrompt(): void {
+    vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
+      requestSignInModule.SignInAnswer.Accepted,
     );
-    const close = vi.fn().mockResolvedValue(undefined);
-    return {
-      session: {
-        authorizationUrl: TEST_AUTHORIZATION_URL,
-        redirectUri: 'http://127.0.0.1:1/callback',
-        clientId: 'client-abc',
-        codeVerifier: 'verifier',
-        waitForCallback,
-        close,
-      },
-      resolveCallback: () => resolveCallback!(),
-    };
   }
 
   beforeEach(() => {
     resetLazyOAuthState();
     resetOAuthClientState();
+    resetConfiguredOAuthScopes();
     vi.restoreAllMocks();
+    enableClickToSignIn();
+    mockUserAcceptedSignInPrompt();
     delete process.env.TRANSCEND_API_KEY;
     delete process.env.TRANSCEND_OAUTH_ISSUER;
     delete process.env.TRANSCEND_OAUTH_CLIENT_ID;
@@ -146,6 +120,9 @@ describe('ensureLazyOAuthAuth', () => {
 
     if (originalCredentialStore === undefined) delete process.env.TRANSCEND_MCP_CREDENTIAL_STORE;
     else process.env.TRANSCEND_MCP_CREDENTIAL_STORE = originalCredentialStore;
+
+    if (originalExperimental === undefined) delete process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV];
+    else process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = originalExperimental;
   });
 
   it('no-ops when OAuth mode is disabled', async () => {
@@ -227,26 +204,39 @@ describe('ensureLazyOAuthAuth', () => {
     });
   });
 
-  it('returns a sign-in link and opens no browser when no host can be asked', async () => {
+  it('runs OAuth login once, exchanges tokens, and marks the session ready', async () => {
     enableLazyOAuthTestEnv();
-    mockAuthorizationMetadataAndExchange();
-    const { session, resolveCallback } = createPendingOAuthSession();
-    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue(session);
-    const openBrowserSpy = vi.spyOn(openBrowserModule, 'openBrowser');
 
-    await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
-      name: 'ToolError',
-      code: McpToolErrorCode.AuthError,
-      message: formatOAuthSignInLinkMessage(TEST_AUTHORIZATION_URL),
-      retryable: false,
-    } satisfies Partial<ToolError>);
-    expect(openBrowserSpy).not.toHaveBeenCalled();
-    expect(isLazyOAuthSessionReady()).toBe(false);
+    const waitForCallback = vi.fn().mockResolvedValue({ code: 'abc', state: 'xyz' });
+    const close = vi.fn().mockResolvedValue(undefined);
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: 'client-abc',
+      codeVerifier: 'verifier',
+      waitForCallback,
+      close,
+    });
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: 'https://yo.com:4001',
+      authorizationEndpoint: 'https://yo.com:4001/oauth/authorize',
+      tokenEndpoint: 'https://yo.com:4001/oauth/token',
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      storedTokensFromTokenResponse({
+        response: {
+          access_token: 'new-access',
+          refresh_token: 'new-refresh',
+          expires_in: 3600,
+        },
+        issuer: 'https://yo.com:4001',
+        clientId: 'client-abc',
+      }),
+    );
 
-    resolveCallback();
-    await vi.waitFor(() => expect(isLazyOAuthSessionReady()).toBe(true));
     await ensureLazyOAuthAuth(logger);
-
+    expect(isLazyOAuthSessionReady()).toBe(true);
     expect(startSpy).toHaveBeenCalledTimes(1);
     expect(getStoredAuthorizationGrant()).toEqual({
       code: 'abc',
@@ -255,7 +245,299 @@ describe('ensureLazyOAuthAuth', () => {
       redirectUri: 'http://127.0.0.1:1/callback',
       clientId: 'client-abc',
     });
-    expect(getLazyOAuthCredentials()).toMatchObject({ type: 'oauthToken', accessToken: 'access' });
+    expect(getLazyOAuthCredentials()).toMatchObject({
+      type: 'oauthToken',
+      accessToken: 'new-access',
+      refreshToken: 'new-refresh',
+    });
+
+    await ensureLazyOAuthAuth(logger);
+    expect(startSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces OAuth callback timeouts as non-retryable AUTH_ERROR tool errors', async () => {
+    enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
+
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(new Error('OAuth callback timed out'));
+
+    await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
+      name: 'ToolError',
+      code: McpToolErrorCode.AuthError,
+      message: OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
+      retryable: false,
+    } satisfies Partial<ToolError>);
+    expect(isLazyOAuthSessionReady()).toBe(false);
+    expect(getStoredAuthorizationGrant()).toBeNull();
+    expect(getLazyOAuthCredentials()).toBeNull();
+  });
+
+  it('surfaces OAuth consent denial as non-retryable AUTH_ERROR tool errors', async () => {
+    enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
+
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(
+      new Error('OAuth authorization failed: access_denied — User denied'),
+    );
+
+    await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
+      name: 'ToolError',
+      code: McpToolErrorCode.AuthError,
+      message: OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
+      retryable: false,
+    } satisfies Partial<ToolError>);
+    expect(isLazyOAuthSessionReady()).toBe(false);
+    expect(getStoredAuthorizationGrant()).toBeNull();
+    expect(getLazyOAuthCredentials()).toBeNull();
+  });
+
+  it('surfaces non-timeout OAuth failures as non-retryable AUTH_ERROR tool errors', async () => {
+    enableLazyOAuthTestEnv();
+    mockAuthorizationMetadataAndExchange();
+
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockRejectedValue(
+      new Error('OAuth authorization failed'),
+    );
+
+    await expect(ensureLazyOAuthAuth(logger)).rejects.toMatchObject({
+      name: 'ToolError',
+      code: McpToolErrorCode.AuthError,
+      message: 'OAuth authorization failed',
+      retryable: false,
+    } satisfies Partial<ToolError>);
+  });
+
+  it('deduplicates concurrent login attempts', async () => {
+    enableLazyOAuthTestEnv();
+
+    let resolveCallback: (() => void) | undefined;
+    const waitForCallback = vi.fn(
+      () =>
+        new Promise<{ code: string; state: string }>((resolve) => {
+          resolveCallback = () => resolve({ code: 'abc', state: 'xyz' });
+        }),
+    );
+    const close = vi.fn().mockResolvedValue(undefined);
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: 'client-abc',
+      codeVerifier: 'verifier',
+      waitForCallback,
+      close,
+    });
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: 'https://yo.com:4001',
+      authorizationEndpoint: 'https://yo.com:4001/oauth/authorize',
+      tokenEndpoint: 'https://yo.com:4001/oauth/token',
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      storedTokensFromTokenResponse({
+        response: { access_token: 'access', expires_in: 3600 },
+        issuer: 'https://yo.com:4001',
+        clientId: 'client-abc',
+      }),
+    );
+
+    const first = ensureLazyOAuthAuth(logger);
+    const second = ensureLazyOAuthAuth(logger);
+    await vi.waitFor(() => expect(resolveCallback).toBeDefined());
+    resolveCallback!();
+    await Promise.all([first, second]);
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createLazyOAuth click-to-sign-in', () => {
+  const logger = new SimpleLogger();
+  const client: tokenManager.OAuthClientCredentials = {
+    issuer: 'https://yo.com:4001',
+    clientId: 'client-abc',
+    clientSecret: 'secret',
+    scopes: ['ViewRequests', 'offline_access'],
+  };
+  const TEST_AUTHORIZATION_URL =
+    'https://yo.com:4001/oauth/authorize?client_id=client-abc&response_type=code';
+
+  function sessionWithUrlElicitation(): McpSession {
+    return {
+      client: {
+        capabilities: new Set([McpClientCapability.ElicitationUrl]),
+        host: 'cursor',
+      },
+      server: { elicitInput: vi.fn() } as McpSession['server'],
+    };
+  }
+
+  function createPromptLazyOAuth(
+    overrides: Partial<Parameters<typeof createLazyOAuth>[0]> = {},
+  ): ReturnType<typeof createLazyOAuth> {
+    const store = createMemoryCredentialStore();
+    return createLazyOAuth({
+      tokenManager: tokenManager.createOAuthTokenManager({ store }),
+      resolveClient: () => client,
+      ...overrides,
+    });
+  }
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
+    mockAuthorizationMetadataAndExchange();
+  });
+
+  function mockAuthorizationMetadataAndExchange(): void {
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: client.issuer,
+      authorizationEndpoint: `${client.issuer}/oauth/authorize`,
+      tokenEndpoint: `${client.issuer}/oauth/token`,
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      storedTokensFromTokenResponse({
+        response: { access_token: 'access', expires_in: 3600 },
+        issuer: client.issuer,
+        clientId: client.clientId,
+      }),
+    );
+  }
+
+  it('rejects sign-in when the user declines the host prompt', async () => {
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue({ action: 'decline' }),
+    });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    } satisfies Partial<ToolError>);
+  });
+
+  it('keeps a declined answer on cooldown without starting a new login', async () => {
+    let nowMs = 1_700_000_000_000;
+    const elicit = vi.fn().mockResolvedValue({ action: 'decline' });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit,
+      now: () => nowMs,
+    });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin');
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(startSpy).not.toHaveBeenCalled();
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(elicit).toHaveBeenCalledTimes(1);
+
+    nowMs += OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS + 1;
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+    });
+    expect(elicit).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns a sign-in link when the host cannot ask', async () => {
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+    });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+      message: formatOAuthSignInLinkMessage(TEST_AUTHORIZATION_URL),
+    } satisfies Partial<ToolError>);
+  });
+
+  it('starts login when URL-mode elicitation accepts', async () => {
+    const waitForCallback = vi.fn().mockResolvedValue({ code: 'abc', state: 'xyz' });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback,
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+      elicitUrl: vi.fn().mockResolvedValue({ action: 'accept' }),
+    });
+
+    await mcpSessionContext.run(sessionWithUrlElicitation(), async () => {
+      await lazyOAuth.ensureAuth(logger);
+    });
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(lazyOAuth.isSessionReady()).toBe(true);
+  });
+
+  it('rejects when URL-mode elicitation declines', async () => {
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn(),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    const lazyOAuth = createPromptLazyOAuth({
+      elicit: vi.fn().mockResolvedValue(undefined),
+      elicitUrl: vi.fn().mockResolvedValue({ action: 'decline' }),
+    });
+
+    await mcpSessionContext.run(sessionWithUrlElicitation(), async () => {
+      await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
+        message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
+      } satisfies Partial<ToolError>);
+    });
+  });
+
+  it('stops waiting when the caller abandons a shared sign-in prompt', async () => {
+    let resolveElicit: (() => void) | undefined;
+    const elicit = vi.fn(
+      () =>
+        new Promise<{ action: 'accept' }>((resolve) => {
+          resolveElicit = () => resolve({ action: 'accept' });
+        }),
+    );
+    const lazyOAuth = createPromptLazyOAuth({ elicit });
+    vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: TEST_AUTHORIZATION_URL,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: vi.fn().mockResolvedValue({ code: 'abc', state: 'xyz' }),
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const first = lazyOAuth.ensureAuth(logger);
+    await vi.waitFor(() => expect(resolveElicit).toBeDefined());
+
+    const controller = new AbortController();
+    const session: McpSession = {
+      client: { capabilities: new Set(), host: 'cursor' },
+      server: { elicitInput: vi.fn() } as McpSession['server'],
+      request: { id: 2, signal: controller.signal },
+    };
+
+    await mcpSessionContext.run(session, async () => {
+      const second = lazyOAuth.ensureAuth(logger);
+      controller.abort();
+      await expect(second).rejects.toBeInstanceOf(SignInAbandonedError);
+    });
+
+    resolveElicit!();
+    await first;
   });
 });
 
@@ -267,173 +549,14 @@ describe('createLazyOAuth', () => {
     clientSecret: 'secret',
     scopes: ['ViewRequests', 'offline_access'],
   };
-  const TOOL_NAME = 'dsr_list_requests';
-  /** Longer than any host takes to refuse a prompt it never showed. */
-  const HUMAN_SPEED_MS = HUMAN_RESPONSE_FLOOR_MS * 8;
-
-  /** One sign-in prompt the fake host is showing. */
-  interface OpenPrompt {
-    /** Text the host shows */
-    message: string;
-    /** Answers the prompt as the user */
-    answer: (action: ElicitResult['action']) => void;
-    /** Fails the prompt as a host that could not show it */
-    fail: (error: Error) => void;
-  }
-
-  /** One login the fake callback server is waiting on. */
-  interface StartedLogin {
-    /** Consent URL of this login */
-    authorizationUrl: string;
-    /** Delivers the browser redirect */
-    completeInBrowser: () => void;
-    /** Ends the wait the way the callback server does */
-    failCallback: (error: Error) => void;
-    /** Spy on the callback server shutdown */
-    close: ReturnType<typeof vi.fn>;
-  }
-
-  /**
-   * One MCP process with no saved login: a fake host that shows prompts, a fake
-   * browser, and a fake callback server per login.
-   */
-  function startProcess(
-    options: {
-      /** Whether the host can show a prompt */
-      canPrompt?: boolean;
-      /** Credential store, to share one between processes */
-      store?: CredentialStore;
-      /** How a host that declares URL-mode elicitation answers; absent when it does not */
-      urlAnswer?: ElicitResult['action'];
-    } = {},
-  ) {
-    const server = createFakeAuthorizationServer(client);
-    const store = options.store ?? createMemoryCredentialStore();
-    const clock = { nowMs: 1_700_000_000_000 };
-    const prompts: OpenPrompt[] = [];
-    const logins: StartedLogin[] = [];
-    const openBrowser = vi.fn().mockResolvedValue(undefined);
-    const elicit = vi.fn<typeof requestElicitation>(async (message) => {
-      if (options.canPrompt === false) return undefined;
-      return new Promise<ElicitResult>((resolve, reject) => {
-        prompts.push({ message, answer: (action) => resolve({ action }), fail: reject });
-      });
-    });
-
-    const elicitUrl = vi.fn<typeof requestUrlElicitation>(async () => ({
-      action: options.urlAnswer ?? 'cancel',
-    }));
-
-    const startLoginSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockImplementation(async () => {
-      const authorizationUrl = `${client.issuer}/oauth/authorize?login=${logins.length + 1}`;
-      let completeInBrowser!: () => void;
-      let failCallback!: (error: Error) => void;
-      const callback = new Promise<{ code: string; state: string }>((resolve, reject) => {
-        completeInBrowser = () => resolve({ code: 'abc', state: 'xyz' });
-        failCallback = reject;
-      });
-      const close = vi.fn().mockResolvedValue(undefined);
-      logins.push({ authorizationUrl, completeInBrowser, failCallback, close });
-      return {
-        authorizationUrl,
-        redirectUri: 'http://127.0.0.1:1/callback',
-        clientId: client.clientId,
-        codeVerifier: 'verifier',
-        waitForCallback: () => callback,
-        close,
-      };
-    });
-    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
-      issuer: client.issuer,
-      authorizationEndpoint: `${client.issuer}/oauth/authorize`,
-      tokenEndpoint: `${client.issuer}/oauth/token`,
-      codeChallengeMethodsSupported: ['S256'],
-    });
-    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockImplementation(async () =>
-      server.signIn(clock.nowMs),
-    );
-
-    const manager = tokenManager.createOAuthTokenManager({
-      store,
-      now: () => clock.nowMs,
-      fetch: server.fetch,
-    });
-    const lazyOAuth = createLazyOAuth({
-      tokenManager: manager,
-      openBrowser,
-      elicit,
-      elicitUrl,
-      resolveClient: () => client,
-      now: () => clock.nowMs,
-    });
-
-    /** Runs the auth step of one tool call, as the server does. */
-    const callTool = (
-      call: {
-        /** Host the call comes from */
-        host?: McpHostClient;
-        /** Aborts when the caller cancels or times out */
-        signal?: AbortSignal;
-      } = {},
-    ): Promise<void> => {
-      const session: McpSession = {
-        client: {
-          capabilities: new Set([
-            McpClientCapability.Elicitation,
-            ...(options.urlAnswer ? [McpClientCapability.ElicitationUrl] : []),
-          ]),
-          host: call.host ?? McpHostClient.Claude,
-        },
-        server: {} as Server,
-        request: { id: 1, signal: call.signal ?? new AbortController().signal },
-      };
-      return mcpSessionContext.run(session, () =>
-        toolCallContext.run({ toolName: TOOL_NAME, correlationId: 'correlation' }, () =>
-          lazyOAuth.ensureAuth(logger),
-        ),
-      );
-    };
-
-    return {
-      lazyOAuth,
-      callTool,
-      clock,
-      prompts,
-      logins,
-      elicit,
-      elicitUrl,
-      openBrowser,
-      startLoginSpy,
-      server,
-      manager,
-    };
-  }
-
-  const declined = {
-    name: 'ToolError',
-    code: McpToolErrorCode.AuthError,
-    message: OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
-    retryable: false,
-  } satisfies Partial<ToolError>;
-
-  const abandoned = {
-    code: McpToolErrorCode.AuthError,
-    message: OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE,
-  } satisfies Partial<ToolError>;
-
-  function signInLink(authorizationUrl: string): Partial<ToolError> {
-    return {
-      name: 'ToolError',
-      code: McpToolErrorCode.AuthError,
-      message: formatOAuthSignInLinkMessage(authorizationUrl),
-      retryable: false,
-    };
-  }
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] = '1';
+    vi.spyOn(requestSignInModule, 'requestSignIn').mockResolvedValue(
+      requestSignInModule.SignInAnswer.Accepted,
+    );
     vi.spyOn(logger, 'info').mockImplementation(() => undefined);
-    vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     vi.spyOn(logger, 'error').mockImplementation(() => undefined);
   });
 
@@ -441,493 +564,67 @@ describe('createLazyOAuth', () => {
     vi.restoreAllMocks();
   });
 
-  describe('with a host that can show a prompt', () => {
-    it('opens no browser until the user accepts the prompt', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser, lazyOAuth } = startProcess();
-
-      const call = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-
-      expect(elicit).toHaveBeenCalledWith(
-        `Sign in to Transcend (${new URL(client.issuer).host}) to run ${TOOL_NAME}. ` +
-          'Accept opens your browser.',
-        NO_ELICITATION_FIELDS,
-        { timeout: OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS },
-      );
-      expect(prompts[0]!.message).toBe(
-        formatOAuthSignInPrompt(new URL(client.issuer).host, TOOL_NAME),
-      );
-      expect(openBrowser).not.toHaveBeenCalled();
-      expect(logins).toHaveLength(0);
-
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(openBrowser).toHaveBeenCalledTimes(1));
-      expect(openBrowser).toHaveBeenCalledWith(logins[0]!.authorizationUrl, logger);
-
-      logins[0]!.completeInBrowser();
-      await call;
-
-      expect(lazyOAuth.isSessionReady()).toBe(true);
-      expect(lazyOAuth.getCredentials()).toMatchObject({ accessToken: 'access-1' });
-      expect(logins[0]!.close).toHaveBeenCalledTimes(1);
+  it('saves the login after sign-in, so a restarted process needs no browser', async () => {
+    const server = createFakeAuthorizationServer(client);
+    const store = createMemoryCredentialStore();
+    const startProcess = (): ReturnType<typeof createLazyOAuth> =>
+      createLazyOAuth({
+        tokenManager: tokenManager.createOAuthTokenManager({ store, fetch: server.fetch }),
+        resolveClient: () => client,
+      });
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin').mockResolvedValue({
+      authorizationUrl: `${client.issuer}/oauth/authorize`,
+      redirectUri: 'http://127.0.0.1:1/callback',
+      clientId: client.clientId,
+      codeVerifier: 'verifier',
+      waitForCallback: async () => ({ code: 'abc', state: 'xyz' }),
+      close: async () => undefined,
     });
-
-    it.each(['decline', 'cancel'] as const)(
-      'fails the call and opens no browser when the user answers %s',
-      async (action) => {
-        const { callTool, prompts, logins, openBrowser, clock } = startProcess();
-
-        const call = callTool();
-        await vi.waitFor(() => expect(prompts).toHaveLength(1));
-        clock.nowMs += HUMAN_SPEED_MS;
-        prompts[0]!.answer(action);
-
-        await expect(call).rejects.toMatchObject(declined);
-        expect(openBrowser).not.toHaveBeenCalled();
-        expect(logins).toHaveLength(0);
-      },
+    vi.spyOn(metadata, 'fetchAuthorizationServerMetadata').mockResolvedValue({
+      issuer: client.issuer,
+      authorizationEndpoint: `${client.issuer}/oauth/authorize`,
+      tokenEndpoint: `${client.issuer}/oauth/token`,
+      codeChallengeMethodsSupported: ['S256'],
+    });
+    vi.spyOn(tokenExchange, 'exchangeAuthorizationCode').mockResolvedValue(
+      server.signIn(Date.now()),
     );
 
-    it('shows one prompt and one browser window for parallel calls, and all succeed', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser } = startProcess();
-
-      const calls = [callTool(), callTool(), callTool()];
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(openBrowser).toHaveBeenCalledTimes(1));
-
-      // A call that arrives while the browser is open waits too.
-      calls.push(callTool());
-      logins[0]!.completeInBrowser();
-      await Promise.all(calls);
-
-      expect(elicit).toHaveBeenCalledTimes(1);
-      expect(openBrowser).toHaveBeenCalledTimes(1);
-      expect(logins).toHaveLength(1);
-    });
-
-    it('fails every waiting call when the user declines the one prompt', async () => {
-      const { callTool, prompts, elicit, clock } = startProcess();
-
-      const calls = [callTool(), callTool()];
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      clock.nowMs += HUMAN_SPEED_MS;
-      prompts[0]!.answer('decline');
-
-      const outcomes = await Promise.allSettled(calls);
-      expect(outcomes.map((outcome) => outcome.status)).toEqual(['rejected', 'rejected']);
-      await expect(calls[1]).rejects.toMatchObject(declined);
-      expect(elicit).toHaveBeenCalledTimes(1);
-    });
-
-    it('fails calls with the declined error for 60 seconds after a decline and starts no login, then asks again', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser, clock } = startProcess();
-
-      const first = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      clock.nowMs += HUMAN_SPEED_MS;
-      prompts[0]!.answer('decline');
-      await expect(first).rejects.toMatchObject(declined);
-
-      clock.nowMs += OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS - 1;
-      await expect(callTool()).rejects.toMatchObject(declined);
-      await expect(callTool()).rejects.toMatchObject(declined);
-      expect(elicit).toHaveBeenCalledTimes(1);
-      expect(openBrowser).not.toHaveBeenCalled();
-      expect(logins).toHaveLength(0);
-
-      clock.nowMs += 1;
-      const afterCooldown = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(2));
-      prompts[1]!.answer('accept');
-      await vi.waitFor(() => expect(openBrowser).toHaveBeenCalledTimes(1));
-
-      expect(openBrowser).toHaveBeenCalledWith(logins[0]!.authorizationUrl, logger);
-      logins[0]!.completeInBrowser();
-      await afterCooldown;
-    });
-
-    it('stops a waiting call when its request is cancelled, and the sign-in still completes', async () => {
-      const { callTool, prompts, logins, elicit } = startProcess();
-      const cancelled = new AbortController();
-
-      const asker = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      const joiner = callTool({ signal: cancelled.signal });
-      cancelled.abort();
-      await expect(joiner).rejects.toMatchObject(abandoned);
-
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(1));
-      logins[0]!.completeInBrowser();
-      await asker;
-      expect(elicit).toHaveBeenCalledTimes(1);
-    });
-
-    it('starts no login when the asking call is cancelled, and the next call asks again', async () => {
-      const { callTool, prompts, logins, elicit } = startProcess();
-      const cancelled = new AbortController();
-
-      const call = callTool({ signal: cancelled.signal });
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      cancelled.abort();
-      // The SDK rejects the open elicitation when its request is aborted.
-      prompts[0]!.fail(new Error('This operation was aborted'));
-
-      await expect(call).rejects.toMatchObject(abandoned);
-      expect(logins).toHaveLength(0);
-
-      const next = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(2));
-      expect(elicit).toHaveBeenCalledTimes(2);
-      prompts[1]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(1));
-      logins[0]!.completeInBrowser();
-      await next;
-    });
-
-    it('finishes the sign-in in the background when the accepting call times out', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser, lazyOAuth } = startProcess();
-      const hostTimeout = new AbortController();
-
-      const call = callTool({ signal: hostTimeout.signal });
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(openBrowser).toHaveBeenCalledTimes(1));
-      hostTimeout.abort();
-      await expect(call).rejects.toMatchObject(abandoned);
-      expect(logins[0]!.close).not.toHaveBeenCalled();
-
-      logins[0]!.completeInBrowser();
-      await vi.waitFor(() => expect(lazyOAuth.isSessionReady()).toBe(true));
-      await callTool();
-
-      expect(elicit).toHaveBeenCalledTimes(1);
-      expect(openBrowser).toHaveBeenCalledTimes(1);
-    });
-
-    it('asks again for a call that waited on a prompt whose caller gave up', async () => {
-      const { callTool, prompts, logins } = startProcess();
-      const owner = new AbortController();
-
-      const ownerCall = callTool({ signal: owner.signal });
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      const waiterCall = callTool();
-      owner.abort();
-      prompts[0]!.fail(new Error('request cancelled'));
-
-      await expect(ownerCall).rejects.toMatchObject(abandoned);
-      await vi.waitFor(() => expect(prompts).toHaveLength(2));
-      prompts[1]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(1));
-      logins[0]!.completeInBrowser();
-      await waiterCall;
-    });
-
-    it('ends a sign-in that timed out, and the next call asks again', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser } = startProcess();
-
-      const call = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(openBrowser).toHaveBeenCalledTimes(1));
-      logins[0]!.failCallback(new Error('OAuth callback timed out after 300000ms'));
-
-      await expect(call).rejects.toMatchObject({
-        code: McpToolErrorCode.AuthError,
-        message: OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
-        retryable: false,
-      } satisfies Partial<ToolError>);
-      expect(logins[0]!.close).toHaveBeenCalledTimes(1);
-
-      const next = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(2));
-      expect(elicit).toHaveBeenCalledTimes(2);
-      expect(openBrowser).toHaveBeenCalledTimes(1);
-      prompts[1]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(2));
-      logins[1]!.completeInBrowser();
-      await next;
-    });
-
-    it.each([
-      {
-        failure: 'OAuth authorization failed: access_denied — User denied',
-        message: OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
-      },
-      { failure: 'OAuth authorization failed', message: 'OAuth authorization failed' },
-    ])('reports "$failure" from the browser as a non-retryable AuthError', async (testCase) => {
-      const { callTool, prompts, logins, lazyOAuth } = startProcess();
-
-      const call = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(1));
-      logins[0]!.failCallback(new Error(testCase.failure));
-
-      await expect(call).rejects.toMatchObject({
-        name: 'ToolError',
-        code: McpToolErrorCode.AuthError,
-        message: testCase.message,
-        retryable: false,
-      } satisfies Partial<ToolError>);
-      expect(lazyOAuth.isSessionReady()).toBe(false);
-      expect(lazyOAuth.getAuthorizationGrant()).toBeNull();
-      expect(lazyOAuth.getCredentials()).toBeNull();
-    });
-
-    it('says a sign-in is open in another window when the callback port is taken', async () => {
-      const store = createMemoryCredentialStore();
-      const { callTool, prompts, elicit, openBrowser, startLoginSpy, server, clock } = startProcess(
-        { store },
-      );
-      startLoginSpy.mockRejectedValue(
-        Object.assign(new Error('listen EADDRINUSE: address already in use 127.0.0.1:4567'), {
-          code: 'EADDRINUSE',
-        }),
-      );
-
-      const call = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('accept');
-
-      await expect(call).rejects.toMatchObject({
-        code: McpToolErrorCode.AuthError,
-        message: OAUTH_SIGN_IN_ELSEWHERE_AGENT_MESSAGE,
-        retryable: false,
-      } satisfies Partial<ToolError>);
-      expect(openBrowser).not.toHaveBeenCalled();
-
-      // The other window finishes its sign-in and saves the login.
-      const otherWindow = tokenManager.createOAuthTokenManager({ store, fetch: server.fetch });
-      await otherWindow.saveTokens(client, server.signIn(clock.nowMs), logger);
-
-      await callTool();
-      expect(elicit).toHaveBeenCalledTimes(1);
-      expect(openBrowser).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('when the host can open a link but not show a form', () => {
-    it('asks the host to open the consent link, and the sign-in completes without the agent', async () => {
-      const { callTool, logins, elicitUrl, openBrowser } = startProcess({
-        canPrompt: false,
-        urlAnswer: 'accept',
-      });
-
-      const call = callTool();
-      await vi.waitFor(() => expect(logins).toHaveLength(1));
-      logins[0]!.completeInBrowser();
-      await call;
-
-      expect(elicitUrl).toHaveBeenCalledTimes(1);
-      expect(elicitUrl).toHaveBeenCalledWith(
-        formatOAuthSignInPrompt(new URL(client.issuer).host, TOOL_NAME),
-        logins[0]!.authorizationUrl,
-        // The prompt must not outlive the login its link belongs to.
-        { timeout: OAUTH_CALLBACK_TIMEOUT_MS },
-      );
-      expect(OAUTH_CALLBACK_TIMEOUT_MS).toBeLessThan(OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS);
-      expect(openBrowser).not.toHaveBeenCalled();
-    });
-
-    it('starts a new login for the prompt instead of reusing an older link', async () => {
-      const { callTool, logins, elicitUrl } = startProcess({
-        canPrompt: false,
-        urlAnswer: 'accept',
-      });
-      // The host does not answer the first link prompt, so the agent gets that link.
-      elicitUrl.mockResolvedValueOnce(undefined);
-      await expect(callTool()).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=1`),
-      );
-      expect(logins).toHaveLength(1);
-
-      const call = callTool();
-      await vi.waitFor(() => expect(logins).toHaveLength(2));
-      logins[1]!.completeInBrowser();
-      await call;
-
-      expect(logins[0]!.close).toHaveBeenCalledTimes(1);
-      expect(elicitUrl).toHaveBeenLastCalledWith(
-        expect.any(String),
-        logins[1]!.authorizationUrl,
-        expect.anything(),
-      );
-    });
-
-    it('closes the login when the caller gives up while the link prompt is open', async () => {
-      const { callTool, logins, elicitUrl } = startProcess({
-        canPrompt: false,
-        urlAnswer: 'accept',
-      });
-      const controller = new AbortController();
-      elicitUrl.mockImplementationOnce(
-        (_message, _url, options) =>
-          new Promise((_resolve, reject) => {
-            options?.signal?.addEventListener('abort', () => reject(new Error('cancelled')));
-            controller.signal.addEventListener('abort', () => reject(new Error('cancelled')));
-          }),
-      );
-
-      const call = callTool({ signal: controller.signal });
-      await vi.waitFor(() => expect(elicitUrl).toHaveBeenCalledTimes(1));
-      controller.abort();
-
-      await expect(call).rejects.toMatchObject(abandoned);
-      expect(logins).toHaveLength(1);
-      expect(logins[0]!.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('treats a refused link as a decline, closes the login, and holds the cooldown', async () => {
-      const { callTool, logins, elicitUrl } = startProcess({
-        canPrompt: false,
-        urlAnswer: 'decline',
-      });
-
-      await expect(callTool()).rejects.toMatchObject(declined);
-      expect(logins[0]!.close).toHaveBeenCalledTimes(1);
-
-      await expect(callTool()).rejects.toMatchObject(declined);
-      expect(elicitUrl).toHaveBeenCalledTimes(1);
-      expect(logins).toHaveLength(1);
-    });
-  });
-
-  describe('when nobody can be asked', () => {
-    it('names the host the link goes to in the link text', async () => {
-      const { callTool } = startProcess({ canPrompt: false });
-
-      await expect(callTool()).rejects.toMatchObject({
-        message: expect.stringContaining(
-          `[Sign in to Transcend at ${new URL(client.issuer).host}](`,
-        ),
-      });
-    });
-
-    it('returns a sign-in link, keeps the callback server open, and the retry succeeds', async () => {
-      const { callTool, logins, openBrowser, lazyOAuth } = startProcess({ canPrompt: false });
-
-      await expect(callTool()).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=1`),
-      );
-      expect(formatOAuthSignInLinkMessage(logins[0]!.authorizationUrl)).toContain(
-        `[Sign in to Transcend at ${new URL(client.issuer).host}](${logins[0]!.authorizationUrl})`,
-      );
-      expect(logins[0]!.close).not.toHaveBeenCalled();
-
-      // A call before the user signed in gets the same link, not a second login.
-      await expect(callTool()).rejects.toMatchObject(signInLink(logins[0]!.authorizationUrl));
-      expect(logins).toHaveLength(1);
-
-      logins[0]!.completeInBrowser();
-      await vi.waitFor(() => expect(lazyOAuth.isSessionReady()).toBe(true));
-      await callTool();
-
-      expect(openBrowser).not.toHaveBeenCalled();
-      expect(lazyOAuth.getCredentials()).toMatchObject({ accessToken: 'access-1' });
-    });
-
-    it('returns the link when the host fails to show the prompt', async () => {
-      const { callTool, prompts, logins, openBrowser } = startProcess();
-
-      const call = callTool();
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.fail(new Error('MCP error -32603: elicitation failed'));
-
-      await expect(call).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=1`),
-      );
-      expect(logins[0]!.close).not.toHaveBeenCalled();
-      expect(openBrowser).not.toHaveBeenCalled();
-    });
-
-    it('returns the link when Cursor declines faster than a person could', async () => {
-      const { callTool, prompts, logins, elicit, openBrowser } = startProcess();
-
-      const call = callTool({ host: McpHostClient.Cursor });
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      prompts[0]!.answer('decline');
-
-      await expect(call).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=1`),
-      );
-      expect(logins[0]!.close).not.toHaveBeenCalled();
-      expect(openBrowser).not.toHaveBeenCalled();
-
-      // Nobody declined, so there is no cooldown: the next call may ask again.
-      const next = callTool({ host: McpHostClient.Cursor });
-      await vi.waitFor(() => expect(prompts).toHaveLength(2));
-      expect(elicit).toHaveBeenCalledTimes(2);
-      prompts[1]!.answer('accept');
-      await vi.waitFor(() => expect(logins).toHaveLength(2));
-      logins[1]!.completeInBrowser();
-      await next;
-    });
-
-    it('treats a decline at human speed on Cursor as a decline', async () => {
-      const { callTool, prompts, logins, clock } = startProcess();
-
-      const call = callTool({ host: McpHostClient.Cursor });
-      await vi.waitFor(() => expect(prompts).toHaveLength(1));
-      clock.nowMs += HUMAN_RESPONSE_FLOOR_MS;
-      prompts[0]!.answer('decline');
-
-      await expect(call).rejects.toMatchObject(declined);
-      expect(logins).toHaveLength(0);
-    });
-
-    it('ends a link sign-in that timed out, and the next call gets a new link', async () => {
-      const { callTool, logins } = startProcess({ canPrompt: false });
-
-      await expect(callTool()).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=1`),
-      );
-      logins[0]!.failCallback(new Error('OAuth callback timed out after 300000ms'));
-      await vi.waitFor(() => expect(logins[0]!.close).toHaveBeenCalledTimes(1));
-
-      await expect(callTool()).rejects.toMatchObject(
-        signInLink(`${client.issuer}/oauth/authorize?login=2`),
-      );
-    });
-  });
-
-  it('saves the login after sign-in, so a restarted process needs no prompt and no browser', async () => {
-    const store = createMemoryCredentialStore();
-    const first = startProcess({ store });
-
-    const call = first.callTool();
-    await vi.waitFor(() => expect(first.prompts).toHaveLength(1));
-    first.prompts[0]!.answer('accept');
-    await vi.waitFor(() => expect(first.logins).toHaveLength(1));
-    first.logins[0]!.completeInBrowser();
-    await call;
-
-    const restarted = startProcess({ store });
-    await restarted.callTool();
-
-    expect(restarted.elicit).not.toHaveBeenCalled();
-    expect(restarted.openBrowser).not.toHaveBeenCalled();
-    expect(restarted.logins).toHaveLength(0);
-    expect(restarted.lazyOAuth.isSessionReady()).toBe(true);
-    expect(restarted.lazyOAuth.getCredentials()).toMatchObject({ accessToken: 'access-1' });
+    await startProcess().ensureAuth(logger);
+    expect(startSpy).toHaveBeenCalledTimes(1);
+
+    const restarted = startProcess();
+    await restarted.ensureAuth(logger);
+
+    expect(startSpy).toHaveBeenCalledTimes(1);
+    expect(restarted.isSessionReady()).toBe(true);
+    expect(restarted.getCredentials()).toMatchObject({ accessToken: 'access-1' });
   });
 
   it('does not start a sign-in when a refresh fails for a passing reason', async () => {
-    const { callTool, manager, server, clock, elicit, startLoginSpy, lazyOAuth } = startProcess();
-    await manager.saveTokens(client, server.signIn(clock.nowMs), logger);
-    clock.nowMs += 3_600_000;
+    const server = createFakeAuthorizationServer(client);
+    const store = createMemoryCredentialStore();
+    let nowMs = Date.now();
+    const manager = tokenManager.createOAuthTokenManager({
+      store,
+      now: () => nowMs,
+      fetch: server.fetch,
+    });
+    await manager.saveTokens(client, server.signIn(nowMs), logger);
+    nowMs += 3_600_000;
     server.failNextRefresh(() => new Response('', { status: 503 }));
+    const startSpy = vi.spyOn(oauthFlow, 'startOAuthLogin');
 
-    await expect(callTool()).rejects.toMatchObject({
+    const lazyOAuth = createLazyOAuth({ tokenManager: manager, resolveClient: () => client });
+
+    await expect(lazyOAuth.ensureAuth(logger)).rejects.toMatchObject({
       code: McpToolErrorCode.ApiError,
       retryable: true,
     } satisfies Partial<ToolError>);
-    expect(elicit).not.toHaveBeenCalled();
-    expect(startLoginSpy).not.toHaveBeenCalled();
+    expect(startSpy).not.toHaveBeenCalled();
 
-    await callTool();
+    await lazyOAuth.ensureAuth(logger);
     expect(lazyOAuth.getCredentials()).toMatchObject({ accessToken: 'access-2' });
-    expect(elicit).not.toHaveBeenCalled();
+    expect(startSpy).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,18 @@
 # @transcend-io/airgap.js-types
 
+## 14.7.0
+
+### Minor Changes
+
+- 3307855: Replace the dedicated `consent-sync-error` event with a general `error` event. Listeners read `detail.type` from the new `AirgapError` enum (`AirgapError.Sync` for failed consent writes). Migrate with `airgap.addEventListener('error', ({ detail }) => { if (detail.type !== 'sync') return; ... })`.
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+## 14.6.0
+
+### Minor Changes
+
+- ebf33a8: Add types for the new `consent-sync-error` airgap.js event. airgap.js will fire it when it cannot save consent to your sync endpoint. `airgap.addEventListener('consent-sync-error', ...)` gives a typed `detail` with the failure reason, HTTP status, the consent that failed to save, the attempt number, and whether retries are exhausted.
+
 ## 14.5.0
 
 ### Minor Changes

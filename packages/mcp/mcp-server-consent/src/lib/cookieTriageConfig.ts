@@ -1,4 +1,4 @@
-import { makeEnum } from '@transcend-io/type-utils';
+import { KnownDefaultPurpose } from '@transcend-io/airgap.js-types';
 
 /**
  * Tunable constants and shared enums for the consent triage MCP App.
@@ -31,27 +31,9 @@ export const COOKIE_TRIAGE_MIN_OCCURRENCES = 5;
 /** API / tab slug for cookies with no assigned tracking purpose */
 export const COOKIE_TRIAGE_UNKNOWN_PURPOSE_SLUG = 'Unknown';
 
-/** Built-in tracking-purpose slugs used by the default triage tabs (rank order) */
-export const CookieTriageDefaultPurpose = {
-  /** Strictly necessary */
-  Essential: 'Essential',
-  /** Functional / preference */
-  Functional: 'Functional',
-  /** Advertising / marketing */
-  Advertising: 'Advertising',
-  /** Analytics / measurement */
-  Analytics: 'Analytics',
-  /** Sale of personal information */
-  SaleOfInfo: 'SaleOfInfo',
-} as const;
-
-/** Override type */
-export type CookieTriageDefaultPurpose =
-  (typeof CookieTriageDefaultPurpose)[keyof typeof CookieTriageDefaultPurpose];
-
 /** Primary purpose bucket used when grouping cookies for triage */
 export const CookieTriagePurposeCategory = {
-  ...CookieTriageDefaultPurpose,
+  ...KnownDefaultPurpose,
   /** No assigned tracking purpose */
   Unknown: 'Unknown',
   /** Org-defined non-default purposes */
@@ -63,12 +45,12 @@ export type CookieTriagePurposeCategory =
   (typeof CookieTriagePurposeCategory)[keyof typeof CookieTriagePurposeCategory];
 
 /** Built-in tracking-purpose slugs used by the default triage tabs */
-export const COOKIE_TRIAGE_DEFAULT_PURPOSE_SLUGS: readonly CookieTriageDefaultPurpose[] = [
-  CookieTriageDefaultPurpose.Essential,
-  CookieTriageDefaultPurpose.Functional,
-  CookieTriageDefaultPurpose.Advertising,
-  CookieTriageDefaultPurpose.Analytics,
-  CookieTriageDefaultPurpose.SaleOfInfo,
+export const COOKIE_TRIAGE_DEFAULT_PURPOSE_SLUGS: readonly KnownDefaultPurpose[] = [
+  KnownDefaultPurpose.Essential,
+  KnownDefaultPurpose.Functional,
+  KnownDefaultPurpose.Advertising,
+  KnownDefaultPurpose.Analytics,
+  KnownDefaultPurpose.SaleOfInfo,
 ];
 
 /** Display order for purpose tabs in the cookie triage UI */

@@ -3,8 +3,15 @@ import { FixedLengthArray, valuesOf } from '@transcend-io/type-utils';
 // external
 import * as t from 'io-ts';
 
+import type { AirgapError } from './enums/airgapError.js';
 // local
-import { SpecialTrackingPurpose, ViewState } from './enums/index.js';
+import {
+  AirgapConsentEventType,
+  AirgapEventType,
+  SpecialTrackingPurpose,
+  ViewState,
+} from './enums/index.js';
+import type { SyncErrorReason } from './enums/syncErrorReason.js';
 
 /* eslint-disable max-lines */
 
@@ -374,12 +381,19 @@ export type AirgapAPI = Readonly<{
   status: AirgapSystemStatus;
   /** airgap.js version number */
   version: string;
-  /** override the event listener signature for consent change events */
-  addEventListener: (
-    type: AirgapConsentEventType,
-    callback: ((evt: ConsentChangeEventPayload) => void) | null,
-    options?: boolean | AddEventListenerOptions | undefined,
-  ) => void;
+  /** override the event listener signatures for airgap.js events */
+  addEventListener: {
+    (
+      type: AirgapConsentEventType,
+      callback: ((evt: ConsentChangeEventPayload) => void) | null,
+      options?: boolean | AddEventListenerOptions | undefined,
+    ): void;
+    (
+      type: typeof AirgapEventType.Error,
+      callback: ((evt: AirgapErrorEventPayload) => void) | null,
+      options?: boolean | AddEventListenerOptions | undefined,
+    ): void;
+  };
 }> &
   EventTarget;
 
@@ -417,16 +431,6 @@ export type AirgapQueues = Readonly<{
   setCookies?: PendingCookieMutationDescriptor[];
 }>;
 
-/**
- * Airgap event types that send the ConsentChangeEventDetails object with them
- */
-export type AirgapConsentEventType = 'consent-change' | 'sync' | 'consent-resolution';
-
-/**
- * airgap.js event type
- */
-export type AirgapEventType = AirgapConsentEventType | 'purpose-map-load' | 'policy-update';
-
 export interface ConsentChangeEventPayload {
   /** consent change event details */
   detail: ConsentChangeEventDetails;
@@ -443,6 +447,32 @@ export type ConsentChangeEventDetails = {
   /** Applicable privacy signals contributing to this consent change event */
   signals?: Set<UserPrivacySignal> | null;
 };
+
+/** Details of an `error` event with type AirgapError.Sync */
+export interface AirgapSyncErrorDetails {
+  /** Error type discriminator */
+  type: typeof AirgapError.Sync;
+  /** Failure reason */
+  reason: SyncErrorReason;
+  /** HTTP status when reason is 'http', otherwise null */
+  status: number | null;
+  /** Human-readable error message */
+  message: string;
+  /** The consent payload that failed to write */
+  consent: FullTrackingConsentDetails;
+  /** Attempt number, starting at 1 */
+  attempt: number;
+  /** True on the final event, after all retries failed */
+  retriesExhausted: boolean;
+}
+
+/** Grows by one variant per AirgapError member */
+export type AirgapErrorEventDetails = AirgapSyncErrorDetails;
+
+export interface AirgapErrorEventPayload {
+  /** airgap error event details */
+  detail: AirgapErrorEventDetails;
+}
 
 /** Removable process (can remove watchers, overrides, and protections) */
 export type Removable = {

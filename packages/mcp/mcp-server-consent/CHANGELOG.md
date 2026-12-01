@@ -1,5 +1,17 @@
 # @transcend-io/mcp-server-consent
 
+## 1.7.1
+
+### Patch Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+  - @transcend-io/mcp-server-base@3.9.1
+
 ## 1.7.0
 
 ### Minor Changes

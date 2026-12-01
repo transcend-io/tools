@@ -1,5 +1,33 @@
 # @transcend-io/mcp-server-base
 
+## 3.10.0
+
+### Minor Changes
+
+- e0b35f7: Adds MCP session context helpers for capability-aware URL elicitation, moves the Cursor decline quirk into capabilities, and extends OAuth sign-in prompt and confirmation tooling used by MCP OAuth flows.
+
+## 3.9.1
+
+### Patch Changes
+
+- Updated dependencies [c9c3057]
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+
+## 3.9.0
+
+### Minor Changes
+
+- 3ebffa5: Adds saved OAuth login management for local MCP: `login`, `status`, and `logout` flows, lazy auth that reuses the credential store, and stdio startup checks for store configuration.
+- 73fc030: The MCP servers now save your OAuth login, so restarting your MCP client no longer asks you to sign in again.
+  - The login is saved in the OS keychain, or in a file only your user can read when no keychain is available. Set `TRANSCEND_MCP_CREDENTIAL_STORE` to `auto`, `keyring`, `file`, or `memory` to choose.
+  - Run `npx -y @transcend-io/mcp status` to see where the login is saved, and `npx -y @transcend-io/mcp logout` to sign out. Restart the MCP client after logout so the server reloads from the store.
+  - A network error while renewing the login no longer signs you out; the tool call fails with a retryable error and the login is kept.
+
+### Patch Changes
+
+- 8a4c37f: MCP OAuth mode now rejects an invalid `TRANSCEND_MCP_CREDENTIAL_STORE` value at startup instead of on the first tool call.
+
 ## 3.8.0
 
 ### Minor Changes
