@@ -2,4 +2,4 @@
 '@transcend-io/custom-function-types': minor
 ---
 
-Type the Custom Function `sdk` helpers for fetching JSON, GraphQL, uploading profiles and datapoint files, listing and downloading request files, loading the Privacy Center theme, and `sdk.utils`. They require Sombra 7.657.0 or later.
+Type `sdk.transcend({ apiKey })` and `CustomFunction.TranscendClient` for GraphQL, data silo uploads, request files, and Privacy Center theme. Requires Sombra 7.664.0 or later.

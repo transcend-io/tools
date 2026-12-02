@@ -62,18 +62,20 @@ describe('Custom Function authoring contract', () => {
     >();
   });
 
-  it('exposes the request file and report helpers', () => {
-    // Why: customers compose report functions from these helpers.
+  it('exposes the transcend client factory and report helpers', () => {
+    // Why: customers compose report functions from sdk.transcend.
     // Given: the Custom Function sdk contract.
-    // When: the helper signatures are inspected.
-    // Then: files, theme and utils resolve to the published types.
-    expectTypeOf<ReturnType<CustomFunction.SDK['listRequestFiles']>>().toEqualTypeOf<
+    // When: the transcend client signatures are inspected.
+    // Then: files and theme resolve to the published types.
+    expectTypeOf<
+      ReturnType<CustomFunction.SDK['transcend']>
+    >().toEqualTypeOf<CustomFunction.TranscendClient>();
+    expectTypeOf<ReturnType<CustomFunction.TranscendClient['listRequestFiles']>>().toEqualTypeOf<
       Promise<CustomFunction.RequestFile[]>
     >();
-    expectTypeOf<ReturnType<CustomFunction.SDK['getPrivacyCenterTheme']>>().toEqualTypeOf<
-      Promise<CustomFunction.PrivacyCenterTheme>
-    >();
-    expectTypeOf<CustomFunction.SDK['utils']>().toEqualTypeOf<CustomFunction.SdkUtils>();
+    expectTypeOf<
+      ReturnType<CustomFunction.TranscendClient['getPrivacyCenterTheme']>
+    >().toEqualTypeOf<Promise<CustomFunction.PrivacyCenterTheme>>();
     expectTypeOf<CustomFunction.PrivacyCenterTheme['colorMode']>().toEqualTypeOf<
       'light' | 'dark'
     >();

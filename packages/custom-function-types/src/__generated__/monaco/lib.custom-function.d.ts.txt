@@ -299,11 +299,6 @@ declare namespace CustomFunction {
          */
         del: (key: string) => Promise<boolean>;
     }
-    /** Options shared by every `sdk` helper that calls the Transcend API. */
-    interface SdkApiOptions {
-        /** API key to use instead of the `TRANSCEND_API_KEY` environment variable. */
-        apiKey?: string;
-    }
     /** Localized copy as returned by the Transcend API. */
     interface LocalizedMessage {
         /** Copy in the organization's default language. */
@@ -351,7 +346,7 @@ declare namespace CustomFunction {
             };
         } | null;
     }
-    /** Privacy Center branding returned by {@link SDK.getPrivacyCenterTheme}. */
+    /** Privacy Center branding returned by {@link TranscendClient.getPrivacyCenterTheme}. */
     interface PrivacyCenterTheme {
         /** Accent color used for links and highlights. */
         primary: string;
@@ -362,72 +357,81 @@ declare namespace CustomFunction {
         /** Logo as a `data:` URL, so a page that embeds it works offline. */
         logoDataUrl?: string;
     }
-    /** Profile data returned to the data subject by {@link SDK.uploadProfiles}. */
+    /** Profile data returned to the data subject by {@link TranscendClient.uploadProfiles}. */
     interface UploadedProfile {
         /** The data to return to the data subject. */
         profileData: Record<string, unknown>;
     }
-    /** File type that {@link SdkUtils.getFileFormat} can render inline. */
-    type EmbeddableFileFormat = 'json' | 'csv' | 'text' | 'image';
-    /** Pure helpers for building pages and processing files. */
-    interface SdkUtils {
+    /** Options for {@link SDK.transcend}. */
+    interface TranscendClientOptions {
+        /** Transcend API key used as Bearer auth on Transcend API calls. */
+        apiKey: string;
+    }
+    /**
+     * Transcend API helpers for Custom Functions. Requires Sombra 7.664.0 or later.
+     *
+     * Create one with {@link SDK.transcend}.
+     */
+    interface TranscendClient {
         /**
-         * Escape a value for HTML text or attributes.
+         * Run a GraphQL query against the Transcend API.
          *
-         * @param value - Value to escape
-         * @returns Escaped string
+         * @param query - GraphQL document
+         * @param variables - Query variables
+         * @returns The `data` field of the response
          */
-        escapeHtml(value: unknown): string;
+        graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
         /**
-         * Serialize JSON that is safe inside a `<script>` tag.
+         * Return profiles for the current request and mark the data silo ready.
          *
-         * @param value - Value to serialize
-         * @returns JSON string
+         * @param options - Profiles to return and the status to set
          */
-        toScriptJson(value: unknown): string;
+        uploadProfiles(options: {
+            /** Profiles to return to the data subject. */
+            profiles: UploadedProfile[];
+            /** Status to set on the data silo. Defaults to `READY`. */
+            status?: 'READY';
+        }): Promise<void>;
+        /** Mark this data silo complete without returning data. */
+        markDataSiloComplete(): Promise<void>;
         /**
-         * Encode bytes as base64.
+         * Upload one file to a datapoint.
          *
-         * @param bytes - Bytes to encode
-         * @returns Base64 string
+         * @param options - Datapoint, content and archive placement
          */
-        toBase64(bytes: Uint8Array): string;
+        uploadDataPoint(options: {
+            /** Datapoint on this data silo that receives the upload. */
+            dataPointName: string;
+            /** File content. */
+            body: BodyInit;
+            /** Content type of the file. */
+            contentType: string;
+            /** Identifier of the file within the datapoint. Defaults to `archivePath`. */
+            remoteId?: string;
+            /** Place the file at this path in the archive root. */
+            archivePath?: string;
+        }): Promise<void>;
         /**
-         * Format a byte count for display.
+         * List every file in the archive for a request.
          *
-         * @param size - Size in bytes, or `null` when unknown
-         * @returns Human-readable size
+         * @param options - Request and filters
+         * @returns All request files
          */
-        formatBytes(size: number | null): string;
+        listRequestFiles(options: {
+            /** Privacy request to list files for. */
+            requestId: string;
+            /** Leave out files produced by these integrations. */
+            excludeDataSiloIds?: string[];
+        }): Promise<RequestFile[]>;
         /**
-         * Read a non-negative number from an environment variable.
+         * Download and decrypt one request file through Sombra.
          *
-         * @param value - Raw environment variable value
-         * @param fallback - Value used when the variable is missing or invalid
-         * @returns Parsed number
+         * @param file - File to download
+         * @returns Response ready to read as text or bytes
          */
-        readNonNegativeNumber(value: string | undefined, fallback: number): number;
-        /**
-         * Run an async task over items with a fixed number of workers.
-         *
-         * @param items - Items to process
-         * @param limit - Maximum number of tasks in flight
-         * @param task - Task to run for each item
-         * @returns Results in the same order as `items`
-         */
-        mapWithConcurrency<T, R>(items: T[], limit: number, task: (item: T, index: number) => Promise<R>): Promise<R[]>;
-        /**
-         * Decide how a file is shown when embedded in a page.
-         *
-         * @param file - File name and mime type
-         * @returns The embed format, or `undefined` when the file is not embeddable
-         */
-        getFileFormat(file: {
-            /** Path or name of the file. */
-            fileName: string;
-            /** Detected mime type, when known. */
-            mimetype: string | null;
-        }): EmbeddableFileFormat | undefined;
+        downloadRequestFile(file: Pick<RequestFile, 'downloadKey'>): Promise<Response>;
+        /** Load Privacy Center colors and logo, falling back to a neutral theme. */
+        getPrivacyCenterTheme(): Promise<PrivacyCenterTheme>;
     }
     /** Convenience client for calling Transcend APIs. */
     class SDK {
@@ -459,101 +463,14 @@ declare namespace CustomFunction {
          */
         fetch(path: `/${string}`, options?: RequestInit): Promise<Response>;
         /**
-         * Call a Transcend API path and parse the JSON response.
+         * Create a Transcend API client that reuses this function's Sombra-authenticated fetch.
          *
-         * Throws when the response is not successful. Requires Sombra 7.657.0 or later.
+         * Requires Sombra 7.664.0 or later.
          *
-         * @param path - Transcend API path
-         * @param options - Fetch request options, plus an optional `apiKey`
-         * @returns Parsed response body
+         * @param options - Client configuration
+         * @returns Transcend API client
          */
-        fetchJson<T>(path: `/${string}`, options?: RequestInit & SdkApiOptions): Promise<T>;
-        /**
-         * Run a GraphQL query against the Transcend API.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param query - GraphQL document
-         * @param variables - Query variables
-         * @param options - Per-call options
-         * @returns The `data` field of the response
-         */
-        graphql<T>(query: string, variables?: Record<string, unknown>, options?: SdkApiOptions): Promise<T>;
-        /**
-         * Return profiles for the current request and mark the data silo ready.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param options - Profiles to return and the status to set
-         */
-        uploadProfiles(options: SdkApiOptions & {
-            /** Profiles to return to the data subject. */
-            profiles: UploadedProfile[];
-            /** Status to set on the data silo. Defaults to `READY`. */
-            status?: 'READY';
-        }): Promise<void>;
-        /**
-         * Mark this data silo complete without returning data.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param options - Per-call options
-         */
-        markDataSiloComplete(options?: SdkApiOptions): Promise<void>;
-        /**
-         * Upload one file to a datapoint.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param options - Datapoint, content and archive placement
-         */
-        uploadDataPoint(options: SdkApiOptions & {
-            /** Datapoint on this data silo that receives the upload. */
-            dataPointName: string;
-            /** File content. */
-            body: BodyInit;
-            /** Content type of the file. */
-            contentType: string;
-            /** Identifier of the file within the datapoint. Defaults to `archivePath`. */
-            remoteId?: string;
-            /** Place the file at this path in the archive root. */
-            archivePath?: string;
-        }): Promise<void>;
-        /**
-         * List every file in the archive for a request.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param options - Request and filters
-         * @returns All request files
-         */
-        listRequestFiles(options?: SdkApiOptions & {
-            /** Request to list files for. Defaults to the current request. */
-            requestId?: string;
-            /** Leave out files produced by these integrations. */
-            excludeDataSiloIds?: string[];
-        }): Promise<RequestFile[]>;
-        /**
-         * Download and decrypt one request file through Sombra.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param file - File to download
-         * @param options - Per-call options
-         * @returns Response ready to read as text or bytes
-         */
-        downloadRequestFile(file: Pick<RequestFile, 'downloadKey'>, options?: SdkApiOptions): Promise<Response>;
-        /**
-         * Load Privacy Center colors and logo, falling back to a neutral theme.
-         *
-         * Requires Sombra 7.657.0 or later.
-         *
-         * @param options - Per-call options
-         * @returns Privacy Center theme
-         */
-        getPrivacyCenterTheme(options?: SdkApiOptions): Promise<PrivacyCenterTheme>;
-        /** Pure helpers for building pages and processing files. Requires Sombra 7.657.0 or later. */
-        utils: SdkUtils;
+        transcend(options: TranscendClientOptions): TranscendClient;
     }
     /** Values injected into every Custom Function handler. */
     interface Argument<Payload = DataPointResolverProperties> {

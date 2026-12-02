@@ -1139,6 +1139,9 @@ importers:
       '@transcend-io/airgap.js-types':
         specifier: workspace:^
         version: link:../airgap.js-types
+      '@transcend-io/custom-function-types':
+        specifier: workspace:^
+        version: link:../custom-function-types
       '@transcend-io/internationalization':
         specifier: workspace:^
         version: link:../internationalization

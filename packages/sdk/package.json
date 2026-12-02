@@ -16,11 +16,24 @@
   "type": "module",
   "sideEffects": false,
   "types": "./dist/index.d.mts",
+  "typesVersions": {
+    "*": {
+      "custom-function": [
+        "./dist/custom-function/index.d.mts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "@transcend-io/source": "./src/index.ts",
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./custom-function": {
+      "@transcend-io/source": "./src/custom-function/index.ts",
+      "types": "./dist/custom-function/index.d.mts",
+      "import": "./dist/custom-function/index.mjs",
+      "default": "./dist/custom-function/index.mjs"
     }
   },
   "publishConfig": {
@@ -35,6 +48,7 @@
   },
   "dependencies": {
     "@transcend-io/airgap.js-types": "workspace:^",
+    "@transcend-io/custom-function-types": "workspace:^",
     "@transcend-io/internationalization": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/type-utils": "workspace:^",
