@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { createMonorepoPackageDefinition } from './index.js';
+import { createMonorepoPackageDefinition, loadReferenceData } from './index.js';
+
+describe('package root exports', () => {
+  it('exports loadReferenceData from the SDK barrel', () => {
+    expect(typeof loadReferenceData).toBe('function');
+  });
+});
 
 describe('createMonorepoPackageDefinition', () => {
   it('creates scoped package metadata from human-readable input', () => {

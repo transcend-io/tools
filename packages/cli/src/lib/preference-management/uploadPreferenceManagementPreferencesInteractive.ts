@@ -6,6 +6,7 @@ import {
   fetchAllPurposes,
   fetchAllPreferenceTopics,
   getPreferenceUpdatesFromRow,
+  NONE_PREFERENCE_MAP,
   PreferenceState,
 } from '@transcend-io/sdk';
 import { apply } from '@transcend-io/type-utils';
@@ -17,8 +18,6 @@ import { chunk } from 'lodash-es';
 import { logger } from '../../logger.js';
 import { parseAttributesFromString } from '../requests/index.js';
 import { parsePreferenceManagementCsvWithCache } from './parsePreferenceManagementCsv.js';
-import { NONE_PREFERENCE_MAP } from './parsePreferenceTimestampsFromCsv.js';
-
 /**
  * Upload a set of consent preferences
  *
