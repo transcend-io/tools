@@ -3,18 +3,16 @@ import {
   IsoCountrySubdivisionCode,
   PromptAVendorEmailCompletionLinkType,
   PromptAVendorEmailSendType,
+  type ConsentManagerConnectionStatus,
+  type CustomSiloConnectionStrategy,
+  type DataProcessingAgreementStatus,
+  type HasPersonalDataStatus,
+  type PrivacyRequestConnectionStatus,
 } from '@transcend-io/privacy-types';
 import { mapSeries, type Logger } from '@transcend-io/utils';
 import { GraphQLClient } from 'graphql-request';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
-import type {
-  ConsentManagerConnectionStatus,
-  CustomSiloConnectionStrategy,
-  DataProcessingAgreementStatus,
-  HasPersonalDataStatus,
-  PrivacyRequestConnectionStatus,
-} from '../transcend-yml/enums.js';
 import { fetchAllDataPoints, type DataPointWithSubDataPoint } from './fetchAllDataPoints.js';
 import { fetchAllDataSilos, type DataSiloAttributeValue } from './fetchAllDataSilos.js';
 import { DATA_SILOS_ENRICHED } from './gqls/dataSilo.js';

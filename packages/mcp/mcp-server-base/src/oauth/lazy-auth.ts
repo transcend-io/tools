@@ -20,23 +20,27 @@ import {
   isOAuthModeEnabled,
 } from './config.js';
 import {
+  formatOAuthLoginPendingNudgeMessage,
   formatOAuthSignInLinkMessage,
   formatOAuthSignInPrompt,
   OAUTH_CALLBACK_DENIED_AGENT_MESSAGE,
   OAUTH_CALLBACK_TIMEOUT_MS,
   OAUTH_CALLBACK_TIMEOUT_AGENT_MESSAGE,
+  OAUTH_LOGIN_REOPEN_MS,
+  OAUTH_LOGIN_SILENT_ATTACH_MS,
   OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS,
-  OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE,
   OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE,
   OAUTH_SIGN_IN_ELSEWHERE_AGENT_MESSAGE,
   OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS,
 } from './constants.js';
 import { isErrnoException } from './credential-store/config-directory.js';
+import { experimentalToolsEnabled } from './env.js';
 import { fetchAuthorizationServerMetadata } from './metadata.js';
 import { startOAuthLogin, waitForAuthorizationGrant } from './oauth-flow.js';
 import { openBrowser } from './open-browser.js';
 import {
   requestSignIn,
+  SignInAbandonedError,
   SignInAnswer,
   throwIfRequestAbandoned,
   waitUnlessRequestAbandoned,
@@ -49,6 +53,18 @@ import {
   type OAuthTokenManager,
 } from './token-manager.js';
 import type { OAuthAuthorizationGrant, PendingOAuthSession } from './types.js';
+
+/** Shared login lifecycle for the default browser-open flow. */
+interface InFlightOAuthLogin {
+  /** Shared login lifecycle promise */
+  promise: Promise<void>;
+  /** Authorization URL for nudges/reopens */
+  authorizationUrl: string;
+  /** Timestamp when browser was last opened (initial open or reopen) */
+  browserOpenedAt: number;
+  /** Whether the URL-only nudge has been emitted for the current open window */
+  urlNudgeSent: boolean;
+}
 
 /** A login whose callback server is listening for the browser redirect. */
 interface PendingLogin {
@@ -142,6 +158,7 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
   let pendingLogin: Promise<PendingLogin> | null = null;
   let openPrompt: Promise<PendingLogin | null> | null = null;
   let declinedAt: number | null = null;
+  let inFlightLogin: InFlightOAuthLogin | null = null;
 
   const currentLogin = async (): Promise<PendingLogin | null> =>
     (await pendingLogin?.catch(() => null)) ?? null;
@@ -311,8 +328,7 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
       } catch (error) {
         // The call that opened the prompt was cancelled. This call was not, so it
         // asks again instead of failing with someone else's cancellation.
-        const isOwnerAbandoned =
-          error instanceof ToolError && error.message === OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE;
+        const isOwnerAbandoned = error instanceof SignInAbandonedError;
         if (!isOwnerAbandoned || getMcpSession()?.request?.signal.aborted === true) throw error;
         return signIn(client, logger);
       }
@@ -348,6 +364,102 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
     );
   };
 
+  const maybeHandleLateJoiner = async (
+    state: InFlightOAuthLogin,
+    joinLogger: Logger,
+  ): Promise<void> => {
+    if (!state.authorizationUrl) {
+      return;
+    }
+
+    const elapsed = now() - state.browserOpenedAt;
+    if (elapsed < OAUTH_LOGIN_SILENT_ATTACH_MS) {
+      return;
+    }
+
+    if (elapsed >= OAUTH_LOGIN_REOPEN_MS) {
+      await open(state.authorizationUrl, joinLogger);
+      state.browserOpenedAt = now();
+      state.urlNudgeSent = false;
+    }
+
+    if (!state.urlNudgeSent) {
+      joinLogger.warn(formatOAuthLoginPendingNudgeMessage(state.authorizationUrl), {
+        authorizationUrl: state.authorizationUrl,
+      });
+      state.urlNudgeSent = true;
+    }
+  };
+
+  const performLegacyLogin = async (
+    state: InFlightOAuthLogin,
+    client: OAuthClientCredentials,
+    loginLogger: Logger,
+  ): Promise<void> => {
+    loginLogger.info('OAuth required — opening browser for consent');
+
+    let session: PendingOAuthSession | undefined;
+    try {
+      session = await startOAuthLogin({
+        issuer: client.issuer,
+        logger: loginLogger,
+        openBrowser: open,
+      });
+      state.authorizationUrl = session.authorizationUrl;
+      state.browserOpenedAt = now();
+
+      const grant = await waitForAuthorizationGrant(session);
+      authorizationGrant = grant;
+
+      const metadata = await fetchAuthorizationServerMetadata(client.issuer);
+      const tokens = await exchangeAuthorizationCode({
+        tokenEndpoint: metadata.tokenEndpoint,
+        grant,
+        issuer: client.issuer,
+        clientSecret: client.clientSecret,
+      });
+      await tokenManager.saveTokens(client, tokens, loginLogger);
+      sessionReady = true;
+
+      loginLogger.info('OAuth token exchange succeeded');
+    } catch (error) {
+      sessionReady = false;
+      authorizationGrant = null;
+      throw toSignInError(error);
+    } finally {
+      await session?.close().catch(() => undefined);
+    }
+  };
+
+  const startInFlightLogin = (
+    client: OAuthClientCredentials,
+    loginLogger: Logger,
+  ): InFlightOAuthLogin => {
+    const state: InFlightOAuthLogin = {
+      promise: Promise.resolve(),
+      authorizationUrl: '',
+      browserOpenedAt: 0,
+      urlNudgeSent: false,
+    };
+    state.promise = performLegacyLogin(state, client, loginLogger).finally(() => {
+      inFlightLogin = null;
+    });
+    return state;
+  };
+
+  const ensureLegacyAuth = async (
+    logger: Logger,
+    client: OAuthClientCredentials,
+  ): Promise<void> => {
+    if (!inFlightLogin) {
+      inFlightLogin = startInFlightLogin(client, logger);
+    } else {
+      await maybeHandleLateJoiner(inFlightLogin, logger);
+    }
+
+    await inFlightLogin.promise;
+  };
+
   return {
     ensureAuth: async (logger) => {
       if (getRequestAuth()) {
@@ -364,9 +476,14 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
         return;
       }
 
-      // The host counts the prompt and the browser sign-in against its call
-      // timeout. Heartbeats tell it the call is alive while a person signs in.
-      await withProgressHeartbeat('Waiting for sign-in', () => signIn(client, logger));
+      if (experimentalToolsEnabled()) {
+        // The host counts the prompt and the browser sign-in against its call
+        // timeout. Heartbeats tell it the call is alive while a person signs in.
+        await withProgressHeartbeat('Waiting for sign-in', () => signIn(client, logger));
+        return;
+      }
+
+      await ensureLegacyAuth(logger, client);
     },
     getCredentials: () => tokenManager.getActiveCredentials(),
     getAuthorizationGrant: () => authorizationGrant,
@@ -376,6 +493,7 @@ export function createLazyOAuth(options: LazyOAuthOptions): LazyOAuth {
       authorizationGrant = null;
       openPrompt = null;
       declinedAt = null;
+      inFlightLogin = null;
       void discardLogin();
       tokenManager.reset();
     },
@@ -418,7 +536,8 @@ export function isLazyOAuthSessionReady(): boolean {
 /**
  * Ensures OAuth tokens are available before a tool call when stdio OAuth mode
  * is active. Uses the saved login and refreshes expired tokens when possible.
- * Otherwise asks the user to sign in, and opens the browser only after they accept.
+ * With `TRANSCEND_MCP_EXPERIMENTAL=1`, asks in the host before opening the browser;
+ * otherwise opens the browser on first tool call (legacy default).
  */
 export async function ensureLazyOAuthAuth(logger: Logger): Promise<void> {
   await defaultLazyOAuth.ensureAuth(logger);

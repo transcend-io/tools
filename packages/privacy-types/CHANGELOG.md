@@ -1,5 +1,29 @@
 # @transcend-io/privacy-types
 
+## 7.9.0
+
+### Minor Changes
+
+- 4191609: Add enums for consent manager deployment webhook `configChanges` rule kinds and change types.
+
+## 7.8.0
+
+### Minor Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+### Patch Changes
+
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+
+## 7.7.0
+
+### Minor Changes
+
+- e878d11: Add `ConsentEnvironment` and `CONSENT_ENVIRONMENT_BUNDLE_PATH` for consent manager CDN bundle paths (`cm`, `cm-test`, `cm-staging`).
+
 ## 7.6.0
 
 ### Minor Changes

@@ -1,5 +1,39 @@
 # @transcend-io/mcp
 
+## 2.6.0
+
+### Minor Changes
+
+- 660af23: `docs_list` rows now include an `access` field (`public` or `signedIn`) when docs.transcend.io marks a page. When a page needs sign-in, `docs_fetch` returns the public preview and explains how to sign in. Search uses a separate index for each sign-in, so gated article text never shows up in results for a caller without access. The `@transcend-io/mcp` server instructions tell agents how to use these fields.
+
+### Patch Changes
+
+- Updated dependencies [660af23]
+  - @transcend-io/mcp-server-docs@0.10.0
+
+## 2.5.1
+
+### Patch Changes
+
+- Updated dependencies [faaf1a5]
+  - @transcend-io/mcp-server-docs@0.9.0
+
+## 2.5.0
+
+### Minor Changes
+
+- 73fc030: The MCP servers now save your OAuth login, so restarting your MCP client no longer asks you to sign in again.
+  - The login is saved in the OS keychain, or in a file only your user can read when no keychain is available. Set `TRANSCEND_MCP_CREDENTIAL_STORE` to `auto`, `keyring`, `file`, or `memory` to choose.
+  - Run `npx -y @transcend-io/mcp status` to see where the login is saved, and `npx -y @transcend-io/mcp logout` to sign out. Restart the MCP client after logout so the server reloads from the store.
+  - A network error while renewing the login no longer signs you out; the tool call fails with a retryable error and the login is kept.
+
+### Patch Changes
+
+- Updated dependencies [3ebffa5]
+- Updated dependencies [8a4c37f]
+- Updated dependencies [73fc030]
+  - @transcend-io/mcp-server-base@3.9.0
+
 ## 2.4.0
 
 ### Minor Changes

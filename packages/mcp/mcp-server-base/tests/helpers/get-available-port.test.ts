@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
 
+import { describe, expect, it } from 'vitest';
+
 /** Binds to port 0 on loopback and returns the allocated port after releasing it. */
 export function getAvailablePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -16,3 +18,10 @@ export function getAvailablePort(): Promise<number> {
     });
   });
 }
+
+describe('getAvailablePort', () => {
+  it('returns a free loopback port', async () => {
+    const port = await getAvailablePort();
+    expect(port).toBeGreaterThan(0);
+  });
+});

@@ -1,8 +1,14 @@
 import { isLeft, isRight } from 'fp-ts/Either';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import { TrackingConsent } from './core.js';
-import { InitialViewState, ViewState } from './index.js';
+import {
+  type AirgapAPI,
+  AirgapError,
+  type AirgapErrorEventDetails,
+  InitialViewState,
+  ViewState,
+} from './index.js';
 
 describe('@transcend-io/airgap.js-types', () => {
   it('exports consent UI view states', () => {
@@ -27,5 +33,19 @@ describe('@transcend-io/airgap.js-types', () => {
     });
 
     expect(isLeft(decoded)).toBe(true);
+  });
+
+  it('types the error listener payload for AirgapError.Sync', () => {
+    expect(AirgapError.Sync).toBe('sync');
+
+    const listenForErrors = (airgap: AirgapAPI): void => {
+      airgap.addEventListener('error', ({ detail }) => {
+        expectTypeOf(detail).toEqualTypeOf<AirgapErrorEventDetails>();
+        expectTypeOf(detail.type).toEqualTypeOf<typeof AirgapError.Sync>();
+        expectTypeOf(detail.retriesExhausted).toEqualTypeOf<boolean>();
+      });
+    };
+
+    expectTypeOf(listenForErrors).parameter(0).toEqualTypeOf<AirgapAPI>();
   });
 });

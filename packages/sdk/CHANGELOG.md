@@ -1,5 +1,26 @@
 # @transcend-io/sdk
 
+## 4.0.1
+
+### Patch Changes
+
+- 09e43c6: `transcend inventory push` now syncs preflight checks that reference a data silo (`data-silo-title`) after data silos. A Custom Function or database preflight check can now be pushed in the same file as the data silo it uses.
+- Updated dependencies [4191609]
+  - @transcend-io/privacy-types@7.9.0
+
+## 4.0.0
+
+### Major Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+### Patch Changes
+
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+  - @transcend-io/privacy-types@7.8.0
+
 ## 3.8.2
 
 ### Patch Changes
