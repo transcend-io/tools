@@ -1062,6 +1062,7 @@ enum DatabaseModelName {
   preferenceOptionValue
   sensitiveCategory
   dataSiloClassificationStatistic
+  consentQrSession
   consentSite
   consentSitePath
   consentUiVariant
@@ -2297,6 +2298,10 @@ enum RecordBrowserConsentOption {
 
 enum RegimeEvent {
   REGIME_DETECTED
+}
+
+enum RegionRepromptOrderField {
+  createdAt
 }
 
 enum SignalEvent {
@@ -5583,6 +5588,7 @@ type Query {
   purposes(first: Int, offset: Int = 0, last: Int, filterBy: TrackingPurposeFiltersInput, orderBy: [PurposeOrder!], input: TrackingPurposeInput): PurposesPayload!
   queryConsentPreferences(input: MCDConsentLookupInput!): ConsentPreferenceResponseSombra!
   queryRocUserRecords(input: QueryRocUserRecordsInput!): QueryRocUserRecordsPayload!
+  regionReprompts(filterBy: RegionRepromptFiltersInput, orderBy: [RegionRepromptOrder!]): RegionRepromptsPayload!
   repositories(first: Int, offset: Int = 0, last: Int, filterBy: RepositoryFiltersInput, orderBy: [RepositoryOrder!]): RepositoriesPayload!
   request(id: ID!): Request!
   requestAttachments(first: Int, last: Int, before: String, after: String, filterBy: RequestAttachmentFiltersInput!, orderBy: [RequestAttachmentOrder!]): RequestAttachmentsPayload!
@@ -9620,6 +9626,7 @@ type ConsentManager {
   id: ID!
   name: String!
   off: Boolean!
+  versionLocked: Boolean!
   state: BundleDeployStatus!
   configuration: ConsentManagerBundleConfig!
   bundleURL: String!
@@ -11271,6 +11278,12 @@ input CreatePurposeInput {
   showInPrivacyCenter: Boolean
   communicationPreferencesIdentifierId: ID
   showDisclosureInCommPreferences: Boolean
+}
+
+input CreateRegionRepromptInput {
+  regions: [RegionInput!]!
+  consentValidAfter: Date!
+  note: String
 }
 
 type CreateRepositoryPayload {
@@ -13469,6 +13482,10 @@ input DeletePurposesInput {
 }
 
 input DeletePurposeSubCategoriesInput {
+  ids: [ID!]!
+}
+
+input DeleteRegionRepromptsInput {
   ids: [ID!]!
 }
 
@@ -17657,6 +17674,30 @@ type Region {
 input RegionInput {
   country: IsoCountryCode
   countrySubDivision: String
+}
+
+type RegionReprompt {
+  id: ID!
+  regions: [Region!]!
+  consentValidAfter: Date!
+  note: String
+  createdAt: Date!
+}
+
+input RegionRepromptFiltersInput {
+  createdAtAfter: Date
+  createdAtBefore: Date
+}
+
+input RegionRepromptOrder {
+  field: RegionRepromptOrderField!
+  direction: OrderDirection!
+}
+
+type RegionRepromptsPayload {
+  clientMutationId: String
+  nodes: [RegionReprompt!]!
+  totalCount: Int!
 }
 
 type RejectRequestDataSilosPayload {
@@ -21892,6 +21933,7 @@ input UpdateConsentManagerInput {
   isTranscendHosted: Boolean
   useModules: Boolean
   useIabFramework: Boolean
+  versionLocked: Boolean
   webhookUrl: String
   headers: [CustomHeaderInput!]
   useUiV2: Boolean
