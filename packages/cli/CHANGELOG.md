@@ -1,5 +1,15 @@
 # @transcend-io/cli
 
+## 13.9.3
+
+### Patch Changes
+
+- af24ab6: Add preference upload helpers to the SDK. `uploadChunkWithSplit` uploads preference batches with retries and split fallback. `buildPendingUpdates` turns mapped CSV rows into Preference Store updates. The `PreferenceUploadProgress` type and `NONE_PREFERENCE_MAP` constant are now exported too.
+- Updated dependencies [2a3ffe2]
+- Updated dependencies [af24ab6]
+  - @transcend-io/airgap.js-types@14.8.0
+  - @transcend-io/sdk@4.1.0
+
 ## 13.9.2
 
 ### Patch Changes
