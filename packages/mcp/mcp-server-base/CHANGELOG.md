@@ -1,5 +1,13 @@
 # @transcend-io/mcp-server-base
 
+## 3.11.1
+
+### Patch Changes
+
+- 252b851: Add field-level retention on inventory sub-datapoints in `inventory_update_or_create_data_point`, transcend.yml pull/push (`retention-type`, `retention-period`), and the `transcend-data-retention` skill.
+- Updated dependencies [252b851]
+  - @transcend-io/sdk@4.2.0
+
 ## 3.11.0
 
 ### Minor Changes
