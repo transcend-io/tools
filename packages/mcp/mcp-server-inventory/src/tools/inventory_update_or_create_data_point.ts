@@ -36,15 +36,8 @@ const SubDataPointInputSchema = z.object({
     .array(CategoryAssignmentSchema)
     .optional()
     .describe('Data category assignments for this field'),
-  retentionType: z
-    .nativeEnum(RetentionType)
-    .optional()
-    .describe('Retention schedule type for this field'),
-  retentionPeriod: z
-    .number()
-    .int()
-    .optional()
-    .describe('Retention period in days when retention type is STATED_PERIOD'),
+  retentionType: z.nativeEnum(RetentionType).optional().describe('Retention type'),
+  retentionPeriod: z.number().int().optional().describe('Days when type is STATED_PERIOD'),
 });
 
 export const UpdateOrCreateDataPointSchema = z.object({
@@ -58,10 +51,7 @@ export const UpdateOrCreateDataPointSchema = z.object({
   subDataPoints: z
     .array(SubDataPointInputSchema)
     .optional()
-    .describe(
-      'Field-level sub-data points. Purpose of processing is assigned here as ' +
-        '`purposes: [{ purpose, name }]`.',
-    ),
+    .describe('Sub-data points; set `purposes: [{ purpose, name }]` per field.'),
 });
 export type UpdateOrCreateDataPointInput = z.infer<typeof UpdateOrCreateDataPointSchema>;
 
