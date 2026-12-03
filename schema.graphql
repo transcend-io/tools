@@ -1065,6 +1065,8 @@ enum DatabaseModelName {
   consentQrSession
   consentSite
   consentSitePath
+  regulationLibraryEntry
+  regulationLibraryEntryCitation
   consentUiVariant
   consentUiVariantVersion
   dataSiloDiscoveryResult
@@ -2302,6 +2304,11 @@ enum RegimeEvent {
 
 enum RegionRepromptOrderField {
   createdAt
+}
+
+enum RegulationConsentModel {
+  OPT_IN
+  OPT_OUT
 }
 
 enum SignalEvent {
@@ -4705,6 +4712,8 @@ enum TableId {
   REQUEST_DETAIL_ATTACHMENTS
   REQUEST_DETAIL_DOWNLOAD_ACTIVITY
   REQUEST_DETAIL_INTEGRATIONS
+  REQUEST_DETAIL_AUDIT_TRAIL
+  INTEGRATION_AUDIT_TRAIL
 }
 
 enum TeamOrderField {
@@ -5427,6 +5436,7 @@ type Query {
   assessmentSectionComments(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentSectionCommentFiltersInput): AssessmentSectionCommentsPayload!
   assessmentSectionCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentSectionCommentFiltersInput): AssessmentSectionCommentsTokenPayload!
   assetFiles(first: Int, offset: Int = 0, last: Int, orderBy: [AssetFileOrder!]): AssetFilesPayload!
+  associateInboxEmailWithSombra(input: AssociateReplyWithSombraInput!): AssociateReplyWithSombraResponse!
   associateReplyWithSombra(input: AssociateReplyWithSombraInput!): AssociateReplyWithSombraResponse!
   attributeKey(id: ID!): AttributeKey!
   attributeKeys(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AttributeKeysFiltersInput, orderBy: [AttributeKeyOrder!]): AttributeKeysPayload!
@@ -5468,6 +5478,7 @@ type Query {
   consentPartitions(first: Int, offset: Int = 0, last: Int, filterBy: ConsentPartitionFiltersInput): ConsentPartitionsPayload!
   consentSdks(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: ConsentSdkFiltersInput): ConsentSdksPayload!
   consentServices(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentServicesInput): ConsentServicesPayload!
+  consentSitePaths(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentSitePathsInput!, orderBy: [ConsentSitePathOrder!]): ConsentSitePathsPayload!
   consentSites(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentSiteInput): ConsentSitesPayload!
   consentUiMessages(input: ConsentUiMessagesInput!): [ConsentUiMessage!]!
   consentUiScript(input: AirgapBundleInput!): ConsentUiScript!
@@ -9930,6 +9941,12 @@ type ConsentSitePath {
 input ConsentSitePathOrder {
   field: ConsentSitePathOrderField!
   direction: OrderDirection!
+}
+
+type ConsentSitePathsPayload {
+  clientMutationId: String
+  nodes: [ConsentSitePath!]!
+  totalCount: Int!
 }
 
 type ConsentSitePreview {
@@ -20816,6 +20833,8 @@ input TablesPreferencesInput {
   REQUEST_DETAIL_PREFLIGHT_JOBS: TablePreferencesInput
   REQUEST_DETAIL_DOWNLOAD_ACTIVITY: TablePreferencesInput
   REQUEST_DETAIL_INTEGRATIONS: TablePreferencesInput
+  REQUEST_DETAIL_AUDIT_TRAIL: TablePreferencesInput
+  INTEGRATION_AUDIT_TRAIL: TablePreferencesInput
 }
 
 type TCFDataCategory {
