@@ -293,6 +293,12 @@ export async function syncDataSilos(
                     attributes,
                     accessRequestVisibilityEnabled: rest['access-request-visibility-enabled'],
                     erasureRequestRedactionEnabled: rest['erasure-request-redaction-enabled'],
+                    ...(rest['retention-type'] !== undefined
+                      ? { retentionType: rest['retention-type'] }
+                      : {}),
+                    ...(rest['retention-period'] !== undefined
+                      ? { retentionPeriod: rest['retention-period'] }
+                      : {}),
                   }),
               )
             : undefined;

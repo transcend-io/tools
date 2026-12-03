@@ -1,0 +1,12 @@
+# Example fragment — merge into your transcend-functions.yml
+functions:
+  - name: Enforce data retention
+    code: ./enforce-retention.ts
+    description: Scheduled job that deletes rows past inventory retention periods
+    timeout-ms: 120000
+    test-payload: ./test-payloads/enforce-retention.json
+    allowed-hosts:
+      - api.internal.example.com
+    env:
+      DRY_RUN: '<<parameters.DRY_RUN>>'
+      RETENTION_RULES_JSON: '<<parameters.RETENTION_RULES_JSON>>'
