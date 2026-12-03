@@ -1199,6 +1199,19 @@
                                   "erasure-request-redaction-enabled": {
                                     "type": "boolean"
                                   },
+                                  "retention-type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "STATED_PERIOD",
+                                      "LIMITED",
+                                      "INDEFINITE",
+                                      "OTHER",
+                                      "UNSPECIFIED"
+                                    ]
+                                  },
+                                  "retention-period": {
+                                    "type": "number"
+                                  },
                                   "attributes": {
                                     "type": "array",
                                     "items": {
