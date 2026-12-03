@@ -1,5 +1,11 @@
 # @transcend-io/cli
 
+## 13.9.4
+
+### Patch Changes
+
+- 113b781: Internal groundwork for multi-identifier preference uploads. No change to existing commands.
+
 ## 13.9.3
 
 ### Patch Changes
