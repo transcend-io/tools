@@ -9,4 +9,3 @@ functions:
       - api.internal.example.com
     env:
       DRY_RUN: '<<parameters.DRY_RUN>>'
-      RETENTION_RULES_JSON: '<<parameters.RETENTION_RULES_JSON>>'

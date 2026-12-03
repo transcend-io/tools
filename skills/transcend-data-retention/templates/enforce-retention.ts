@@ -1,24 +1,22 @@
+// Inventory row shapes: type-only imports from @transcend-io/sdk (Node SDK is not Sombra-runtime-safe).
 import type { CustomFunction } from '@transcend-io/custom-function-types';
+import { RetentionType } from '@transcend-io/privacy-types';
+import type { ProcessingActivity, SubDataPoint } from '@transcend-io/sdk';
 
-const STATED_PERIOD = 'STATED_PERIOD';
+/** Subset of inventory rows returned by the enforcement GraphQL query. */
+type FieldRetentionRow = Pick<SubDataPoint, 'name' | 'retentionType' | 'retentionPeriod'> & {
+  dataPoint?: { name?: string | null } | null;
+};
+
+type ProcessingActivityRetentionRow = Pick<
+  ProcessingActivity,
+  'title' | 'retentionType' | 'retentionPeriod'
+>;
 
 type GraphqlRetentionInventory = {
   data?: {
-    subDataPoints?: {
-      nodes?: {
-        name: string;
-        retentionType?: string | null;
-        retentionPeriod?: number | null;
-        dataPoint?: { name?: string | null } | null;
-      }[];
-    };
-    processingActivities?: {
-      nodes?: {
-        title: string;
-        retentionType?: string | null;
-        retentionPeriod?: number | null;
-      }[];
-    };
+    subDataPoints?: { nodes?: FieldRetentionRow[] };
+    processingActivities?: { nodes?: ProcessingActivityRetentionRow[] };
   };
 };
 
@@ -83,7 +81,7 @@ async function fetchRetentionRulesFromInventory(
   const rules: EnforceableRule[] = [];
 
   for (const node of payload.data?.subDataPoints?.nodes ?? []) {
-    if (node.retentionType !== STATED_PERIOD || node.retentionPeriod == null) {
+    if (node.retentionType !== RetentionType.StatedPeriod || node.retentionPeriod == null) {
       continue;
     }
     rules.push({
@@ -95,7 +93,7 @@ async function fetchRetentionRulesFromInventory(
   }
 
   for (const node of payload.data?.processingActivities?.nodes ?? []) {
-    if (node.retentionType !== STATED_PERIOD || node.retentionPeriod == null) {
+    if (node.retentionType !== RetentionType.StatedPeriod || node.retentionPeriod == null) {
       continue;
     }
     rules.push({
