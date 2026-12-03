@@ -3,6 +3,7 @@ import {
   DataCategoryType,
   DefaultPurposeSubCategoryType,
   ProcessingPurpose,
+  RetentionType,
 } from '@transcend-io/privacy-types';
 
 import type { InventoryMixin } from '../graphql.js';
@@ -35,6 +36,8 @@ const SubDataPointInputSchema = z.object({
     .array(CategoryAssignmentSchema)
     .optional()
     .describe('Data category assignments for this field'),
+  retentionType: z.nativeEnum(RetentionType).optional().describe('Retention type'),
+  retentionPeriod: z.number().int().optional().describe('Days when type is STATED_PERIOD'),
 });
 
 export const UpdateOrCreateDataPointSchema = z.object({
@@ -48,10 +51,7 @@ export const UpdateOrCreateDataPointSchema = z.object({
   subDataPoints: z
     .array(SubDataPointInputSchema)
     .optional()
-    .describe(
-      'Field-level sub-data points. Purpose of processing is assigned here as ' +
-        '`purposes: [{ purpose, name }]`.',
-    ),
+    .describe('Sub-data points; set `purposes: [{ purpose, name }]` per field.'),
 });
 export type UpdateOrCreateDataPointInput = z.infer<typeof UpdateOrCreateDataPointSchema>;
 
@@ -102,6 +102,10 @@ export function createInventoryUpdateOrCreateDataPointTool(clients: ToolClients)
             category: c.category,
             name: c.name,
           })),
+          ...(field.retentionType !== undefined ? { retentionType: field.retentionType } : {}),
+          ...(field.retentionPeriod !== undefined
+            ? { retentionPeriod: field.retentionPeriod }
+            : {}),
         })),
       });
       return createToolResult(true, {

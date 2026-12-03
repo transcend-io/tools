@@ -29,7 +29,11 @@ import {
   type VendorUpdateInput,
   type VendorWriteInput,
 } from '@transcend-io/mcp-server-base';
-import { McpToolErrorCode, DefaultPurposeSubCategoryType } from '@transcend-io/privacy-types';
+import {
+  DefaultPurposeSubCategoryType,
+  McpToolErrorCode,
+  type RetentionType,
+} from '@transcend-io/privacy-types';
 
 import { graphql } from './__generated__/gql.js';
 
@@ -814,6 +818,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
               purpose
               description
             }
+            retentionType
+            retentionPeriod
           }
           totalCount
         }
@@ -824,6 +830,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
       name: string;
       description: string | null;
       accessRequestVisibilityEnabled: boolean;
+      retentionType: string | null;
+      retentionPeriod: number | null;
       categories: { id: string; name: string | null; category: string }[];
       purposes: {
         id: string;
@@ -841,6 +849,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
         accessRequestVisibilityEnabled: node.accessRequestVisibilityEnabled,
         categories: node.categories.map(mapDataCategory),
         purposes: node.purposes.map(mapDataPurpose),
+        ...(node.retentionType ? { retentionType: node.retentionType as RetentionType } : {}),
+        ...(node.retentionPeriod != null ? { retentionPeriod: node.retentionPeriod } : {}),
       }),
     });
   }

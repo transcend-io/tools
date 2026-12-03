@@ -568,6 +568,10 @@ export const FieldInput = t.intersection([
      * to define which fields should be redacted.
      */
     'erasure-request-redaction-enabled': t.boolean,
+    /** Retention schedule type for this field */
+    'retention-type': valuesOf(RetentionType),
+    /** Retention period in days for stated period types */
+    'retention-period': t.number,
     /** Attributes tagged to subdatapoint */
     attributes: t.array(AttributePreview),
   }),

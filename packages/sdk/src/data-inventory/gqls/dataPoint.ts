@@ -79,6 +79,8 @@ export const SUB_DATA_POINTS = gql`
         }
         accessRequestVisibilityEnabled
         erasureRequestRedactionEnabled
+        retentionType
+        retentionPeriod
         attributeValues {
           attributeKey {
             name
@@ -128,6 +130,8 @@ export const SUB_DATA_POINTS_WITH_GUESSES = gql`
         }
         accessRequestVisibilityEnabled
         erasureRequestRedactionEnabled
+        retentionType
+        retentionPeriod
         attributeValues {
           attributeKey {
             name

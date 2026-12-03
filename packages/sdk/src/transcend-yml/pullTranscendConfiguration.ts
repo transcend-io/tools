@@ -1739,6 +1739,10 @@ export async function pullTranscendConfiguration(
                             : {}),
                           'access-request-visibility-enabled': field.accessRequestVisibilityEnabled,
                           'erasure-request-redaction-enabled': field.erasureRequestRedactionEnabled,
+                          ...(field.retentionType ? { 'retention-type': field.retentionType } : {}),
+                          ...(field.retentionPeriod != null
+                            ? { 'retention-period': field.retentionPeriod }
+                            : {}),
                           attributes:
                             field.attributeValues !== undefined && field.attributeValues.length > 0
                               ? formatAttributeValues(field.attributeValues)

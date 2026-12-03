@@ -8,6 +8,7 @@ import {
   ConsentTrackerStatus,
   DataFlowScope,
   type RequestStatus,
+  type RetentionType,
 } from '@transcend-io/privacy-types';
 
 // Common Types
@@ -884,6 +885,10 @@ export interface SubDataPoint {
   purposes?: DataPurpose[];
   /** Whether the field is visible in access requests */
   accessRequestVisibilityEnabled?: boolean;
+  /** Retention schedule type for this field */
+  retentionType?: RetentionType;
+  /** Retention period in days when retention type is a stated period */
+  retentionPeriod?: number;
 }
 
 export interface DataCategory {
@@ -979,6 +984,10 @@ export interface DataPointSubDataPointInput {
     /** Subcategory name */
     name: string;
   }[];
+  /** Retention schedule type */
+  retentionType?: RetentionType;
+  /** Retention period in days for stated period types */
+  retentionPeriod?: number;
 }
 
 export interface DataPointUpdateOrCreateInput {
