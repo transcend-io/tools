@@ -1,4 +1,5 @@
 ---
+"@transcend-io/mcp-server-base": patch
 "@transcend-io/mcp-server-inventory": minor
 "@transcend-io/sdk": minor
 ---

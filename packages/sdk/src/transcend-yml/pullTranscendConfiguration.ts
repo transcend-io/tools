@@ -395,9 +395,11 @@ export async function pullTranscendConfiguration(
     resources.includes(TranscendPullResource.ApiKeys) ? true : apiKeyTitles.includes(title),
   );
   if (relevantApiKeys.length > 0 && resources.includes(TranscendPullResource.ApiKeys)) {
-    result['api-keys'] = relevantApiKeys.map(({ title }): ApiKeyInput => ({
-      title,
-    }));
+    result['api-keys'] = relevantApiKeys.map(
+      ({ title }): ApiKeyInput => ({
+        title,
+      }),
+    );
   }
 
   // Save Partitions
@@ -457,24 +459,28 @@ export async function pullTranscendConfiguration(
         browserTimeZones: experience.browserTimeZones,
         consentUiVariantSlug: experience.consentUiVariant?.slug,
       })),
-      consentVariants: consentVariants.map((variant): ConsentVariantInput => ({
-        id: variant.id,
-        name: variant.name,
-        slug: variant.slug,
-        // Backend returns null when unset; omit from yaml rather than writing null
-        description: variant.description || undefined,
-        configuration: JSON.stringify(variant.configuration),
-        locales: variant.locales as LocaleValue[],
-        status: variant.status,
-        userFlow: variant.userFlow || undefined,
-        themeSlug: variant.theme?.slug || undefined,
-      })),
-      consentThemes: consentThemes.map((theme): ConsentThemeInput => ({
-        id: theme.id,
-        name: theme.name,
-        slug: theme.slug,
-        configuration: JSON.stringify(theme.configuration),
-      })),
+      consentVariants: consentVariants.map(
+        (variant): ConsentVariantInput => ({
+          id: variant.id,
+          name: variant.name,
+          slug: variant.slug,
+          // Backend returns null when unset; omit from yaml rather than writing null
+          description: variant.description || undefined,
+          configuration: JSON.stringify(variant.configuration),
+          locales: variant.locales as LocaleValue[],
+          status: variant.status,
+          userFlow: variant.userFlow || undefined,
+          themeSlug: variant.theme?.slug || undefined,
+        }),
+      ),
+      consentThemes: consentThemes.map(
+        (theme): ConsentThemeInput => ({
+          id: theme.id,
+          name: theme.name,
+          slug: theme.slug,
+          configuration: JSON.stringify(theme.configuration),
+        }),
+      ),
       prefixModules:
         consentManagerPrefixModules.length > 0 ? consentManagerPrefixModules : undefined,
     };
@@ -686,102 +692,104 @@ export async function pullTranscendConfiguration(
       }): AssessmentTemplateInput => ({
         title,
         description,
-        sections: sections.map(({ title, questions }): AssessmentSectionInput => ({
-          title,
-          questions: questions.map(
-            ({
-              title,
-              type,
-              subType,
-              placeholder,
-              description,
-              isRequired,
-              referenceId,
-              displayLogic,
-              riskLogic,
-              riskCategories,
-              riskFramework,
-              answerOptions,
-              allowedMimeTypes,
-              allowSelectOther,
-              syncModel,
-              syncColumn,
-              attributeKey,
-              requireRiskEvaluation,
-              requireRiskMatrixEvaluation,
-            }): AssessmentSectionQuestionInput => {
-              const displayLogicParsed = displayLogic
-                ? parseAssessmentDisplayLogic(displayLogic)
-                : undefined;
-              return {
+        sections: sections.map(
+          ({ title, questions }): AssessmentSectionInput => ({
+            title,
+            questions: questions.map(
+              ({
                 title,
                 type,
-                'sub-type': subType,
+                subType,
                 placeholder,
                 description,
-                'is-required': isRequired,
-                'reference-id': referenceId,
-                'display-logic':
-                  displayLogicParsed && Object.keys(displayLogicParsed).length > 0
-                    ? {
-                        action: displayLogicParsed.action!,
-                        rule: displayLogicParsed.rule
-                          ? {
-                              'depends-on-question-reference-id':
-                                displayLogicParsed.rule.dependsOnQuestionReferenceId,
-                              'comparison-operator': displayLogicParsed.rule.comparisonOperator,
-                              'comparison-operands':
-                                // Safely access property with a check
-                                'comparisonOperands' in displayLogicParsed.rule
-                                  ? displayLogicParsed.rule.comparisonOperands
-                                  : undefined,
-                            }
-                          : undefined,
-                        'nested-rule': displayLogicParsed.nestedRule
-                          ? {
-                              'logic-operator': displayLogicParsed.nestedRule.logicOperator,
-                              rules: (displayLogicParsed.nestedRule.rules || []).map(
-                                (rule: AssessmentRule) => ({
-                                  'depends-on-question-reference-id':
-                                    rule.dependsOnQuestionReferenceId,
-                                  'comparison-operator': rule.comparisonOperator,
-                                  'comparison-operands':
-                                    // Safely access property on the nested rule
-                                    'comparisonOperands' in rule
-                                      ? rule.comparisonOperands
-                                      : undefined,
-                                }),
-                              ),
-                            }
-                          : undefined,
-                      }
-                    : undefined,
-                'risk-logic': riskLogic.map((logic): RiskLogicInput => {
-                  const parsed = parseAssessmentRiskLogic(logic);
-                  return {
-                    'risk-level': parsed.riskAssignment?.riskLevelId,
-                    'risk-matrix-row': parsed.riskAssignment?.riskMatrixRowId,
-                    'risk-matrix-column': parsed.riskAssignment?.riskMatrixColumnId,
-                    'comparison-operands': parsed.comparisonOperands,
-                    'comparison-operator': parsed.comparisonOperator,
-                  };
-                }),
-                'risk-categories': riskCategories.map(({ title }) => title),
-                'risk-framework': riskFramework?.title,
-                'answer-options': answerOptions.map(({ value }) => ({
-                  value,
-                })),
-                'allowed-mime-types': allowedMimeTypes,
-                'allow-select-other': allowSelectOther,
-                'sync-model': syncModel || undefined,
-                'sync-column': syncColumn || undefined,
-                'attribute-key': attributeKey?.name,
-                'require-risk-evaluation': requireRiskEvaluation,
-                'require-risk-matrix-evaluation': requireRiskMatrixEvaluation,
-              };
-            },
-          ),
-        })),
+                isRequired,
+                referenceId,
+                displayLogic,
+                riskLogic,
+                riskCategories,
+                riskFramework,
+                answerOptions,
+                allowedMimeTypes,
+                allowSelectOther,
+                syncModel,
+                syncColumn,
+                attributeKey,
+                requireRiskEvaluation,
+                requireRiskMatrixEvaluation,
+              }): AssessmentSectionQuestionInput => {
+                const displayLogicParsed = displayLogic
+                  ? parseAssessmentDisplayLogic(displayLogic)
+                  : undefined;
+                return {
+                  title,
+                  type,
+                  'sub-type': subType,
+                  placeholder,
+                  description,
+                  'is-required': isRequired,
+                  'reference-id': referenceId,
+                  'display-logic':
+                    displayLogicParsed && Object.keys(displayLogicParsed).length > 0
+                      ? {
+                          action: displayLogicParsed.action!,
+                          rule: displayLogicParsed.rule
+                            ? {
+                                'depends-on-question-reference-id':
+                                  displayLogicParsed.rule.dependsOnQuestionReferenceId,
+                                'comparison-operator': displayLogicParsed.rule.comparisonOperator,
+                                'comparison-operands':
+                                  // Safely access property with a check
+                                  'comparisonOperands' in displayLogicParsed.rule
+                                    ? displayLogicParsed.rule.comparisonOperands
+                                    : undefined,
+                              }
+                            : undefined,
+                          'nested-rule': displayLogicParsed.nestedRule
+                            ? {
+                                'logic-operator': displayLogicParsed.nestedRule.logicOperator,
+                                rules: (displayLogicParsed.nestedRule.rules || []).map(
+                                  (rule: AssessmentRule) => ({
+                                    'depends-on-question-reference-id':
+                                      rule.dependsOnQuestionReferenceId,
+                                    'comparison-operator': rule.comparisonOperator,
+                                    'comparison-operands':
+                                      // Safely access property on the nested rule
+                                      'comparisonOperands' in rule
+                                        ? rule.comparisonOperands
+                                        : undefined,
+                                  }),
+                                ),
+                              }
+                            : undefined,
+                        }
+                      : undefined,
+                  'risk-logic': riskLogic.map((logic): RiskLogicInput => {
+                    const parsed = parseAssessmentRiskLogic(logic);
+                    return {
+                      'risk-level': parsed.riskAssignment?.riskLevelId,
+                      'risk-matrix-row': parsed.riskAssignment?.riskMatrixRowId,
+                      'risk-matrix-column': parsed.riskAssignment?.riskMatrixColumnId,
+                      'comparison-operands': parsed.comparisonOperands,
+                      'comparison-operator': parsed.comparisonOperator,
+                    };
+                  }),
+                  'risk-categories': riskCategories.map(({ title }) => title),
+                  'risk-framework': riskFramework?.title,
+                  'answer-options': answerOptions.map(({ value }) => ({
+                    value,
+                  })),
+                  'allowed-mime-types': allowedMimeTypes,
+                  'allow-select-other': allowSelectOther,
+                  'sync-model': syncModel || undefined,
+                  'sync-column': syncColumn || undefined,
+                  'attribute-key': attributeKey?.name,
+                  'require-risk-evaluation': requireRiskEvaluation,
+                  'require-risk-matrix-evaluation': requireRiskMatrixEvaluation,
+                };
+              },
+            ),
+          }),
+        ),
         status,
         source,
         creator: creator?.email,
@@ -881,12 +889,14 @@ export async function pullTranscendConfiguration(
 
   // Save privacy policies
   if (policies.length > 0) {
-    result.policies = policies.map(({ title, type, versions, disabledLocales }): PolicyInput => ({
-      title: title?.defaultMessage,
-      type,
-      content: versions?.[0]?.content?.defaultMessage,
-      disabledLocales,
-    }));
+    result.policies = policies.map(
+      ({ title, type, versions, disabledLocales }): PolicyInput => ({
+        title: title?.defaultMessage,
+        type,
+        content: versions?.[0]?.content?.defaultMessage,
+        disabledLocales,
+      }),
+    );
   }
 
   // Save messages
@@ -1566,12 +1576,14 @@ export async function pullTranscendConfiguration(
     templates.length > 0 &&
     resources.includes(TranscendPullResource.Templates)
   ) {
-    result.templates = templates.map(({ title, subject, template, type }): TemplateInput => ({
-      title,
-      subject: subject.defaultMessage,
-      body: template.defaultMessage,
-      type,
-    }));
+    result.templates = templates.map(
+      ({ title, subject, template, type }): TemplateInput => ({
+        title,
+        subject: subject.defaultMessage,
+        body: template.defaultMessage,
+        type,
+      }),
+    );
   }
 
   // Save preflight checks (API still returns them as enrichers)
@@ -1621,128 +1633,137 @@ export async function pullTranscendConfiguration(
   // Save data silos
   if (dataSilos.length > 0 && resources.includes(TranscendPullResource.DataSilos)) {
     const indexedDataSubjects = keyBy(dataSubjects, 'type');
-    result['data-silos'] = dataSilos.map(([silo, dataPoints]): DataSiloInput => ({
-      title: silo.title,
-      description: silo.description,
-      integrationName: silo.type,
-      'outer-type': silo.outerType || undefined,
-      url: silo.url || undefined,
-      'api-key-title': silo.apiKeys[0]?.title,
-      'sombra-id': silo.sombra?.id || undefined,
-      'identity-keys': silo.identifiers
-        .filter(({ isConnected }) => isConnected)
-        .map(({ name }) => name),
-      ...buildDeletionDependenciesInput({
-        dependentDataSilos: silo.dependentDataSilos,
-        dependedOnDataSilosPerWorkflow: silo.dependedOnDataSilosPerWorkflow,
-      }),
-      ...(silo.owners.length > 0 ? { owners: silo.owners.map(({ email }) => email) } : {}),
-      ...(silo.teams.length > 0 ? { teams: silo.teams.map(({ name }) => name) } : {}),
-      ...(silo.discoveredBy.length > 0
-        ? { discoveredBy: silo.discoveredBy.map(({ title }) => title) }
-        : {}),
-      ...(silo.businessEntities.length > 0
-        ? {
-            businessEntityTitles: silo.businessEntities.map(({ title }) => title),
-          }
-        : {}),
-      country: silo.country || undefined,
-      countrySubDivision: silo.countrySubDivision || undefined,
-      disabled: !silo.isLive,
-      'data-subjects':
-        silo.subjectBlocklist.length > 0
-          ? convertToDataSubjectAllowlist(
-              silo.subjectBlocklist.map(({ type }) => type),
-              indexedDataSubjects,
-            )
-          : undefined,
-      ...(silo.catalog.hasAvcFunctionality
-        ? {
-            'email-settings': {
-              'notify-email-address': silo.notifyEmailAddress || undefined,
-              'send-frequency': silo.promptAVendorEmailSendFrequency,
-              'send-type': silo.promptAVendorEmailSendType,
-              'include-identifiers-attachment': silo.promptAVendorEmailIncludeIdentifiersAttachment,
-              'completion-link-type': silo.promptAVendorEmailCompletionLinkType,
-              'manual-work-retry-frequency': silo.manualWorkRetryFrequency,
-            },
-          }
-        : {}),
-      attributes:
-        silo.attributeValues !== undefined && silo.attributeValues.length > 0
-          ? formatAttributeValues(silo.attributeValues)
-          : undefined,
-      ...pullDataSiloInventoryFields(silo),
+    result['data-silos'] = dataSilos.map(
+      ([silo, dataPoints]): DataSiloInput => ({
+        title: silo.title,
+        description: silo.description,
+        integrationName: silo.type,
+        'outer-type': silo.outerType || undefined,
+        url: silo.url || undefined,
+        'api-key-title': silo.apiKeys[0]?.title,
+        'sombra-id': silo.sombra?.id || undefined,
+        'identity-keys': silo.identifiers
+          .filter(({ isConnected }) => isConnected)
+          .map(({ name }) => name),
+        ...buildDeletionDependenciesInput({
+          dependentDataSilos: silo.dependentDataSilos,
+          dependedOnDataSilosPerWorkflow: silo.dependedOnDataSilosPerWorkflow,
+        }),
+        ...(silo.owners.length > 0 ? { owners: silo.owners.map(({ email }) => email) } : {}),
+        ...(silo.teams.length > 0 ? { teams: silo.teams.map(({ name }) => name) } : {}),
+        ...(silo.discoveredBy.length > 0
+          ? { discoveredBy: silo.discoveredBy.map(({ title }) => title) }
+          : {}),
+        ...(silo.businessEntities.length > 0
+          ? {
+              businessEntityTitles: silo.businessEntities.map(({ title }) => title),
+            }
+          : {}),
+        country: silo.country || undefined,
+        countrySubDivision: silo.countrySubDivision || undefined,
+        disabled: !silo.isLive,
+        'data-subjects':
+          silo.subjectBlocklist.length > 0
+            ? convertToDataSubjectAllowlist(
+                silo.subjectBlocklist.map(({ type }) => type),
+                indexedDataSubjects,
+              )
+            : undefined,
+        ...(silo.catalog.hasAvcFunctionality
+          ? {
+              'email-settings': {
+                'notify-email-address': silo.notifyEmailAddress || undefined,
+                'send-frequency': silo.promptAVendorEmailSendFrequency,
+                'send-type': silo.promptAVendorEmailSendType,
+                'include-identifiers-attachment':
+                  silo.promptAVendorEmailIncludeIdentifiersAttachment,
+                'completion-link-type': silo.promptAVendorEmailCompletionLinkType,
+                'manual-work-retry-frequency': silo.manualWorkRetryFrequency,
+              },
+            }
+          : {}),
+        attributes:
+          silo.attributeValues !== undefined && silo.attributeValues.length > 0
+            ? formatAttributeValues(silo.attributeValues)
+            : undefined,
+        ...pullDataSiloInventoryFields(silo),
 
-      datapoints: dataPoints
-        .map((dataPoint): DatapointInput => ({
-          key: dataPoint.name,
-          title: dataPoint.title?.defaultMessage,
-          description: dataPoint.description?.defaultMessage,
-          owners: dataPoint.owners.map(({ email }) => email),
-          teams: dataPoint.teams.map(({ name }) => name),
-          ...(dataPoint.path.length > 0 ? { path: dataPoint.path } : {}),
-          ...(dataPoint.dataCollection?.title
-            ? {
-                'data-collection-tag': dataPoint.dataCollection.title.defaultMessage,
-              }
-            : {}),
-          ...(dataPoint.dbIntegrationQueries.length > 0
-            ? {
-                'privacy-action-queries': mapValues(
-                  keyBy(dataPoint.dbIntegrationQueries, 'requestType'),
-                  (databaseIntegrationQuery) =>
-                    databaseIntegrationQuery.suggestedQuery ||
-                    databaseIntegrationQuery.query ||
-                    undefined,
-                ),
-              }
-            : {}),
-          ...(dataPoint.subDataPoints.length > 0
-            ? {
-                fields: dataPoint.subDataPoints
-                  .map((field): FieldInput => ({
-                    key: field.name,
-                    description: field.description,
-                    purposes: field.purposes,
-                    categories: field.categories,
-                    ...(includeGuessedCategories && field.pendingCategoryGuesses
-                      ? {
-                          'guessed-categories': field.pendingCategoryGuesses
-                            .filter((guess) => guess.status === 'PENDING')
-                            .map((guess) => ({
-                              category: {
-                                name: guess.category.name,
-                                category: guess.category.category,
-                              },
-                              status: guess.status,
-                              confidence: guess.confidence,
-                              classifierVersion: guess.classifierVersion || undefined,
-                            })),
-                        }
-                      : {}),
-                    'access-request-visibility-enabled': field.accessRequestVisibilityEnabled,
-                    'erasure-request-redaction-enabled': field.erasureRequestRedactionEnabled,
-                    ...(field.retentionType ? { 'retention-type': field.retentionType } : {}),
-                    ...(field.retentionPeriod != null
-                      ? { 'retention-period': field.retentionPeriod }
-                      : {}),
-                    attributes:
-                      field.attributeValues !== undefined && field.attributeValues.length > 0
-                        ? formatAttributeValues(field.attributeValues)
-                        : undefined,
-                  }))
-                  .sort((a, b) => a.key.localeCompare(b.key)),
-              }
-            : {}),
-          'privacy-actions': dataPoint.actionSettings
-            .filter(({ active }) => active)
-            .map(({ type }) => type),
-        }))
-        .sort((a, b) =>
-          [...(a.path ?? []), a.key].join('.').localeCompare([...(b.path ?? []), b.key].join('.')),
-        ),
-    }));
+        datapoints: dataPoints
+          .map(
+            (dataPoint): DatapointInput => ({
+              key: dataPoint.name,
+              title: dataPoint.title?.defaultMessage,
+              description: dataPoint.description?.defaultMessage,
+              owners: dataPoint.owners.map(({ email }) => email),
+              teams: dataPoint.teams.map(({ name }) => name),
+              ...(dataPoint.path.length > 0 ? { path: dataPoint.path } : {}),
+              ...(dataPoint.dataCollection?.title
+                ? {
+                    'data-collection-tag': dataPoint.dataCollection.title.defaultMessage,
+                  }
+                : {}),
+              ...(dataPoint.dbIntegrationQueries.length > 0
+                ? {
+                    'privacy-action-queries': mapValues(
+                      keyBy(dataPoint.dbIntegrationQueries, 'requestType'),
+                      (databaseIntegrationQuery) =>
+                        databaseIntegrationQuery.suggestedQuery ||
+                        databaseIntegrationQuery.query ||
+                        undefined,
+                    ),
+                  }
+                : {}),
+              ...(dataPoint.subDataPoints.length > 0
+                ? {
+                    fields: dataPoint.subDataPoints
+                      .map(
+                        (field): FieldInput => ({
+                          key: field.name,
+                          description: field.description,
+                          purposes: field.purposes,
+                          categories: field.categories,
+                          ...(includeGuessedCategories && field.pendingCategoryGuesses
+                            ? {
+                                'guessed-categories': field.pendingCategoryGuesses
+                                  .filter((guess) => guess.status === 'PENDING')
+                                  .map((guess) => ({
+                                    category: {
+                                      name: guess.category.name,
+                                      category: guess.category.category,
+                                    },
+                                    status: guess.status,
+                                    confidence: guess.confidence,
+                                    classifierVersion: guess.classifierVersion || undefined,
+                                  })),
+                              }
+                            : {}),
+                          'access-request-visibility-enabled': field.accessRequestVisibilityEnabled,
+                          'erasure-request-redaction-enabled': field.erasureRequestRedactionEnabled,
+                          ...(field.retentionType ? { 'retention-type': field.retentionType } : {}),
+                          ...(field.retentionPeriod != null
+                            ? { 'retention-period': field.retentionPeriod }
+                            : {}),
+                          attributes:
+                            field.attributeValues !== undefined && field.attributeValues.length > 0
+                              ? formatAttributeValues(field.attributeValues)
+                              : undefined,
+                        }),
+                      )
+                      .sort((a, b) => a.key.localeCompare(b.key)),
+                  }
+                : {}),
+              'privacy-actions': dataPoint.actionSettings
+                .filter(({ active }) => active)
+                .map(({ type }) => type),
+            }),
+          )
+          .sort((a, b) =>
+            [...(a.path ?? []), a.key]
+              .join('.')
+              .localeCompare([...(b.path ?? []), b.key].join('.')),
+          ),
+      }),
+    );
   }
   return result;
 }
