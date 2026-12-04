@@ -2311,6 +2311,13 @@ enum RegulationConsentModel {
   OPT_OUT
 }
 
+enum RegulationLibraryEntryOrderField {
+  name
+  jurisdiction
+  effectiveDate
+  updatedAt
+}
+
 enum SignalEvent {
   INITIAL_SESSION_SIGNAL
 }
@@ -5385,6 +5392,7 @@ enum McpPlatformOAuthClientHost {
   chatgpt
   claudeCode
   codex
+  docs
 }
 
 enum OAuthClientMcpServer {
@@ -5600,6 +5608,7 @@ type Query {
   queryConsentPreferences(input: MCDConsentLookupInput!): ConsentPreferenceResponseSombra!
   queryRocUserRecords(input: QueryRocUserRecordsInput!): QueryRocUserRecordsPayload!
   regionReprompts(filterBy: RegionRepromptFiltersInput, orderBy: [RegionRepromptOrder!]): RegionRepromptsPayload!
+  regulationLibraryEntries(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: RegulationLibraryEntryFiltersInput, orderBy: [RegulationLibraryEntryOrder!]): RegulationLibraryEntriesPayload!
   repositories(first: Int, offset: Int = 0, last: Int, filterBy: RepositoryFiltersInput, orderBy: [RepositoryOrder!]): RepositoriesPayload!
   request(id: ID!): Request!
   requestAttachments(first: Int, last: Int, before: String, after: String, filterBy: RequestAttachmentFiltersInput!, orderBy: [RequestAttachmentOrder!]): RequestAttachmentsPayload!
@@ -12179,6 +12188,8 @@ input DataPointSubDataPointInput {
   categories: [DataSubCategoryInput!]
   purposes: [PurposeSubCategoryInput!]
   attributes: [AttributeInput!]
+  retentionType: RetentionType
+  retentionPeriod: Int
 }
 
 type DataPointSummary {
@@ -12901,6 +12912,7 @@ type DataSubjectInternal implements DataSubjectInterface {
   fulFilledRequestCount: Int!
   closedRequestCount: Int!
   hasRequests: Boolean!
+  hasPublishedWorkflows: Boolean!
   legacyActions: [Action!]!
 }
 
@@ -17717,6 +17729,55 @@ type RegionRepromptsPayload {
   totalCount: Int!
 }
 
+type RegulationCitation {
+  field: String!
+  citation: String!
+  url: String!
+}
+
+type RegulationLibraryEntriesPayload {
+  clientMutationId: String
+  nodes: [RegulationLibraryEntry!]!
+  totalCount: Int!
+}
+
+type RegulationLibraryEntry {
+  id: ID!
+  slug: String!
+  name: String!
+  jurisdiction: String!
+  regimeName: String
+  usedByExperiences: [ExperiencePreview!]
+  regions: [Region!]!
+  effectiveDate: String
+  consentModel: RegulationConsentModel!
+  purposeDefaults: [RegulationPurposeDefault!]!
+  requiresGpc: Boolean!
+  requiresBanner: Boolean!
+  minorsRule: String
+  consentExpiryMonths: Int
+  sourceUrl: String!
+  citations: [RegulationCitation!]!
+  lastReviewedAt: Date
+  updatedAt: Date!
+}
+
+input RegulationLibraryEntryFiltersInput {
+  text: String
+  regions: [RegionInput!]
+  consentModel: RegulationConsentModel
+}
+
+input RegulationLibraryEntryOrder {
+  field: RegulationLibraryEntryOrderField!
+  direction: OrderDirection!
+}
+
+type RegulationPurposeDefault {
+  purpose: String!
+  defaultOptOut: Boolean!
+}
+
 type RejectRequestDataSilosPayload {
   clientMutationId: String
   requestDataSilos: [RequestDataSilo!]!
@@ -20244,6 +20305,7 @@ type SlackUserMetadata {
 type SlackWorkspaceMetadata {
   team: String!
   teamId: String!
+  channels: [SlackWorkspaceMetadataChannel!]!
 }
 
 type SlackWorkspaceMetadataChannel {
