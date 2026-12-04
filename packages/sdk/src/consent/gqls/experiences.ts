@@ -10,6 +10,22 @@ export interface TranscendExperienceRegionGql {
   country?: string;
 }
 
+/** airgap.js load option set on a consent experience */
+export interface TranscendExperienceLoadOptionGql {
+  /** Load option name */
+  name: string;
+  /** Load option value */
+  value: string;
+}
+
+/** Reason a load option on a consent experience may not behave as written */
+export interface TranscendExperienceLoadOptionWarningGql {
+  /** Load option name */
+  name: string;
+  /** What will happen with this load option */
+  message: string;
+}
+
 /** Experience purpose reference */
 export interface TranscendExperiencePurposeGql {
   /** Purpose display name */
@@ -46,6 +62,8 @@ export interface TranscendExperienceGql {
   browserLanguages: string[];
   /** Browser time zones for this experience */
   browserTimeZones: string[];
+  /** airgap.js load options that apply only when this experience matches */
+  loadOptions: TranscendExperienceLoadOptionGql[];
   /** Consent UI variant assigned to this experience */
   consentUiVariant?: {
     /** Variant ID */
@@ -96,6 +114,10 @@ export const EXPERIENCES = gql`
         }
         browserLanguages
         browserTimeZones
+        loadOptions {
+          name
+          value
+        }
         consentUiVariant {
           id
           slug
@@ -113,6 +135,8 @@ export interface TranscendCliUpdateConsentExperienceResponse {
   updateExperience: {
     /** Client mutation ID */
     clientMutationId: string | null;
+    /** Load options that may not behave as written */
+    loadOptionWarnings: TranscendExperienceLoadOptionWarningGql[];
   };
 }
 
@@ -120,6 +144,10 @@ export const UPDATE_CONSENT_EXPERIENCE = gql`
   mutation TranscendCliUpdateConsentExperience($input: UpdateExperienceInput!) {
     updateExperience(input: $input) {
       clientMutationId
+      loadOptionWarnings {
+        name
+        message
+      }
     }
   }
 `;
@@ -132,6 +160,8 @@ export interface TranscendCliCreateConsentExperienceResponse {
   createExperience: {
     /** Client mutation ID */
     clientMutationId: string | null;
+    /** Load options that may not behave as written */
+    loadOptionWarnings: TranscendExperienceLoadOptionWarningGql[];
   };
 }
 
@@ -139,6 +169,10 @@ export const CREATE_CONSENT_EXPERIENCE = gql`
   mutation TranscendCliCreateConsentExperience($input: CreateExperienceInput!) {
     createExperience(input: $input) {
       clientMutationId
+      loadOptionWarnings {
+        name
+        message
+      }
     }
   }
 `;

@@ -55,6 +55,13 @@ export interface ConsentExperience {
   browserLanguages: BrowserLanguage[];
   /** Browser time zones that define this regional experience */
   browserTimeZones: BrowserTimeZone[];
+  /** airgap.js load options that apply only when this experience matches */
+  loadOptions: {
+    /** Load option name */
+    name: string;
+    /** Load option value */
+    value: string;
+  }[];
   /** Consent UI variant assigned to this experience */
   consentUiVariant?: {
     /** Variant ID */
