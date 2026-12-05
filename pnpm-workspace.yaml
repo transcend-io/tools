@@ -21,6 +21,8 @@ minimumReleaseAgeExclude:
   - undici@6.29.1
   # Renovate security update: zod@4.6.6
   - zod@4.6.6
+  # Renovate security update: @modelcontextprotocol/sdk@1.32.0
+  - "@modelcontextprotocol/sdk@1.32.0"
 
 onlyBuiltDependencies:
   - esbuild
