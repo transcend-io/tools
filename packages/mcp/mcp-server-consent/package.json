@@ -49,7 +49,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.3",
     "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@transcend-io/design-tokens": "workspace:*",
     "@transcend-io/mcp-ui-common": "workspace:*",
     "@types/node": "24.13.3",
@@ -67,7 +67,7 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^4.6.6"
   },
   "engines": {
