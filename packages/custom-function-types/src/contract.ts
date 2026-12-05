@@ -342,6 +342,146 @@ export namespace CustomFunction {
     del: (key: string) => Promise<boolean>;
   }
 
+  /** Localized copy as returned by the Transcend API. */
+  export interface LocalizedMessage {
+    /** Copy in the organization's default language. */
+    defaultMessage: string;
+  }
+
+  /** A file listed for a privacy request. */
+  export interface RequestFile {
+    /** Request file ID, matching `id` in the archive manifest. */
+    id: string;
+    /** Opaque key accepted by `GET /v1/files` to download the decrypted file. */
+    downloadKey: string;
+    /** Path of the file inside the archive before duplicate-name resolution. */
+    fileName: string;
+    /** Detected mime type, when known. */
+    mimetype: string | null;
+    /** Size in bytes, or `null` when unknown. */
+    size: number | null;
+    /** Error message recorded against the file, if any. */
+    error: string | null;
+    /** Datapoint that produced the file. */
+    dataPoint: {
+      /** Datapoint ID. */
+      id: string;
+      /** Datapoint machine name. */
+      name: string;
+      /** Human-readable title. */
+      title?: LocalizedMessage | null;
+      /** Human-readable description. */
+      description?: LocalizedMessage | null;
+      /** Data collection the datapoint is grouped under. */
+      dataCollection?: {
+        /** Data collection ID. */
+        id: string;
+        /** Data collection title. */
+        title?: LocalizedMessage | null;
+      } | null;
+      /** Integration the datapoint belongs to. */
+      dataSilo: {
+        /** Integration ID. */
+        id: string;
+        /** Integration title. */
+        title: string;
+        /** Integration description. */
+        description: string | null;
+      };
+    } | null;
+  }
+
+  /** Privacy Center branding returned by {@link TranscendClient.getPrivacyCenterTheme}. */
+  export interface PrivacyCenterTheme {
+    /** Accent color used for links and highlights. */
+    primary: string;
+    /** Secondary color, used for header bands. */
+    secondary: string;
+    /** Whether the Privacy Center uses a light or dark page. */
+    colorMode: 'light' | 'dark';
+    /** Logo as a `data:` URL, so a page that embeds it works offline. */
+    logoDataUrl?: string;
+  }
+
+  /** Profile data returned to the data subject by {@link TranscendClient.uploadProfiles}. */
+  export interface UploadedProfile {
+    /** The data to return to the data subject. */
+    profileData: Record<string, unknown>;
+  }
+
+  /** Options for {@link SDK.transcend}. */
+  export interface TranscendClientOptions {
+    /** Transcend API key used as Bearer auth on Transcend API calls. */
+    apiKey: string;
+  }
+
+  /**
+   * Transcend API helpers for Custom Functions. Requires Sombra 7.664.0 or later.
+   *
+   * Create one with {@link SDK.transcend}.
+   */
+  export interface TranscendClient {
+    /**
+     * Run a GraphQL query against the Transcend API.
+     *
+     * @param query - GraphQL document
+     * @param variables - Query variables
+     * @returns The `data` field of the response
+     */
+    graphql<T>(query: string, variables?: Record<string, unknown>): Promise<T>;
+    /**
+     * Return profiles for the current request and mark the data silo ready.
+     *
+     * @param options - Profiles to return and the status to set
+     */
+    uploadProfiles(options: {
+      /** Profiles to return to the data subject. */
+      profiles: UploadedProfile[];
+      /** Status to set on the data silo. Defaults to `READY`. */
+      status?: 'READY';
+    }): Promise<void>;
+    /** Mark this data silo complete without returning data. */
+    markDataSiloComplete(): Promise<void>;
+    /**
+     * Upload one file to a datapoint.
+     *
+     * @param options - Datapoint, content and archive placement
+     */
+    uploadDataPoint(options: {
+      /** Datapoint on this data silo that receives the upload. */
+      dataPointName: string;
+      /** File content. */
+      body: BodyInit;
+      /** Content type of the file. */
+      contentType: string;
+      /** Identifier of the file within the datapoint. Defaults to `archivePath`. */
+      remoteId?: string;
+      /** Place the file at this path in the archive root. */
+      archivePath?: string;
+    }): Promise<void>;
+    /**
+     * List every file in the archive for a request.
+     *
+     * @param options - Request and filters
+     * @returns All request files
+     */
+    listRequestFiles(options: {
+      /** Privacy request to list files for. */
+      requestId: string;
+      /** Leave out files produced by these integrations. */
+      excludeDataSiloIds?: string[];
+    }): Promise<RequestFile[]>;
+    /**
+     * Download and decrypt one request file through Sombra.
+     *
+     * @param file - File to download
+     * @returns Response ready to read as text or bytes
+     */
+    downloadRequestFile(file: Pick<RequestFile, 'downloadKey'>): Promise<Response>;
+    /** Load Privacy Center colors and logo, falling back to a neutral theme. */
+    getPrivacyCenterTheme(): Promise<PrivacyCenterTheme>;
+  }
+
   /** Convenience client for calling Transcend APIs. */
   export interface SDK {
     /**
@@ -367,6 +507,15 @@ export namespace CustomFunction {
      * @returns Fetch response
      */
     fetch(path: `/${string}`, options?: RequestInit): Promise<Response>;
+    /**
+     * Create a Transcend API client that reuses this function's Sombra-authenticated fetch.
+     *
+     * Requires Sombra 7.664.0 or later.
+     *
+     * @param options - Client configuration
+     * @returns Transcend API client
+     */
+    transcend(options: TranscendClientOptions): TranscendClient;
   }
 
   /** Values injected into every Custom Function handler. */
