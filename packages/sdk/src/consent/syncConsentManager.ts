@@ -26,7 +26,13 @@ import {
   UPDATE_CONSENT_MANAGER_THEME,
   UPDATE_CONSENT_MANAGER_DEPLOYMENT_WEBHOOK,
 } from './gqls/consentManager.js';
-import { UPDATE_CONSENT_EXPERIENCE, CREATE_CONSENT_EXPERIENCE } from './gqls/experiences.js';
+import {
+  UPDATE_CONSENT_EXPERIENCE,
+  CREATE_CONSENT_EXPERIENCE,
+  type TranscendCliCreateConsentExperienceResponse,
+  type TranscendCliUpdateConsentExperienceResponse,
+  type TranscendExperienceLoadOptionWarningGql,
+} from './gqls/experiences.js';
 import {
   syncConsentUiThemes,
   syncConsentUiVariants,
@@ -35,6 +41,24 @@ import {
 import { fetchPartitions } from './syncPartitions.js';
 
 const PURPOSES_LINK = 'https://app.transcend.io/consent-manager/regional-experiences/purposes';
+
+/**
+ * Log the load option warnings the API returned for one experience.
+ * The experience is still saved, so these are warnings and not errors.
+ *
+ * @param logger - Logger
+ * @param experienceName - Name of the experience the warnings belong to
+ * @param warnings - Warnings returned by the create or update mutation
+ */
+function logLoadOptionWarnings(
+  logger: Logger,
+  experienceName: string,
+  warnings: TranscendExperienceLoadOptionWarningGql[],
+): void {
+  warnings.forEach(({ message }) => {
+    logger.warn(`Consent experience "${experienceName}": ${message}`);
+  });
+}
 
 /**
  * Sync consent manager experiences up to Transcend
@@ -92,53 +116,77 @@ export async function syncConsentManagerExperiences(
       const remoteConsentUiVariantId = exp.consentUiVariantSlug
         ? syncedVariantBySlug[exp.consentUiVariantSlug]?.id
         : undefined;
+      // Omitted in yaml leaves the remote load options untouched; an empty map clears them
+      const loadOptions = exp.loadOptions
+        ? Object.entries(exp.loadOptions).map(([name, value]) => ({ name, value }))
+        : undefined;
       const existingExperience = experienceLookup[exp.name];
       if (existingExperience) {
-        await makeGraphQLRequest(client, UPDATE_CONSENT_EXPERIENCE, {
-          variables: {
-            input: {
-              id: existingExperience.id,
-              name: exp.displayName,
-              regions: exp.regions,
-              operator: exp.operator,
-              onConsentExpiry: exp.onConsentExpiry,
-              consentExpiry: exp.consentExpiry,
-              displayPriority:
-                exp.displayPriority !== existingExperience.displayPriority
-                  ? exp.displayPriority
-                  : undefined,
-              viewState: exp.viewState,
-              purposes: purposeIds,
-              optedOutPurposes: optedOutPurposeIds,
-              browserLanguages: exp.browserLanguages,
-              browserTimeZones: exp.browserTimeZones,
-              ...(remoteConsentUiVariantId ? { consentUiVariantId: remoteConsentUiVariantId } : {}),
+        const {
+          updateExperience: { loadOptionWarnings },
+        } = await makeGraphQLRequest<TranscendCliUpdateConsentExperienceResponse>(
+          client,
+          UPDATE_CONSENT_EXPERIENCE,
+          {
+            variables: {
+              input: {
+                id: existingExperience.id,
+                name: exp.displayName,
+                regions: exp.regions,
+                operator: exp.operator,
+                onConsentExpiry: exp.onConsentExpiry,
+                consentExpiry: exp.consentExpiry,
+                displayPriority:
+                  exp.displayPriority !== existingExperience.displayPriority
+                    ? exp.displayPriority
+                    : undefined,
+                viewState: exp.viewState,
+                purposes: purposeIds,
+                optedOutPurposes: optedOutPurposeIds,
+                browserLanguages: exp.browserLanguages,
+                browserTimeZones: exp.browserTimeZones,
+                loadOptions,
+                ...(remoteConsentUiVariantId
+                  ? { consentUiVariantId: remoteConsentUiVariantId }
+                  : {}),
+              },
             },
+            logger,
           },
-          logger,
-        });
+        );
+        logLoadOptionWarnings(logger, exp.name, loadOptionWarnings);
         logger.info(`Successfully synced consent experience "${exp.name}"!`);
       } else {
-        await makeGraphQLRequest(client, CREATE_CONSENT_EXPERIENCE, {
-          variables: {
-            input: {
-              name: exp.name,
-              displayName: exp.displayName,
-              regions: exp.regions,
-              operator: exp.operator,
-              onConsentExpiry: exp.onConsentExpiry || OnConsentExpiry.Prompt,
-              consentExpiry: exp.consentExpiry,
-              displayPriority: exp.displayPriority,
-              viewState: exp.viewState || InitialViewState.Hidden,
-              purposes: purposeIds || [],
-              optedOutPurposes: optedOutPurposeIds || [],
-              browserLanguages: exp.browserLanguages,
-              browserTimeZones: exp.browserTimeZones,
-              ...(remoteConsentUiVariantId ? { consentUiVariantId: remoteConsentUiVariantId } : {}),
+        const {
+          createExperience: { loadOptionWarnings },
+        } = await makeGraphQLRequest<TranscendCliCreateConsentExperienceResponse>(
+          client,
+          CREATE_CONSENT_EXPERIENCE,
+          {
+            variables: {
+              input: {
+                name: exp.name,
+                displayName: exp.displayName,
+                regions: exp.regions,
+                operator: exp.operator,
+                onConsentExpiry: exp.onConsentExpiry || OnConsentExpiry.Prompt,
+                consentExpiry: exp.consentExpiry,
+                displayPriority: exp.displayPriority,
+                viewState: exp.viewState || InitialViewState.Hidden,
+                purposes: purposeIds || [],
+                optedOutPurposes: optedOutPurposeIds || [],
+                browserLanguages: exp.browserLanguages,
+                browserTimeZones: exp.browserTimeZones,
+                loadOptions,
+                ...(remoteConsentUiVariantId
+                  ? { consentUiVariantId: remoteConsentUiVariantId }
+                  : {}),
+              },
             },
+            logger,
           },
-          logger,
-        });
+        );
+        logLoadOptionWarnings(logger, exp.name, loadOptionWarnings);
         logger.info(`Successfully created consent experience "${exp.name}"!`);
       }
     },

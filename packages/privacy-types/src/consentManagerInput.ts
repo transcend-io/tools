@@ -89,6 +89,16 @@ export const ConsentManageExperienceInput = t.intersection([
     browserTimeZones: t.array(valuesOf(BrowserTimeZone)),
     /** ID of the consent UI variant assigned to this experience */
     consentUiVariantSlug: t.string,
+    /**
+     * airgap.js load options that apply only when this experience matches,
+     * keyed by load option name. Values are strings. Replaces the full set on push.
+     *
+     * @example
+     * `loadOptions:`
+     * `  prompt: '2'`
+     * `  privacyCenter: https://privacy.example.com/eu`
+     */
+    loadOptions: t.record(t.string, t.string),
   }),
 ]);
 
