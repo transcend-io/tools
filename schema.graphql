@@ -3580,6 +3580,7 @@ enum AuthenticationMethod {
   OAuth
   SharedOAuth
   ProgrammaticAccessToken
+  KeyPair
   ApiToken
   Minimum
   Full
@@ -4263,6 +4264,11 @@ enum ConsentManagerOnboardingStatus {
   DONE
 }
 
+enum ConsentPartitionMode {
+  HIERARCHY
+  ISOLATED
+}
+
 enum ConsentUserPreferencesColumnName {
   partitionType
   partitionName
@@ -4871,6 +4877,7 @@ enum AuditEventBaseModelCode {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
+  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -5020,6 +5027,7 @@ enum AuditEventCode {
   AIRGAP_BUNDLE_TCF_STACK
   AIRGAP_PARTITION
   CONSENT_PARTITION_PURGE
+  CONSENT_PARTITION_MODE
   AIRGAP_PREFIX_MODULE
   AIRGAP_PREFIX_MODULE_RELEASE
   AIRGAP_BUNDLE_AIRGAP_PREFIX_MODULE
@@ -5034,6 +5042,7 @@ enum AuditEventCode {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
+  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -5085,6 +5094,7 @@ enum CONSENT_AUDIT_EVENTS {
   AIRGAP_DATA_FLOW_TEAM
   AIRGAP_PARTITION
   CONSENT_PARTITION_PURGE
+  CONSENT_PARTITION_MODE
   AIRGAP_PREFIX_MODULE
   AIRGAP_PREFIX_MODULE_RELEASE
   AIRGAP_BUNDLE_AIRGAP_PREFIX_MODULE
@@ -5099,6 +5109,7 @@ enum CONSENT_AUDIT_EVENTS {
   EXPERIENCE
   EXPERIENCE_PURPOSE
   TRACKING_PURPOSE
+  REGION_REPROMPT
   AIRGAP_BUNDLE_VERSION
   ORG_TCF_PURPOSE
   ORG_TCF_SPECIAL_FEATURE
@@ -5154,6 +5165,7 @@ enum PREFERENCE_STORE_AUDIT_EVENTS {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
+  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -5572,6 +5584,8 @@ type Query {
   orgTcfSpecialPurposes(input: AirgapBundleInput!): OrgTcfSpecialPurposesPayload!
   parentOrganizationTeams(first: Int, offset: Int = 0, last: Int, filterBy: ParentTeamFiltersInput, orderBy: [TeamOrder!]): ParentOrganizationTeamsPayload!
   plugins(first: Int, offset: Int = 0, last: Int, filterBy: PluginsFiltersInput): PluginsPayload!
+  policyEngineBundle(id: ID!): PolicyEngineBundle!
+  policyEngineBundles(first: Int, offset: Int = 0, last: Int): PolicyEngineBundlesPayload!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
   predictPrivacyPolicyUrl: PredictPrivacyPolicyUrlPayload!
   preference(filterBy: PreferenceFiltersInput!): PreferencePayload!
@@ -5778,6 +5792,7 @@ type Mutation {
   createPromptPartial(input: CreatePromptPartialInput!): CreatePromptPartialPayload!
   createPullRequest(input: CreatePullRequestInput!): CreatePullRequestPayload!
   createPurpose(input: CreatePurposeInput!): CreatePurposePayload!
+  createRegionReprompt(input: CreateRegionRepromptInput!): CreateRegionRepromptPayload!
   createRepository(input: CreateRepositoryInput!): CreateRepositoryPayload!
   createRiskCategories(input: CreateRiskCategoriesInput!): CreateRiskCategoriesPayload!
   createRiskFrameworks(input: CreateRiskFrameworksInput!): CreateRiskFrameworksPayload!
@@ -5850,6 +5865,7 @@ type Mutation {
   deletePurposeDataPoints(input: DeletePurposeDataPointsInput!): DeletePurposeDataPointsPayload!
   deletePurposeDataPointWorkflowMappings(input: DeletePurposeDataPointWorkflowMappingsInput!): DeletePurposeDataPointWorkflowMappingsPayload!
   deletePurposes(input: DeletePurposesInput!): DeletePurposesPayload!
+  deleteRegionReprompts(input: DeleteRegionRepromptsInput!): DeleteRegionRepromptsPayload!
   deleteRepositories(input: DeleteRepositoriesInput!): DeleteRepositoriesPayload!
   deleteRequestAttachments(input: DeleteRequestAttachmentsInput!): DeleteRequestAttachmentsPayload!
   deleteRequestFile(id: ID!): DeleteRequestFilePayload!
@@ -5990,6 +6006,7 @@ type Mutation {
   selectAssessmentQuestionAnswersToken(input: SelectAssessmentQuestionAnswersTokenInput!): SelectAssessmentQuestionAnswersTokenPayload!
   sendCommunication(input: SendMessageInput!, dhEncrypted: String!): SendCommunicationPayload!
   sendTestEmail(input: SendTestEmailInput!): SendTestEmailPayload!
+  sendTestEmailNotification(input: SendTestEmailNotificationInput!): SendTestEmailNotificationPayload!
   sendTestSlackNotification(input: SendTestSlackNotificationInput!): SendTestSlackNotificationPayload!
   sendTestSlackNotificationToUser: SendTestSlackNotificationToUserPayload!
   sendUserInviteEmail(input: SendUserInviteEmailInput!): SendUserInviteEmailPayload!
@@ -6099,6 +6116,7 @@ type Mutation {
   updateOrCreateCookies(input: UpdateOrCreateCookiesInput!): UpdateOrCreateCookiesPayload!
   updateOrCreateDataPoint(input: UpdateOrCreateDataPointInput!, dhEncrypted: String): UpdateOrCreateDataPointPayload!
   updateOrCreateWorkflowDataPoint(input: UpdateOrCreateWorkflowDataPointInput!): UpdateOrCreateWorkflowDataPointPayload!
+  updateOrganizationConsentPartitionSettings(input: UpdateOrganizationConsentPartitionSettingsInput!): UpdateOrganizationConsentPartitionSettingsPayload!
   updateOrganizationInfo(input: UpdateOrganizationInput!): UpdateOrganizationInfoPayload!
   updateOrganizationRequireSsoSettings(input: UpdateOrganizationRequireSsoSettingsInput!): UpdateOrganizationRequireSsoSettingsPayload!
   updateOrgTCFPurposes(input: UpdateOrgTCFPurposesInput!): UpdateOrgTcfPurposesPayload!
@@ -8132,6 +8150,7 @@ input AuditEventFiltersInput {
   featureIds: [ID!]
   subjectIds: [ID!]
   consentUiVariantIds: [ID!]
+  regionRepromptIds: [ID!]
   workflowConfigIds: [ID!]
   maestroRuleIds: [ID!]
   dropRunIds: [ID!]
@@ -8210,6 +8229,7 @@ type AuditEventPreviewRaw {
   subDataPointId: ID
   subjectId: ID
   consentUiVariantId: ID
+  regionRepromptId: ID
   workflowConfigId: ID
   maestroRuleId: ID
   performedByMcp: Boolean
@@ -11306,6 +11326,11 @@ input CreatePurposeInput {
   showDisclosureInCommPreferences: Boolean
 }
 
+type CreateRegionRepromptPayload {
+  clientMutationId: String
+  regionReprompt: RegionReprompt!
+}
+
 input CreateRegionRepromptInput {
   regions: [RegionInput!]!
   consentValidAfter: Date!
@@ -13514,6 +13539,11 @@ input DeletePurposeSubCategoriesInput {
   ids: [ID!]!
 }
 
+type DeleteRegionRepromptsPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
 input DeleteRegionRepromptsInput {
   ids: [ID!]!
 }
@@ -13971,6 +14001,7 @@ type DropBrokerConfig {
   pollingEnabled: Boolean!
   pollIntervalMinutes: Int!
   autoSubmitReportBack: Boolean!
+  optedOutRecordsCreateRequests: Boolean!
   lastAccessAt: Date
   nextAccessDueAt: Date!
   accessCadenceStatus: DropAccessCadenceStatus!
@@ -14726,6 +14757,10 @@ type FileSnippetDecryptionContext {
 
 input FilterAirgapBundleAirgapPrefixModulesInput {
   text: String
+  catalog: String
+  name: String
+  version: String
+  config: String
 }
 
 input FilterConsentHostInput {
@@ -16194,6 +16229,7 @@ type Organization {
   requireSsoForAllChildren: Boolean!
   effectiveRequireSso: Boolean!
   requireSsoLockedByParent: Boolean!
+  consentPartitionMode: ConsentPartitionMode!
 }
 
 input OrganizationExistsInput {
@@ -16420,6 +16456,17 @@ input PolicyAgreementResponseInput {
 input PolicyContentInput {
   defaultMessage: String!
   translations: [MessageTranslationInput!]
+}
+
+type PolicyEngineBundle {
+  id: ID!
+  bundleName: String!
+}
+
+type PolicyEngineBundlesPayload {
+  clientMutationId: String
+  nodes: [PolicyEngineBundle!]!
+  totalCount: Int!
 }
 
 input PolicyInput {
@@ -19883,6 +19930,15 @@ input SendTestEmailInput {
   useCustomDomain: Boolean
 }
 
+type SendTestEmailNotificationPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input SendTestEmailNotificationInput {
+  emailAddress: String!
+}
+
 type SendTestEmailResponse {
   success: Boolean!
   errorMessage: String
@@ -19976,6 +20032,7 @@ input SetDropBrokerConfigInput {
   pollingEnabled: Boolean
   pollIntervalMinutes: Int
   autoSubmitReportBack: Boolean
+  optedOutRecordsCreateRequests: Boolean
 }
 
 type SetOrgNotificationDestinationAllowListPayload {
@@ -22724,6 +22781,15 @@ input UpdateOrCreateWorkflowDataPointInput {
   order: Int
   actionId: ID
   selectedIdentifiers: [String!]
+}
+
+type UpdateOrganizationConsentPartitionSettingsPayload {
+  clientMutationId: String
+  organization: Organization!
+}
+
+input UpdateOrganizationConsentPartitionSettingsInput {
+  consentPartitionMode: ConsentPartitionMode
 }
 
 input UpdateOrganizationDomainsInput {
