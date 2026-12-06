@@ -48,4 +48,8 @@ describe('@transcend-io/airgap.js-types', () => {
 
     expectTypeOf(listenForErrors).parameter(0).toEqualTypeOf<AirgapAPI>();
   });
+
+  it('types getVisitorId as nullable', () => {
+    expectTypeOf<AirgapAPI['getVisitorId']>().returns.toEqualTypeOf<string | null>();
+  });
 });
