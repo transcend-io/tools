@@ -4304,6 +4304,7 @@ enum CookiesColumnName {
   occurrences
   maxAge
   consentSiteCountLastWeek
+  dataSiloCount
 }
 
 enum CustomFunctionOrderField {
@@ -4360,6 +4361,7 @@ enum DataFlowsColumnName {
   type
   occurrences
   consentSiteCountLastWeek
+  dataSiloCount
 }
 
 enum DataSilosColumnName {
@@ -9667,6 +9669,7 @@ type ConsentManager {
   name: String!
   off: Boolean!
   versionLocked: Boolean!
+  autoAddServicesToDataInventory: Boolean!
   state: BundleDeployStatus!
   configuration: ConsentManagerBundleConfig!
   bundleURL: String!
@@ -22072,6 +22075,7 @@ input UpdateConsentManagerInput {
   useModules: Boolean
   useIabFramework: Boolean
   versionLocked: Boolean
+  autoAddServicesToDataInventory: Boolean
   webhookUrl: String
   headers: [CustomHeaderInput!]
   useUiV2: Boolean
