@@ -60,6 +60,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend inventory derive-data-silos-from-data-flows-cross-instance`](#transcend-inventory-derive-data-silos-from-data-flows-cross-instance)
   - [`transcend inventory consent-manager-service-json-to-yml`](#transcend-inventory-consent-manager-service-json-to-yml)
   - [`transcend inventory consent-managers-to-business-entities`](#transcend-inventory-consent-managers-to-business-entities)
+  - [`transcend inventory csv-to-yml`](#transcend-inventory-csv-to-yml)
   - [`transcend admin generate-api-keys`](#transcend-admin-generate-api-keys)
   - [`transcend admin chunk-csv`](#transcend-admin-chunk-csv)
   - [`transcend admin find-text-in-folder`](#transcend-admin-find-text-in-folder)
@@ -4085,6 +4086,55 @@ transcend inventory consent-managers-to-business-entities --consentManagerYmlFol
 transcend inventory consent-managers-to-business-entities \
   --consentManagerYmlFolder=./working/consent-managers/ \
   --output=./custom.yml
+```
+
+### `transcend inventory csv-to-yml`
+
+```txt
+USAGE
+  transcend inventory csv-to-yml [--input value] [--output value]
+  transcend inventory csv-to-yml --help
+
+Convert a data map kept in spreadsheets into a transcend.yml file that `transcend inventory push` can sync.
+
+The input folder can hold any of these files. Missing files and files with only a header row are skipped:
+business-entities.csv, vendors.csv, data-systems.csv, data-points.csv, processing-activities.csv
+
+Download the templates and read the column rules at https://docs.transcend.io/docs/data-inventory/import-data-mapping-spreadsheets
+
+- Column names match transcend.yml fields.
+- List cells use a semicolon between values, such as `Acme Inc.; Acme GmbH`.
+- Category and purpose cells pair the type with a name, such as `CONTACT:Email; MARKETING:Email Marketing`.
+- Files may use a comma or a semicolon as the column delimiter.
+
+The command stops at the first invalid cell and prints the file, row, and column to fix.
+
+1. Run:
+
+   transcend inventory csv-to-yml --input=./templates --output=./transcend.yml
+
+2. Preview the changes, then run again without `--dryRun`:
+
+   transcend inventory push --auth="$TRANSCEND_API_KEY" --file=./transcend.yml --dryRun
+
+FLAGS
+     [--input]   Folder that holds the filled-in CSV templates [default = ./]
+     [--output]  Path to the output transcend.yml to write to  [default = ./transcend.yml]
+  -h  --help     Print help information and exit
+```
+
+#### Examples
+
+**Convert the CSV templates in the current folder to ./transcend.yml**
+
+```sh
+transcend inventory csv-to-yml
+```
+
+**With file locations**
+
+```sh
+transcend inventory csv-to-yml --input=./templates --output=./templates/transcend.yml
 ```
 
 ### `transcend admin generate-api-keys`
