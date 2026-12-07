@@ -57,11 +57,19 @@ export function classifyHttpError(status: number, body: string): ToolError {
 }
 
 /**
+ * Matches the two messages the backend sends for a missing resource, because it
+ * attaches no `extensions.code` to them: "Request not found" and
+ * "DataSilo Unauthorized data silo id" (an id that is not in the caller's organization).
+ */
+const GRAPHQL_NOT_FOUND_PATTERN = /\bnot found\b|\bunauthorized\b.+\bid\b/i;
+
+/**
  * Map GraphQL `errors[]` to a {@link ToolError}.
  *
  * When any error has `extensions.code === "ACCESS_DENIED"`, returns
  * {@link McpToolErrorCode.PermissionError} with optional `route` / `requiredScopes`
- * details from the first such error. Otherwise returns {@link McpToolErrorCode.ApiError}.
+ * details from the first such error. When a message reports a missing resource,
+ * returns {@link McpToolErrorCode.NotFound}. Otherwise returns {@link McpToolErrorCode.ApiError}.
  */
 export function classifyGraphQLErrors(errors: GraphQLErrorItem[]): ToolError {
   const errorMessages = errors.map((e) => e.message).join('; ');
@@ -70,7 +78,10 @@ export function classifyGraphQLErrors(errors: GraphQLErrorItem[]): ToolError {
   const accessDenied = errors.find((e) => e.extensions?.code === GRAPHQL_ACCESS_DENIED_CODE);
 
   if (!accessDenied) {
-    return new ToolError(McpToolErrorCode.ApiError, message, false);
+    const code = GRAPHQL_NOT_FOUND_PATTERN.test(errorMessages)
+      ? McpToolErrorCode.NotFound
+      : McpToolErrorCode.ApiError;
+    return new ToolError(code, message, false);
   }
 
   const details: Record<string, unknown> = {};

@@ -40,7 +40,7 @@ OAuth stdio is the recommended path for MCP clients (Cursor, Claude Desktop). Re
 
 At startup the server verifies client ID, secret, and redirect URI. On first tool call the server opens a browser for login. With `TRANSCEND_MCP_EXPERIMENTAL=1`, your MCP client asks you to sign in first; the browser opens only after you accept. The login is saved and reused after a restart; see [Saved login](../README.md#saved-login).
 
-**OAuth scopes:** `ViewRequests`, `ViewAssignedRequests`, `MakeDataSubjectRequest`, `ManageAssignedRequests`, `ViewRequestCompilation`, `ManageRequestCompilation`, `ViewWorkflows`, `ViewRequestIdentitySettings`, `ManageRequestIdentities`, `ViewDataSubjectRequestSettings`, `ManageDataSubjectRequestSettings`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
+**OAuth scopes:** `ViewRequests`, `ViewAssignedRequests`, `MakeDataSubjectRequest`, `ManageAssignedRequests`, `RequestApproval`, `ViewRequestCompilation`, `ManageRequestCompilation`, `ViewWorkflows`, `ViewRequestIdentitySettings`, `ManageRequestIdentities`, `ViewDataSubjectRequestSettings`, `ManageDataSubjectRequestSettings`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
 
 Full setup, troubleshooting, and multi-server guidance: [MCP root README](../README.md#oauth-client-setup).
 

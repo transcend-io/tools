@@ -1,3 +1,4 @@
+import { ScopeName } from '@transcend-io/privacy-types';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -12,5 +13,9 @@ describe('MCP server OAuth scopes', () => {
       expect(MCP_SERVER_OAUTH_SCOPES[server].length).toBeGreaterThan(0);
       expect(getMcpServerOAuthScopes(server)).toEqual(MCP_SERVER_OAUTH_SCOPES[server]);
     }
+  });
+
+  it('grants the DSR server request approval so dsr_cancel sees unassigned requests', () => {
+    expect(MCP_SERVER_OAUTH_SCOPES[TranscendMcpServer.Dsr]).toContain(ScopeName.RequestApproval);
   });
 });
