@@ -940,6 +940,7 @@ enum DatabaseModelName {
   emailSenderAddress
   EmailSenderAddressAttributeValue
   EmailSenderAddressPrivacyCenter
+  retiredEmailRecipient
   enricher
   EnricherDependentEnricher
   FailedLoginAttempt
@@ -2225,6 +2226,11 @@ enum AnalyticsEvent {
   REGIME_DETECTED
   INITIAL_SESSION_SIGNAL
   TRACKING_PURPOSE_STATS
+}
+
+enum AuditConsentOption {
+  on
+  off
 }
 
 enum BundleDeployStatus {
@@ -5167,7 +5173,6 @@ enum PREFERENCE_STORE_AUDIT_EVENTS {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
-  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -5588,6 +5593,7 @@ type Query {
   plugins(first: Int, offset: Int = 0, last: Int, filterBy: PluginsFiltersInput): PluginsPayload!
   policyEngineBundle(id: ID!): PolicyEngineBundle!
   policyEngineBundles(first: Int, offset: Int = 0, last: Int): PolicyEngineBundlesPayload!
+  policyEngineBundleVersion(id: ID!): PolicyEngineBundleVersion!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
   predictPrivacyPolicyUrl: PredictPrivacyPolicyUrlPayload!
   preference(filterBy: PreferenceFiltersInput!): PreferencePayload!
@@ -8144,6 +8150,7 @@ input AuditEventFiltersInput {
   airgapPartitionIds: [ID!]
   airgapPrefixModuleIds: [ID!]
   airgapPrefixModuleReleaseIds: [ID!]
+  airgapBundleAirgapPrefixModuleIds: [ID!]
   saaSCategoryIds: [ID!]
   riskFrameworkIds: [ID!]
   riskLevelIds: [ID!]
@@ -8153,6 +8160,8 @@ input AuditEventFiltersInput {
   subjectIds: [ID!]
   consentUiVariantIds: [ID!]
   regionRepromptIds: [ID!]
+  userIds: [ID!]
+  scopeIds: [ID!]
   workflowConfigIds: [ID!]
   maestroRuleIds: [ID!]
   dropRunIds: [ID!]
@@ -9713,8 +9722,9 @@ type ConsentManagerBundleConfig {
   consentPrecedence: ConsentPrecedenceOption!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
-  recordBrowserConsent: RecordBrowserConsentOption
-  recordBrowserConsentEndpoint: String
+  auditConsent: AuditConsentOption
+  recordBrowserConsent: RecordBrowserConsentOption @deprecated(reason: "Use auditConsent instead")
+  recordBrowserConsentEndpoint: String @deprecated(reason: "Always null. Transcend sets auditConsentEndpoint when it compiles the bundle")
   useDefaultTcfSettings: Boolean
   strategy: TelemetryPartitionStrategy
 }
@@ -9919,6 +9929,7 @@ type ConsentService implements ConsentServicePreviewInterface {
   dataFlowCount: Int!
   cookieCount: Int!
   sdkCount: Int!
+  dataSiloCount: Int!
   showInTcfModal: Boolean!
 }
 
@@ -10284,6 +10295,7 @@ type Cookie {
   consentSiteCountAllTime: Int!
   consentSiteCountLastWeek: Int!
   tcfVendorLink: TcfVendorLink
+  dataSiloCount: Int!
   lastChangedBy: UserPreview
   lastChangedByApiKey: ApiKeyPreview
 }
@@ -11831,6 +11843,7 @@ type DataFlow {
   consentSiteCountAllTime: Int!
   consentSiteCountLastWeek: Int!
   tcfVendorLink: TcfVendorLink
+  dataSiloCount: Int!
   lastChangedBy: UserPreview
   lastChangedByApiKey: ApiKeyPreview
 }
@@ -16464,12 +16477,31 @@ input PolicyContentInput {
 type PolicyEngineBundle {
   id: ID!
   bundleName: String!
+  description: String
+  activeVersion: PolicyEngineBundleVersion
+  latestVersion: PolicyEngineBundleVersion
+}
+
+type PolicyEngineBundleFile {
+  path: String!
+  content: String!
 }
 
 type PolicyEngineBundlesPayload {
   clientMutationId: String
   nodes: [PolicyEngineBundle!]!
   totalCount: Int!
+}
+
+type PolicyEngineBundleVersion {
+  id: ID!
+  version: String!
+  regoFileCount: Int!
+  description: String
+  createdAt: Date!
+  author: UserPreview
+  apiKey: ApiKeyPreview
+  files: [PolicyEngineBundleFile!]!
 }
 
 input PolicyInput {
@@ -22624,8 +22656,7 @@ input UpdateLoadOptionsInput {
   id: ID!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
-  recordBrowserConsent: RecordBrowserConsentOption
-  recordBrowserConsentEndpoint: String
+  auditConsent: AuditConsentOption
   syncEndpoint: String
   partition: String
   syncGroups: String
