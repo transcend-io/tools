@@ -76,11 +76,37 @@ describe('BannerContext', () => {
     expect(decodeRight({ ...bannerContextWebFixture, version }).version).toBe(version);
   });
 
+  it('decodes the dropped marker as overrides', () => {
+    const overrides = { dropped: true, bytes: 2048 };
+    expect(decodeRight({ ...bannerContextWebFixture, overrides }).overrides).toEqual(overrides);
+  });
+
   it.each([
-    { dropped: true, bytes: 2048 },
     { truncated: true, bytes: 2048 },
-  ])('rejects backend marker %o as overrides', (overrides) => {
+    { truncated: true, bytes: 2048, forceTheme: 'dark' },
+    { dropped: true, truncated: true, bytes: 2048 },
+  ])('rejects truncated marker %o as overrides', (overrides) => {
     expect(isLeft(BannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(true);
+  });
+
+  it.each([
+    { dropped: false, bytes: 2048 },
+    { dropped: true },
+    { dropped: true, bytes: '2048' },
+    { dropped: 'true', bytes: 2048 },
+    { dropped: true, bytes: 2048, forceTheme: 'dark' },
+    { dropped: true, bytes: 2048, uiVariables: { a: 'b' } },
+  ])('rejects malformed dropped marker %o as overrides', (overrides) => {
+    expect(isLeft(BannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(true);
+  });
+
+  it('encodes the dropped marker unchanged', () => {
+    const input = {
+      ...bannerContextWebFixture,
+      overrides: { dropped: true as const, bytes: 2048 },
+    };
+    expect(BannerContext.encode(input)).toEqual(input);
+    expect(BannerContext.is(input)).toBe(true);
   });
 
   it('keeps all overrides keys', () => {
@@ -98,7 +124,7 @@ describe('BannerContext', () => {
       Array.from({ length: 5000 }, (_, i) => [`key${i}`, 'v'.repeat(100)]),
     );
     const decoded = decodeRight({ ...bannerContextWebFixture, overrides: { uiVariables } });
-    expect(decoded.overrides?.uiVariables).toEqual(uiVariables);
+    expect(decoded.overrides).toEqual({ uiVariables });
   });
 
   it('returns non-ASCII experience unchanged', () => {
@@ -143,6 +169,13 @@ describe('StoredBannerContext', () => {
 
   it('rejects the truncated marker as overrides', () => {
     const overrides = { truncated: true, bytes: 2048 };
+    expect(isLeft(StoredBannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(
+      true,
+    );
+  });
+
+  it('rejects dropped: false as overrides', () => {
+    const overrides = { dropped: false, bytes: 2048 };
     expect(isLeft(StoredBannerContext.decode({ ...bannerContextWebFixture, overrides }))).toBe(
       true,
     );

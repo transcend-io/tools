@@ -293,8 +293,8 @@ export const TCFConfigInput = t.partial(TCFConfig.props);
 export type TCFConfigInput = t.TypeOf<typeof TCFConfigInput>;
 
 /**
- * There is a 1,000 KiB Firehose record limit. This marker is used to indicate that the overrides were dropped due to the limit.
- * Accepted by `StoredBannerContext` for the ROC query and hydration API. `BannerContext` never accepts it from clients.
+ * Marker sent in place of overrides that were dropped for size. Consent UI v2 drops overrides
+ * over 2 KB, and the backend drops them at the 1,000 KiB Firehose record limit.
  */
 export const BannerContextOverridesDropped = t.type({
   dropped: t.literal(true),
@@ -303,6 +303,27 @@ export const BannerContextOverridesDropped = t.type({
 
 /** Type override */
 export type BannerContextOverridesDropped = t.TypeOf<typeof BannerContextOverridesDropped>;
+
+const BANNER_CONTEXT_OVERRIDES_DROPPED_KEYS = new Set(['dropped', 'bytes']);
+
+const hasOnlyDroppedMarkerKeys = (input: object): boolean =>
+  Object.keys(input).every((key) => BANNER_CONTEXT_OVERRIDES_DROPPED_KEYS.has(key));
+
+/** `BannerContextOverridesDropped` that rejects extra keys, so a marker cannot carry real overrides. */
+const BannerContextOverridesDroppedStrict = new t.Type<
+  BannerContextOverridesDropped,
+  t.OutputOf<typeof BannerContextOverridesDropped>,
+  unknown
+>(
+  'BannerContextOverridesDroppedStrict',
+  (input): input is BannerContextOverridesDropped =>
+    BannerContextOverridesDropped.is(input) && hasOnlyDroppedMarkerKeys(input),
+  (input, context) =>
+    typeof input === 'object' && input !== null && !hasOnlyDroppedMarkerKeys(input)
+      ? t.failure(input, context, 'Dropped overrides marker must only have dropped and bytes')
+      : BannerContextOverridesDropped.validate(input, context),
+  BannerContextOverridesDropped.encode,
+);
 
 // LoadOptions lives in privacy-types, which airgap.js-types cannot depend on, so other keys stay loose.
 const BannerContextOverridesLoose = t.intersection([
@@ -334,6 +355,18 @@ export const BannerContextOverrides = new t.Type<
 /** Type override */
 export type BannerContextOverrides = t.TypeOf<typeof BannerContextOverrides>;
 
+/**
+ * Client-sent overrides: real overrides, or the exact `{ dropped: true, bytes }` marker that
+ * consent UI v2 sends when overrides exceed its 2 KB cap. `truncated` markers are rejected.
+ */
+export const BannerContextClientOverrides = t.union([
+  BannerContextOverrides,
+  BannerContextOverridesDroppedStrict,
+]);
+
+/** Type override */
+export type BannerContextClientOverrides = t.TypeOf<typeof BannerContextClientOverrides>;
+
 const BannerContextRequired = t.type({
   /** Schema version. Any number decodes, so the shape can be incremented. */
   version: t.number,
@@ -356,8 +389,8 @@ const BannerContextOptional = t.partial({
   layersSeen: t.array(t.union([t.literal('banner'), t.literal('modal')])),
   /** Privacy signals present when consent was collected. */
   signals: t.array(t.union([t.literal('GPC'), t.literal('DNT')])),
-  /** Load-option overrides active for this banner. */
-  overrides: BannerContextOverrides,
+  /** Load-option overrides active for this banner, or the marker left when they were dropped. */
+  overrides: BannerContextClientOverrides,
 });
 
 /**
@@ -373,9 +406,9 @@ export const BannerContext = t.exact(
 export type BannerContext = t.TypeOf<typeof BannerContext>;
 
 /**
- * Read-side `BannerContext` for stored records of consent. Same shape as `BannerContext`, but
- * `overrides` may also be the `BannerContextOverridesDropped` marker. Clients send `BannerContext`;
- * the ROC query and hydration API decode with `StoredBannerContext`.
+ * Read-side `BannerContext` for stored records of consent. Same shape as `BannerContext`, but the
+ * `BannerContextOverridesDropped` marker in `overrides` is not checked for extra keys. Clients send
+ * `BannerContext`; the ROC query and hydration API decode with `StoredBannerContext`.
  */
 export const StoredBannerContext = t.exact(
   t.intersection([
