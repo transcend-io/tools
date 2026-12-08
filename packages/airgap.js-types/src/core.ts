@@ -278,6 +278,10 @@ export type AirgapAPI = Readonly<{
   isConsented(trackingPurposes: TrackingPurposes, use?: TrackingEventType): boolean;
   /** Get tracking consent */
   getConsent(): TrackingConsentDetails;
+  /**
+   * Returns the anonymous visitor ID; returns null when auditConsent is off.
+   */
+  getVisitorId(): string | null;
   /** Set tracking consent */
   setConsent(
     /** Airgap auth proof */
