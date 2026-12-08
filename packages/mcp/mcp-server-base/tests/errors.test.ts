@@ -23,6 +23,26 @@ describe('classifyGraphQLErrors', () => {
     expect(error.details).toBeUndefined();
   });
 
+  it.each(['Client error: Request not found', 'Client error: DataSilo Unauthorized data silo id'])(
+    'returns NOT_FOUND for the missing-resource message %j',
+    (message) => {
+      const error = classifyGraphQLErrors([{ message }]);
+
+      expect(error.code).toBe(McpToolErrorCode.NotFound);
+      expect(error.retryable).toBe(false);
+      expect(error.message).toBe(`GraphQL errors: ${message}`);
+    },
+  );
+
+  it('prefers PERMISSION_ERROR over NOT_FOUND when ACCESS_DENIED is present', () => {
+    const error = classifyGraphQLErrors([
+      { message: 'Client error: Request not found' },
+      { message: 'Access denied', extensions: { code: GRAPHQL_ACCESS_DENIED_CODE } },
+    ]);
+
+    expect(error.code).toBe(McpToolErrorCode.PermissionError);
+  });
+
   it('returns PERMISSION_ERROR with route and requiredScopes from ACCESS_DENIED', () => {
     const error = classifyGraphQLErrors([
       {

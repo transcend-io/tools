@@ -64,6 +64,8 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewAssignedRequests,
     ScopeName.MakeDataSubjectRequest,
     ScopeName.ManageAssignedRequests,
+    // Without this, `cancelRequest` applies assignment row filters and cannot see unassigned requests
+    ScopeName.RequestApproval,
     ScopeName.ViewRequestCompilation,
     ScopeName.ManageRequestCompilation,
     ScopeName.ViewWorkflows,
