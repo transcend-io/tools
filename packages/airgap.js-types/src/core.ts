@@ -629,17 +629,6 @@ const TCFReservedMetadata = t.partial({
 const ReservedMetadataCodec = t.partial({
   tcmp: t.partial({
     tcf: TCFReservedMetadata,
-    /**
-     * Banner context describing which consent UI was shown when consent was collected.
-     *
-     * - The record of consent (ROC) stores this value exactly as received.
-     * - It is validated with the `BannerContext` codec at resolution time.
-     * - It is stripped before the consent record is stored in DynamoDB.
-     *
-     * Never replace `t.unknown` with the strict `BannerContext` codec here. A strict codec on
-     * metadata would reject the whole preference store record write when the value is malformed.
-     */
-    bannerContext: t.unknown,
   }),
 });
 
@@ -730,14 +719,40 @@ export type FullTrackingConsentDetailsWithNulls = t.TypeOf<
   typeof FullTrackingConsentDetailsWithNulls
 >;
 
-export const ConsentPreferencesBody = t.type({
-  /** token containing encrypted identifier */
-  token: t.string,
-  /** consent partition (defaults to bundle id) */
-  partition: t.string,
-  /** user consent */
-  consent: TrackingConsentDetails,
+/**
+ * Facts about how consent was collected. The record of consent (ROC) archives them with the
+ * consent write. They are never stored on the preference record.
+ */
+export const ConsentCollectionInput = t.partial({
+  /**
+   * Banner context describing which consent UI was shown when consent was collected.
+   *
+   * - The record of consent (ROC) stores this value exactly as received.
+   * - It is validated with the `BannerContext` codec at resolution time.
+   *
+   * Never replace `t.unknown` with the strict `BannerContext` codec here. A strict codec would
+   * reject the whole consent write when the value is malformed.
+   */
+  bannerContext: t.unknown,
 });
+
+/** Override types. */
+export type ConsentCollectionInput = t.TypeOf<typeof ConsentCollectionInput>;
+
+export const ConsentPreferencesBody = t.intersection([
+  t.type({
+    /** token containing encrypted identifier */
+    token: t.string,
+    /** consent partition (defaults to bundle id) */
+    partition: t.string,
+    /** user consent */
+    consent: TrackingConsentDetails,
+  }),
+  t.partial({
+    /** How consent was collected. Archived on the record of consent only. */
+    collection: ConsentCollectionInput,
+  }),
+]);
 
 /** Override types. */
 export type ConsentPreferencesBody = t.TypeOf<typeof ConsentPreferencesBody>;

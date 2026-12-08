@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BannerContext,
   BannerContextOverridesDropped,
-  CoreTrackingConsentDetails,
+  ConsentPreferencesBody,
   StoredBannerContext,
 } from './index.js';
 
@@ -182,16 +182,30 @@ describe('StoredBannerContext', () => {
   });
 });
 
-describe('CoreTrackingConsentDetails metadata.tcmp.bannerContext', () => {
+describe('ConsentPreferencesBody collection.bannerContext', () => {
+  const body = {
+    token: 'token',
+    partition: 'partition',
+    consent: {
+      confirmed: true,
+      timestamp: '2026-11-20T00:00:00.000Z',
+      purposes: { Analytics: true },
+    },
+  };
+
   it.each([bannerContextWebFixture, 'not-an-object', null, 42, { version: 'bad' }])(
-    'decodes bannerContext %o',
+    'decodes bannerContext %o unchanged',
     (bannerContext) => {
-      const decoded = CoreTrackingConsentDetails.decode({
-        confirmed: true,
-        timestamp: '2026-11-20T00:00:00.000Z',
-        metadata: { tcmp: { bannerContext } },
-      });
-      expect(isRight(decoded)).toBe(true);
+      const decoded = ConsentPreferencesBody.decode({ ...body, collection: { bannerContext } });
+      expect(isRight(decoded) && decoded.right.collection?.bannerContext).toEqual(bannerContext);
     },
   );
+
+  it('decodes a body without collection', () => {
+    expect(isRight(ConsentPreferencesBody.decode(body))).toBe(true);
+  });
+
+  it('rejects a collection that is not an object', () => {
+    expect(isLeft(ConsentPreferencesBody.decode({ ...body, collection: 'banner' }))).toBe(true);
+  });
 });
