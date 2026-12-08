@@ -1,5 +1,13 @@
 # @transcend-io/mcp-server-base
 
+## 3.11.2
+
+### Patch Changes
+
+- 66d2d0e: Grant the DSR MCP server the `RequestApproval` OAuth scope so `dsr_cancel` can find unassigned requests such as those created by `dsr_submit`. Existing OAuth users must sign in again to receive the scope. GraphQL errors that report a missing resource now return the `NOT_FOUND` error code instead of `API_ERROR`.
+- Updated dependencies [66d2d0e]
+  - @transcend-io/sdk@4.3.0
+
 ## 3.11.1
 
 ### Patch Changes
