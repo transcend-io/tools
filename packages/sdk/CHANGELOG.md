@@ -1,5 +1,16 @@
 # @transcend-io/sdk
 
+## 4.3.0
+
+### Minor Changes
+
+- 66d2d0e: Grant the DSR MCP server the `RequestApproval` OAuth scope so `dsr_cancel` can find unassigned requests such as those created by `dsr_submit`. Existing OAuth users must sign in again to receive the scope. GraphQL errors that report a missing resource now return the `NOT_FOUND` error code instead of `API_ERROR`.
+
+### Patch Changes
+
+- Updated dependencies [c1511e5]
+  - @transcend-io/airgap.js-types@14.8.1
+
 ## 4.2.0
 
 ### Minor Changes
