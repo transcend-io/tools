@@ -1,5 +1,11 @@
 # @transcend-io/mcp
 
+## 2.6.1
+
+### Patch Changes
+
+- 102f6e8: The MCP server now returns `NOT_FOUND` for missing resources, and `dsr_cancel` can ask for approval before canceling a request.
+
 ## 2.6.0
 
 ### Minor Changes
