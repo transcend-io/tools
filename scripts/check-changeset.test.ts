@@ -14,6 +14,7 @@ type PackageDefinition = {
   name: string;
   private?: boolean;
   version?: string;
+  dependencies?: Record<string, string>;
 };
 
 type RepositoryDefinition = {
@@ -354,6 +355,119 @@ Update the CLI package.
     expect(result.stderr).toContain('No changeset was found');
     expect(result.stderr).toContain('@transcend-io/cli');
   });
+
+  it('fails when a changeset bumps an mcp-server package without the umbrella', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+      ],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      'packages/mcp/mcp-server-base/src/index.ts',
+      'export const value = 2;\n',
+    );
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/mcp-server-base.md',
+      `---
+"@transcend-io/mcp-server-base": patch
+---
+
+Return NOT_FOUND for missing resources.
+`,
+    );
+    commitAll(repository.path, 'change mcp-server-base without umbrella');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'A changeset lists MCP domain packages without "@transcend-io/mcp"',
+    );
+    expect(result.stderr).toContain('@transcend-io/mcp-server-base');
+    expect(result.stderr).toContain('Umbrella package:');
+  });
+
+  it('passes when a changeset bumps an mcp-server package and the umbrella', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+      ],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      'packages/mcp/mcp-server-base/src/index.ts',
+      'export const value = 2;\n',
+    );
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/mcp-server-base.md',
+      `---
+"@transcend-io/mcp-server-base": patch
+"@transcend-io/mcp": patch
+---
+
+Return NOT_FOUND for missing resources.
+`,
+    );
+    commitAll(repository.path, 'change mcp-server-base with umbrella');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
+  it('passes when a non-MCP package changes without an MCP umbrella bump', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+        { directory: 'cli', name: '@transcend-io/cli' },
+      ],
+    });
+
+    writeRepositoryFile(repository.path, 'packages/cli/src/index.ts', 'export const value = 2;\n');
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/cli.md',
+      `---
+"@transcend-io/cli": patch
+---
+
+Update the CLI package.
+`,
+    );
+    commitAll(repository.path, 'change cli only');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
 });
 
 function createRepository({ packages }: RepositoryDefinition): Repository {
@@ -376,6 +490,7 @@ function createRepository({ packages }: RepositoryDefinition): Repository {
           name: packageDefinition.name,
           private: packageDefinition.private === true || undefined,
           version: packageDefinition.version ?? '1.0.0',
+          dependencies: packageDefinition.dependencies,
         },
         null,
         2,

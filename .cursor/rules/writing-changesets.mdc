@@ -16,6 +16,10 @@ Breaking changes should be clearly described, and should be accompanied by instr
 
 You may optionally link to our [documentation](https://docs.transcend.io/docs/articles) where helpful.
 
+## MCP umbrella package
+
+A changeset for any `mcp-server-*` package also needs `"@transcend-io/mcp": patch`. Consumers pin the umbrella package, so a sub-package-only release leaves them on stale transitive versions. `pnpm check:changeset` enforces this.
+
 ## Updating a changeset
 
 When updating a changeset during a PR, make sure it is NOT logging incremental changes between commits, but rather the overall changes that were made.
