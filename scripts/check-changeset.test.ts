@@ -394,7 +394,7 @@ Return NOT_FOUND for missing resources.
       'A changeset lists MCP domain packages without "@transcend-io/mcp"',
     );
     expect(result.stderr).toContain('@transcend-io/mcp-server-base');
-    expect(result.stderr).toContain('Umbrella package:');
+    expect(result.stderr).toContain('Umbrella package');
   });
 
   it('passes when a changeset bumps an mcp-server package and the umbrella', () => {
