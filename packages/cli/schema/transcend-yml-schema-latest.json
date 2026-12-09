@@ -2496,7 +2496,7 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["BANNER", "MODAL", "BANNER_AND_MODAL"]
+                        "enum": ["BANNER", "MODAL", "BANNER_AND_MODAL", "PROGRESSIVE"]
                       },
                       {
                         "type": "null"
