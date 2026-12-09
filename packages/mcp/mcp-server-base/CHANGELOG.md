@@ -1,13 +1,5 @@
 # @transcend-io/mcp-server-base
 
-## 3.11.3
-
-### Patch Changes
-
-- 531f8e4: Fixed staging MCP smoke failures: Policy OAuth read scope, config_get_schema success wrapper, and inventory list read-back fields.
-- Updated dependencies [531f8e4]
-  - @transcend-io/sdk@4.3.1
-
 ## 3.11.2
 
 ### Patch Changes
