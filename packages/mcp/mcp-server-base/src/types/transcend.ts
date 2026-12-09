@@ -730,6 +730,8 @@ export interface DataSubject {
   title?: string;
   /** Whether the subject type is active */
   active?: boolean;
+  /** Display description from transcend.yml `description` */
+  description?: string;
 }
 
 export interface DataSiloDetails extends DataSilo {
@@ -963,6 +965,8 @@ export interface Identifier {
   isVerifiedAtIngest?: boolean;
   selectOptions?: string[];
   prompt?: string;
+  /** Human-readable description shown in the privacy center */
+  displayDescription?: string;
 }
 
 export interface DataPointSubDataPointInput {
