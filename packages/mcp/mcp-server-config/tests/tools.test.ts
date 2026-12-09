@@ -230,39 +230,51 @@ describe('config_diff', () => {
 describe('config_get_schema', () => {
   it('returns a section catalog without resources', async () => {
     const result = (await tool('config_get_schema').handler({})) as {
-      schema?: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
-      validSections: string[];
-      hint: string;
+      success: boolean;
+      data: {
+        schema?: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+        validSections: string[];
+        hint: string;
+      };
     };
-    expect(result.schema).toBeUndefined();
-    expect(result.keyBySection.dataSilos).toBe('data-silos');
-    expect(result.validSections).toContain('dataSilos');
-    expect(result.hint).toContain('resources');
+    expect(result.success).toBe(true);
+    expect(result.data.schema).toBeUndefined();
+    expect(result.data.keyBySection.dataSilos).toBe('data-silos');
+    expect(result.data.validSections).toContain('dataSilos');
+    expect(result.data.hint).toContain('resources');
   });
 
   it('returns the full schema when includeFullSchema is true', async () => {
-    const { schema, keyBySection, warning } = (await tool('config_get_schema').handler({
+    const { data } = (await tool('config_get_schema').handler({
       includeFullSchema: true,
     })) as {
-      schema: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
-      warning: string;
+      success: boolean;
+      data: {
+        schema: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+        warning: string;
+      };
     };
-    expect(Object.keys(schema.properties)).toContain('data-silos');
-    expect(keyBySection.dataSilos).toBe('data-silos');
-    expect(warning).toContain('160k tokens');
+    expect(Object.keys(data.schema.properties)).toContain('data-silos');
+    expect(data.keyBySection.dataSilos).toBe('data-silos');
+    expect(data.warning).toContain('160k tokens');
   });
 
   it('narrows to chosen sections', async () => {
-    const { schema, keyBySection } = (await tool('config_get_schema').handler({
+    const { data } = (await tool('config_get_schema').handler({
       resources: ['dataSilos', 'purposes'],
     })) as {
-      schema: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
+      success: boolean;
+      data: {
+        schema: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+      };
     };
 
-    expect(Object.keys(schema.properties).sort()).toEqual(Object.values(keyBySection).sort());
-    expect(Object.keys(schema.properties)).not.toContain('enrichers');
+    expect(Object.keys(data.schema.properties).sort()).toEqual(
+      Object.values(data.keyBySection).sort(),
+    );
+    expect(Object.keys(data.schema.properties)).not.toContain('enrichers');
   });
 });
