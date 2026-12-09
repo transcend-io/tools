@@ -16623,6 +16623,10 @@ type PreferenceRaw {
   themePreference: ThemePreference
 }
 
+type PreferenceRecordReference {
+  identifier: PreferenceStoreIdentifierSchema!
+}
+
 type PreferenceSchema {
   topic: String!
   choice: PreferenceChoiceSchema!
@@ -18106,6 +18110,7 @@ type Request implements RequestInterface {
   isSilent: Boolean!
   origin: RequestOrigin!
   consentWorkflowTriggerId: ID
+  preferenceRecordReference: PreferenceRecordReference
   dropRunId: ID
   dropRecordCount: Int!
   link: String!
