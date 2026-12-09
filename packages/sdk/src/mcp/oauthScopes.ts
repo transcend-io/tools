@@ -90,7 +90,10 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewGlobalAttributes,
     ScopeName.ManageGlobalAttributes,
   ],
-  [TranscendMcpServer.Policy]: [ScopeName.ActivatePolicyEngineBundles],
+  [TranscendMcpServer.Policy]: [
+    ScopeName.ViewPolicyEngineBundles,
+    ScopeName.ActivatePolicyEngineBundles,
+  ],
   [TranscendMcpServer.Preferences]: [
     ScopeName.ViewManagedConsentDatabaseAdminApi,
     ScopeName.ManageStoredPreferences,
