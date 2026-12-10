@@ -788,6 +788,7 @@ enum DatabaseModelName {
   CodePackageSoftwareDevelopmentKit
   SoftwareDevelopmentKitUser
   SoftwareDevelopmentKitTeam
+  SombraUser
   ScannedObjectAction
   ScannedObjectAttributeValue
   ScannedObjectPathAttributeValue
@@ -3553,6 +3554,10 @@ enum AssessmentActionType {
   COMMENT_REPLY
 }
 
+enum CommunicationOrderField {
+  createdAt
+}
+
 enum DefaultTemplateType {
   receiptTemplate
   notFoundTemplate
@@ -4734,6 +4739,7 @@ enum TableId {
   REQUEST_DETAIL_DOWNLOAD_ACTIVITY
   REQUEST_DETAIL_INTEGRATIONS
   REQUEST_DETAIL_AUDIT_TRAIL
+  REQUEST_DETAIL_MESSAGES
   INTEGRATION_AUDIT_TRAIL
 }
 
@@ -5547,7 +5553,7 @@ type Query {
   dataSiloSucceededTotal(id: ID!): DataSiloSucceededTotal!
   dataSiloSummary(id: ID!): DataSiloSummary!
   dataSubCategories(first: Int, offset: Int = 0, last: Int, filterBy: DataSubCategoryFiltersInput, useMaster: Boolean, isExportCsv: Boolean): DataSubCategoriesPayload!
-  dataSubjectCommunications(first: Int, offset: Int = 0, last: Int, id: ID!): DataSubjectCommunicationsPayload!
+  dataSubjectCommunications(first: Int, offset: Int = 0, last: Int, id: ID!, filterBy: DataSubjectCommunicationFilterInput, orderBy: [CommunicationOrder!]): DataSubjectCommunicationsPayload!
   dataSubjectConsentPreferences(input: ConsentPreferencesInput!, dhEncrypted: String!, lookup: PrivacyCenterLookupInput): DataSubjectConsentPreferencesPayload!
   defaultTemplates: DefaultTemplates!
   discoClassScanConfig(input: DiscoClassScanConfigQueryInput!): DiscoClassScanConfig
@@ -5699,6 +5705,7 @@ type Query {
 
 type Mutation {
   actionItemRescans(input: ActionItemRescanInput!): ActionItemRescansPayload!
+  addConsentServicesToDataInventory(input: AddConsentServicesToDataInventoryInput!): AddConsentServicesToDataInventoryPayload!
   addDataSiloToOpenRequests(input: AddDataSiloToOpenRequestsInput!): AddDataSiloToOpenRequestsPayload!
   addDataSiloToWorkflowConfig(input: WorkflowDataSiloInput!): AddDataSiloToWorkflowConfigPayload!
   addEmailDomain(input: CreateEmailDomainInput!): AddEmailDomainPayload!
@@ -6404,6 +6411,18 @@ input AddAirgapPrefixModuleToAirgapBundleInput {
   airgapPrefixModuleId: ID!
   version: String!
   config: String
+}
+
+type AddConsentServicesToDataInventoryPayload {
+  clientMutationId: String
+  dataSilos: [DataSiloPreview!]!
+  skippedCount: Int!
+}
+
+input AddConsentServicesToDataInventoryInput {
+  airgapBundleId: ID!
+  consentServiceIds: [ID!]
+  catalogIntegrationNames: [String!]
 }
 
 type AddDataSiloToOpenRequestsPayload {
@@ -9298,6 +9317,11 @@ input CommunicationInput {
 type CommunicationMetadata {
   id: ID!
   createdAt: Date!
+}
+
+input CommunicationOrder {
+  field: CommunicationOrderField!
+  direction: OrderDirection!
 }
 
 type CommunicationPreferencesPurposeIdentifierPreview {
@@ -12881,6 +12905,15 @@ type DataSubject implements DataSubjectInterface {
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
   supportsAuthorizedAgent: Boolean!
+}
+
+input DataSubjectCommunicationFilterInput {
+  type: [CommunicationMessage!]
+  read: Boolean
+  bounced: Boolean
+  text: String
+  createdAtAfter: Date
+  createdAtBefore: Date
 }
 
 type DataSubjectCommunicationsPayload {
@@ -20993,6 +21026,7 @@ input TablesPreferencesInput {
   REQUEST_DETAIL_DOWNLOAD_ACTIVITY: TablePreferencesInput
   REQUEST_DETAIL_INTEGRATIONS: TablePreferencesInput
   REQUEST_DETAIL_AUDIT_TRAIL: TablePreferencesInput
+  REQUEST_DETAIL_MESSAGES: TablePreferencesInput
   INTEGRATION_AUDIT_TRAIL: TablePreferencesInput
 }
 
