@@ -3,6 +3,7 @@ import { buildRouteMap } from '@stricli/core';
 import { checkCommand } from './check/command.js';
 import { consentManagerServiceJsonToYmlCommand } from './consent-manager-service-json-to-yml/command.js';
 import { consentManagersToBusinessEntitiesCommand } from './consent-managers-to-business-entities/command.js';
+import { csvToYmlCommand } from './csv-to-yml/command.js';
 import { deriveDataSilosFromDataFlowsCrossInstanceCommand } from './derive-data-silos-from-data-flows-cross-instance/command.js';
 import { deriveDataSilosFromDataFlowsCommand } from './derive-data-silos-from-data-flows/command.js';
 import { discoverSilosCommand } from './discover-silos/command.js';
@@ -26,6 +27,7 @@ export const inventoryRoutes = buildRouteMap({
       deriveDataSilosFromDataFlowsCrossInstanceCommand,
     'consent-manager-service-json-to-yml': consentManagerServiceJsonToYmlCommand,
     'consent-managers-to-business-entities': consentManagersToBusinessEntitiesCommand,
+    'csv-to-yml': csvToYmlCommand,
   },
   docs: {
     brief: 'Inventory commands',
