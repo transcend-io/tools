@@ -72,7 +72,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.3",
     "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@transcend-io/design-tokens": "workspace:*",
     "@types/cors": "2.8.19",
     "@types/express": "5.0.6",
@@ -89,7 +89,7 @@
   },
   "peerDependencies": {
     "@modelcontextprotocol/ext-apps": "^1.7.5",
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "@transcend-io/design-tokens": "workspace:^",
     "react": "^19.2.8",
     "tailwindcss": "^4.3.3",
