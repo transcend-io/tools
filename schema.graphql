@@ -12660,6 +12660,7 @@ input DataSiloFiltersInput {
   text: String
   titles: [String!]
   type: [String!]
+  consentCatalogIntegrationName: String
   actions: [RequestAction!]
   ids: [ID!]
   omitIds: [ID!]
