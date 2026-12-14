@@ -4,6 +4,7 @@ import {
   canObtainApproval,
   ConfirmationPolicy,
   createErrorResult,
+  createSendFeedbackTool,
   EMPTY_CAPABILITY_REPORT,
   expandToolsForClient,
   isVisibleToModel,
@@ -91,6 +92,8 @@ export class ToolRegistry {
     maybeRegister(TranscendMcpServer.PrivacyCenter, getPrivacyCenterTools(this.clients));
     maybeRegister(TranscendMcpServer.Admin, getAdminTools(this.clients));
     maybeRegister(TranscendMcpServer.Config, getConfigTools(this.clients));
+    // Not behind the allowlist: feedback about any subset of tools is still useful.
+    this.registerToolsFromModule([createSendFeedbackTool()]);
   }
 
   private registerToolsFromModule(tools: ToolDefinition[]): void {

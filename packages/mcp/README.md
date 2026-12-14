@@ -282,7 +282,7 @@ When both cookie and API key headers are present, the session cookie takes prior
 
 | Package                                                         | Binary                           | Tools | Description                                        |
 | --------------------------------------------------------------- | -------------------------------- | ----: | -------------------------------------------------- |
-| [`mcp`](./mcp/)                                                 | `transcend-mcp`                  |   135 | Unified server — all tools in one process          |
+| [`mcp`](./mcp/)                                                 | `transcend-mcp`                  |   136 | Unified server — all tools in one process          |
 | [`mcp-server-admin`](./mcp-server-admin/)                       | `transcend-mcp-admin`            |    12 | Organization, users, teams, API keys, action items |
 | [`mcp-server-privacy-center`](./mcp-server-privacy-center/)     | `transcend-mcp-privacy-center`   |     6 | Privacy Center config, messages, policies          |
 | [`mcp-server-assessment`](./mcp-server-assessment/)             | `transcend-mcp-assessment`       |    16 | Privacy assessments, templates, groups             |

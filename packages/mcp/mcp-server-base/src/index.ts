@@ -110,6 +110,14 @@ export {
   shouldRegisterTool,
 } from './tools/types.js';
 
+export {
+  createSendFeedbackTool,
+  MCP_FEEDBACK_LOG_MESSAGE,
+  SendFeedbackKind,
+  SendFeedbackSchema,
+} from './tools/send-feedback.js';
+export type { SendFeedbackInput } from './tools/send-feedback.js';
+
 export { describeArgs } from './tools/describe-args.js';
 export type { ConfirmationSummary } from './tools/describe-args.js';
 

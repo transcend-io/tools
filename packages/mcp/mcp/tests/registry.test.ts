@@ -1,6 +1,7 @@
 import { getAdminTools } from '@transcend-io/mcp-server-admin';
 import { getAssessmentTools } from '@transcend-io/mcp-server-assessment';
 import {
+  createSendFeedbackTool,
   isVisibleToModel,
   TranscendRestClient,
   type AuthCredentials,
@@ -47,6 +48,7 @@ const allTools = [
   ...getPrivacyCenterTools(mockClients),
   ...getAdminTools(mockClients),
   ...getConfigTools(mockClients),
+  createSendFeedbackTool(),
 ];
 
 describe('ToolRegistry', () => {
