@@ -252,5 +252,46 @@ describe('getPreferencesForIdentifiers', () => {
     expect(H.loggerSpies.info).toHaveBeenCalledTimes(1);
     expect(String(H.loggerSpies.info.mock.calls[0][0])).toContain('Completed download in');
   });
+
+  it('splits a group when the API returns a validation error, then skips a singleton that still fails', async () => {
+    const identifiers = [{ value: 'bad' }, { value: 'good' }];
+
+    let callCount = 0;
+    const postMock = vi.fn(() => {
+      callCount += 1;
+      if (callCount <= 2) {
+        return {
+          json: async () => {
+            throw new Error('did not pass validation');
+          },
+        };
+      }
+      const raw = H.makeDecodeResult([
+        {
+          partition: 'pA',
+          consentManagement: {},
+          purposes: [],
+          timestamp: new Date().toISOString(),
+          system: {
+            updatedAt: new Date().toISOString(),
+            decryptionStatus: 'DECRYPTED',
+          },
+        },
+      ]);
+      return { json: async () => raw };
+    });
+
+    const sombra = { post: postMock } as unknown as Got;
+    const out = await getPreferencesForIdentifiers(sombra, {
+      identifiers,
+      partitionKey: 'pA',
+      skipLogging: true,
+      logger: H.loggerSpies,
+    });
+
+    expect(postMock).toHaveBeenCalledTimes(3);
+    expect(out).toHaveLength(1);
+    expect(H.loggerSpies.warn).toHaveBeenCalled();
+  });
 });
 /* eslint-enable @typescript-eslint/no-explicit-any,@typescript-eslint/no-unused-vars,require-await */
