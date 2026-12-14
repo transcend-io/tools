@@ -1,9 +1,11 @@
 import type { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { getRequestAuth } from '../src/auth-context.js';
 import type { AuthCredentials } from '../src/auth.js';
 import { McpHostClient } from '../src/capabilities/types.js';
+import { ToolError } from '../src/errors.js';
 import { mcpSessionContext, type McpSession } from '../src/mcp-session-context.js';
 import {
   createSendFeedbackTool,
@@ -61,14 +63,13 @@ describe('send_feedback', () => {
     expect(info).not.toHaveBeenCalled();
   });
 
-  it('logs the feedback with the API error when the API call fails', async () => {
+  it('logs the feedback with the API error when the API call fails for another reason', async () => {
     const { tool, info } = feedbackTool(
       API_KEY_AUTH,
       vi.fn().mockRejectedValue(new Error('Cannot query field "createMcpFeedbackReport"')),
     );
     const args = tool.zodSchema.parse({ kind: SendFeedbackKind.Other, message: 'hello' });
-
-    const result = await tool.handler(args);
+    const result = await mcpSessionContext.run(SESSION, () => tool.handler(args));
 
     expect(result).toMatchObject({ success: true });
     expect(info).toHaveBeenCalledWith(
@@ -78,29 +79,39 @@ describe('send_feedback', () => {
         message: 'hello',
         storeError: 'Cannot query field "createMcpFeedbackReport"',
         authType: 'apiKey',
+        host: McpHostClient.Cursor,
+        clientName: 'cursor-vscode',
       }),
     );
     expect(JSON.stringify(info.mock.calls[0][1])).not.toContain('secret-api-key');
   });
 
-  it('logs the feedback with the connected host when signed out', async () => {
+  it('returns an error and logs nothing when signed out', async () => {
     const { tool, info, makeRequest } = feedbackTool(null);
     const args = tool.zodSchema.parse({ kind: SendFeedbackKind.Confusing, message: 'unclear' });
 
-    const result = await mcpSessionContext.run(SESSION, () => tool.handler(args));
+    const result = await tool.handler(args);
 
-    expect(result).toMatchObject({ success: true });
+    expect(result).toMatchObject({ success: false, code: McpToolErrorCode.AuthError });
     expect(tool.requireAuth).toBe(false);
     expect(makeRequest).not.toHaveBeenCalled();
-    expect(info).toHaveBeenCalledWith(
-      MCP_FEEDBACK_LOG_MESSAGE,
-      expect.objectContaining({
-        kind: SendFeedbackKind.Confusing,
-        message: 'unclear',
-        host: McpHostClient.Cursor,
-        clientName: 'cursor-vscode',
-      }),
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['rejects the credentials', McpToolErrorCode.AuthError],
+    ['rate-limits the organization', McpToolErrorCode.RateLimited],
+  ])('returns an error and logs nothing when the API %s', async (_, code) => {
+    const { tool, info } = feedbackTool(
+      API_KEY_AUTH,
+      vi.fn().mockRejectedValue(new ToolError(code, 'refused', false)),
     );
+    const args = tool.zodSchema.parse({ kind: SendFeedbackKind.Bug, message: 'hello' });
+
+    const result = await tool.handler(args);
+
+    expect(result).toMatchObject({ success: false, code });
+    expect(info).not.toHaveBeenCalled();
   });
 
   it('logs the organization but not the cookie when a session-cookie call fails', async () => {

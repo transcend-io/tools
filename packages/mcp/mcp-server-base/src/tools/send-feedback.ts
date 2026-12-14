@@ -1,7 +1,9 @@
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { z } from 'zod';
 
 import { requestAuthContext } from '../auth-context.js';
 import { SimpleLogger, type TranscendGraphQLBase } from '../clients/graphql/base.js';
+import { ToolError } from '../errors.js';
 import { resolveMcpPackageVersion } from '../mcp-package-version.js';
 import { getMcpSession } from '../mcp-session-context.js';
 import { getLazyOAuthCredentials } from '../oauth/lazy-auth.js';
@@ -79,9 +81,11 @@ const FEEDBACK_SENT_RESULT = createToolResult(true, {
  * Lets agents report problems with this MCP server to its maintainers.
  *
  * Signed-in calls store the feedback in the organization through the
- * `createMcpFeedbackReport` mutation. Signed-out calls, and calls where that
- * mutation fails, write one structured log line instead. Neither path prompts
- * for sign-in, and the log line never carries credentials.
+ * `createMcpFeedbackReport` mutation. Signed-out, rejected, and rate-limited
+ * calls get an error and write nothing, so anonymous or looping callers cannot
+ * fill the logs. Other failures, such as an API that lacks the mutation, write
+ * one structured log line instead. The tool never prompts for sign-in, and the
+ * log line never carries credentials.
  */
 export function createSendFeedbackTool({
   graphql,
@@ -110,20 +114,34 @@ export function createSendFeedbackTool({
     zodSchema: SendFeedbackSchema,
     handler: async ({ kind, message, toolName, workaround }) => {
       const auth = graphql.effectiveAuth() ?? getLazyOAuthCredentials();
-      let storeError: string | undefined;
-      if (auth) {
-        try {
-          await requestAuthContext.run(auth, () =>
-            graphql.makeRequest(
-              CREATE_MCP_FEEDBACK_REPORT,
-              { input: { kind, message, toolName, workaround } },
-              { retries: 0, timeout: 10_000 },
-            ),
-          );
-          return FEEDBACK_SENT_RESULT;
-        } catch (error) {
-          storeError = error instanceof Error ? error.message : String(error);
+      if (!auth) {
+        return createToolResult(false, undefined, 'Sign in to Transcend to send feedback.', {
+          code: McpToolErrorCode.AuthError,
+          retryable: false,
+        });
+      }
+
+      let storeError: string;
+      try {
+        await requestAuthContext.run(auth, () =>
+          graphql.makeRequest(
+            CREATE_MCP_FEEDBACK_REPORT,
+            { input: { kind, message, toolName, workaround } },
+            { retries: 0, timeout: 10_000 },
+          ),
+        );
+        return FEEDBACK_SENT_RESULT;
+      } catch (error) {
+        if (
+          error instanceof ToolError &&
+          (error.code === McpToolErrorCode.AuthError || error.code === McpToolErrorCode.RateLimited)
+        ) {
+          return createToolResult(false, undefined, `Feedback was not sent: ${error.message}`, {
+            code: error.code,
+            retryable: false,
+          });
         }
+        storeError = error instanceof Error ? error.message : String(error);
       }
 
       const client = getMcpSession()?.client;
@@ -132,14 +150,14 @@ export function createSendFeedbackTool({
         message,
         ...(toolName && { toolName }),
         ...(workaround && { workaround }),
-        ...(storeError && { storeError }),
+        storeError,
         correlationId: toolCallContext.getStore()?.correlationId,
         host: client?.host,
         clientName: client?.clientInfo?.name,
         clientVersion: client?.clientInfo?.version,
         mcpVersion: resolveMcpPackageVersion(),
-        authType: auth?.type,
-        ...(auth?.type === 'sessionCookie' && { organizationId: auth.organizationId }),
+        authType: auth.type,
+        ...(auth.type === 'sessionCookie' && { organizationId: auth.organizationId }),
       });
       return FEEDBACK_SENT_RESULT;
     },
