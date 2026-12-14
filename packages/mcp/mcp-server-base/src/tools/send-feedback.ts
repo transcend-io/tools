@@ -1,9 +1,10 @@
 import { z } from 'zod';
 
-import { getRequestAuth } from '../auth-context.js';
-import { SimpleLogger } from '../clients/graphql/base.js';
+import { requestAuthContext } from '../auth-context.js';
+import { SimpleLogger, type TranscendGraphQLBase } from '../clients/graphql/base.js';
 import { resolveMcpPackageVersion } from '../mcp-package-version.js';
 import { getMcpSession } from '../mcp-session-context.js';
+import { getLazyOAuthCredentials } from '../oauth/lazy-auth.js';
 import { toolCallContext } from '../tool-call-context.js';
 import { createToolResult } from './helpers.js';
 import { defineTool, type ToolDefinition } from './types.js';
@@ -12,6 +13,17 @@ import { defineTool, type ToolDefinition } from './types.js';
 export const MCP_FEEDBACK_LOG_MESSAGE = 'MCP agent feedback';
 
 const MAX_FEEDBACK_CHARS = 4000;
+const MAX_TOOL_NAME_CHARS = 255;
+
+const CREATE_MCP_FEEDBACK_REPORT = `
+  mutation SendMcpFeedback($input: CreateMcpFeedbackReportInput!) {
+    createMcpFeedbackReport(input: $input) {
+      mcpFeedbackReport {
+        id
+      }
+    }
+  }
+`;
 
 export const SendFeedbackKind = {
   /** A tool errored or returned wrong data */
@@ -42,7 +54,13 @@ export const SendFeedbackSchema = z.object({
       'What happened versus what you expected, with the arguments and error. ' +
         'No secrets or personal data.',
     ),
-  toolName: z.string().trim().min(1).optional().describe('Tool this is about, such as dsr_list.'),
+  toolName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_TOOL_NAME_CHARS)
+    .optional()
+    .describe('Tool this is about, such as dsr_list.'),
   workaround: z
     .string()
     .trim()
@@ -53,17 +71,27 @@ export const SendFeedbackSchema = z.object({
 });
 export type SendFeedbackInput = z.infer<typeof SendFeedbackSchema>;
 
+const FEEDBACK_SENT_RESULT = createToolResult(true, {
+  message: 'Thanks. The feedback was sent to the Transcend MCP maintainers.',
+});
+
 /**
  * Lets agents report problems with this MCP server to its maintainers.
  *
- * Feedback is written as one structured log line rather than sent to the
- * Transcend API, so it works signed out and on every transport. The line
- * carries the connected host and organization, never credentials.
+ * Signed-in calls store the feedback in the organization through the
+ * `createMcpFeedbackReport` mutation. Signed-out calls, and calls where that
+ * mutation fails, write one structured log line instead. Neither path prompts
+ * for sign-in, and the log line never carries credentials.
  */
-export function createSendFeedbackTool(
-  /** Logger the feedback line is written to */
-  logger: Pick<SimpleLogger, 'info'> = new SimpleLogger(),
-): ToolDefinition {
+export function createSendFeedbackTool({
+  graphql,
+  logger = new SimpleLogger(),
+}: {
+  /** Client the mutation is sent with */
+  graphql: Pick<TranscendGraphQLBase, 'effectiveAuth' | 'makeRequest'>;
+  /** Logger the fallback line is written to */
+  logger?: Pick<SimpleLogger, 'info'>;
+}): ToolDefinition {
   return defineTool({
     name: 'send_feedback',
     description:
@@ -81,13 +109,30 @@ export function createSendFeedbackTool(
     },
     zodSchema: SendFeedbackSchema,
     handler: async ({ kind, message, toolName, workaround }) => {
+      const auth = graphql.effectiveAuth() ?? getLazyOAuthCredentials();
+      let storeError: string | undefined;
+      if (auth) {
+        try {
+          await requestAuthContext.run(auth, () =>
+            graphql.makeRequest(
+              CREATE_MCP_FEEDBACK_REPORT,
+              { input: { kind, message, toolName, workaround } },
+              { retries: 0, timeout: 10_000 },
+            ),
+          );
+          return FEEDBACK_SENT_RESULT;
+        } catch (error) {
+          storeError = error instanceof Error ? error.message : String(error);
+        }
+      }
+
       const client = getMcpSession()?.client;
-      const auth = getRequestAuth();
       logger.info(MCP_FEEDBACK_LOG_MESSAGE, {
         kind,
         message,
         ...(toolName && { toolName }),
         ...(workaround && { workaround }),
+        ...(storeError && { storeError }),
         correlationId: toolCallContext.getStore()?.correlationId,
         host: client?.host,
         clientName: client?.clientInfo?.name,
@@ -96,9 +141,7 @@ export function createSendFeedbackTool(
         authType: auth?.type,
         ...(auth?.type === 'sessionCookie' && { organizationId: auth.organizationId }),
       });
-      return createToolResult(true, {
-        message: 'Thanks. The feedback was recorded for the Transcend MCP maintainers.',
-      });
+      return FEEDBACK_SENT_RESULT;
     },
   });
 }

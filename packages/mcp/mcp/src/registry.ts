@@ -93,7 +93,7 @@ export class ToolRegistry {
     maybeRegister(TranscendMcpServer.Admin, getAdminTools(this.clients));
     maybeRegister(TranscendMcpServer.Config, getConfigTools(this.clients));
     // Not behind the allowlist: feedback about any subset of tools is still useful.
-    this.registerToolsFromModule([createSendFeedbackTool()]);
+    this.registerToolsFromModule([createSendFeedbackTool({ graphql: this.clients.graphql })]);
   }
 
   private registerToolsFromModule(tools: ToolDefinition[]): void {

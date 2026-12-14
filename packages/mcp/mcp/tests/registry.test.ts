@@ -48,7 +48,7 @@ const allTools = [
   ...getPrivacyCenterTools(mockClients),
   ...getAdminTools(mockClients),
   ...getConfigTools(mockClients),
-  createSendFeedbackTool(),
+  createSendFeedbackTool(mockClients),
 ];
 
 describe('ToolRegistry', () => {

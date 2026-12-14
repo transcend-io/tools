@@ -40,7 +40,7 @@ const allTools = [
   ...getPrivacyCenterTools(mockClients),
   ...getAdminTools(mockClients),
   ...getConfigTools(mockClients),
-  createSendFeedbackTool(),
+  createSendFeedbackTool(mockClients),
 ];
 
 const toolByName = (name: string) => allTools.find((t) => t.name === name)!;
