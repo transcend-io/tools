@@ -70,15 +70,20 @@ export async function parsePreferenceFileFormatFromCsv(
 
   // Validate that all rows have valid timestamp
   if (currentState.getValue('timestampColumn') !== NONE_PREFERENCE_MAP) {
-    const timestampColumnsMissing = preferences
-      .map((pref, ind) => (pref[currentState.getValue('timestampColumn')!] ? null : [ind]))
-      .filter((x): x is number[] => !!x)
-      .flat();
-    if (timestampColumnsMissing.length > 0) {
+    const timestampColumn = currentState.getValue('timestampColumn')!;
+    const invalidTimestampRowIndexes = preferences.flatMap((pref, ind) => {
+      const raw = pref[timestampColumn]?.trim() ?? '';
+      if (!raw) {
+        return [ind];
+      }
+      if (Number.isNaN(Date.parse(raw))) {
+        return [ind];
+      }
+      return [];
+    });
+    if (invalidTimestampRowIndexes.length > 0) {
       throw new Error(
-        `The timestamp column "${currentState.getValue(
-          'timestampColumn',
-        )}" is missing a value for the following rows: ${timestampColumnsMissing.join('\n')}`,
+        `The timestamp column "${timestampColumn}" is missing or invalid for the following rows: ${invalidTimestampRowIndexes.join(', ')}`,
       );
     }
     logger.info(

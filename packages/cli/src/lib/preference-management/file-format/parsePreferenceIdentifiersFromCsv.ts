@@ -1,15 +1,12 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
 import type { FileFormatState, Identifier } from '@transcend-io/sdk';
-import Bluebird from 'bluebird';
+import { mapSeries } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';
-// groupBy
 import { uniq, keyBy } from 'lodash-es';
 
 import { logger } from '../../../logger.js';
 import { inquirerConfirmBoolean } from '../../helpers/index.js';
-
-const { mapSeries } = Bluebird;
 
 /* eslint-disable no-param-reassign */
 

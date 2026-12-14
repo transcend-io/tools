@@ -37,6 +37,20 @@ describe('parsePreferenceFileFormatFromCsv', () => {
     ).rejects.toThrow(/No timestamp column configured/);
   });
 
+  it('rejects rows whose timestamp does not parse', async () => {
+    const schemaState = createSchemaState({
+      columnToIdentifier: { email: { name: 'email', isUniqueOnPreferenceStore: true } },
+    });
+
+    await expect(
+      parsePreferenceFileFormatFromCsv(
+        [{ email: 'a@example.com', updatedAt: 'not-a-date' }],
+        schemaState,
+        { nonInteractive: true },
+      ),
+    ).rejects.toThrow(/missing or invalid.*0/);
+  });
+
   it('validates every row has a timestamp when configured', async () => {
     const schemaState = createSchemaState({
       columnToIdentifier: { email: { name: 'email', isUniqueOnPreferenceStore: true } },
@@ -51,7 +65,7 @@ describe('parsePreferenceFileFormatFromCsv', () => {
         schemaState,
         { nonInteractive: true },
       ),
-    ).rejects.toThrow(/missing a value/);
+    ).rejects.toThrow(/missing or invalid.*1/);
   });
 
   it('returns schema state when all timestamps are present', async () => {

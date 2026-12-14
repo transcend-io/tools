@@ -18,7 +18,7 @@ import {
 import type { ObjByString } from '@transcend-io/type-utils';
 import colors from 'colors';
 import type { Got } from 'got';
-import { keyBy } from 'lodash-es';
+import { keyBy, uniqBy } from 'lodash-es';
 
 import { logger } from '../../../logger.js';
 import { parsePreferenceAndPurposeValuesFromCsv } from './parsePreferenceAndPurposeValuesFromCsv.js';
@@ -47,7 +47,7 @@ export async function parsePreferenceManagementCsvWithCache(
     allowedIdentifierNames,
     identifierColumns,
     downloadIdentifierConcurrency,
-    identifierDownloadLogInterval: _identifierDownloadLogInterval,
+    identifierDownloadLogInterval,
     columnsToIgnore,
     onProgress,
     nonInteractive = false,
@@ -123,13 +123,18 @@ export async function parsePreferenceManagementCsvWithCache(
       columnToIdentifier: currentColumnToIdentifierMap,
     }),
   );
+  const uniqueIdentifiersForLookup = uniqBy(
+    identifiers.map(({ name, value }) => ({ name, value })),
+    ({ name, value }) => `${name}\0${value}`,
+  );
 
   const existingConsentRecords = skipExistingRecordCheck
     ? []
     : await getPreferencesForIdentifiers(sombra, {
-        identifiers: identifiers.map(({ value }) => ({ value })),
+        identifiers: uniqueIdentifiersForLookup,
         partitionKey,
         concurrency: downloadIdentifierConcurrency,
+        logInterval: identifierDownloadLogInterval,
         logger,
         onProgress: onProgress
           ? (completed, total) =>

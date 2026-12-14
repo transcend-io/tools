@@ -1,6 +1,6 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { FileFormatState, type PreferenceTopic } from '@transcend-io/sdk';
+import { FileFormatState, type PreferenceTopic, type PurposeRowMapping } from '@transcend-io/sdk';
 import { mapSeries, splitCsvToList } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';
@@ -41,6 +41,63 @@ function looksNull(value: string): boolean {
  */
 function looksOptedIn(value: string): boolean {
   return !FALSY_VALUES.has(value.trim().toLowerCase()) && !looksNull(value);
+}
+
+/**
+ * Whether a CSV cell value matches a Select/MultiSelect option slug and must not auto-map to null.
+ *
+ * @param value - raw CSV cell value
+ * @param purposeMapping - column purpose mapping
+ * @param preferenceTopics - org preference topics
+ * @returns true when the value is a real preference option slug
+ */
+function isPreferenceOptionSlug(
+  value: string,
+  purposeMapping: PurposeRowMapping,
+  preferenceTopics: PreferenceTopic[],
+): boolean {
+  if (purposeMapping.preference === null) {
+    return false;
+  }
+  const preferenceTopic = preferenceTopics.find((x) => x.slug === purposeMapping.preference);
+  if (!preferenceTopic) {
+    return false;
+  }
+  if (
+    preferenceTopic.type !== PreferenceTopicType.Select &&
+    preferenceTopic.type !== PreferenceTopicType.MultiSelect
+  ) {
+    return false;
+  }
+  const optionSlugs = new Set(preferenceTopic.preferenceOptionValues.map(({ slug }) => slug));
+  if (preferenceTopic.type === PreferenceTopicType.MultiSelect) {
+    return splitCsvToList(value).every((token) => optionSlugs.has(token));
+  }
+  return optionSlugs.has(value);
+}
+
+/**
+ * Ensure every token in a multi-select cell has a value mapping when running non-interactively.
+ *
+ * @param value - raw CSV cell value
+ * @param col - column name
+ * @param purposeMapping - column purpose mapping
+ * @throws when a token lacks a mapping
+ */
+function assertNonInteractiveMultiSelectTokensMapped(
+  value: string,
+  col: string,
+  purposeMapping: PurposeRowMapping,
+): void {
+  const unmappedTokens = splitCsvToList(value).filter(
+    (token) => purposeMapping.valueMapping[token] === undefined,
+  );
+  if (unmappedTokens.length > 0) {
+    throw new Error(
+      `Value "${value}" for column "${col}" has unmapped token(s): ${unmappedTokens.join(', ')}. ` +
+        "Run 'transcend consent configure-preference-upload' to update the config.",
+    );
+  }
 }
 
 /**
@@ -148,17 +205,25 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
         return;
       }
 
-      if (looksNull(value)) {
+      if (!isPreferenceOptionSlug(value, purposeMapping, preferenceTopics) && looksNull(value)) {
         logger.info(
           colors.magenta(
             `Value "${value || '(empty)'}" for column "${col}" → null (no preference)`,
           ),
         );
-        purposeMapping.valueMapping[value] = null as unknown as boolean;
+        purposeMapping.valueMapping[value] = null;
         return;
       }
 
       if (nonInteractive) {
+        const preferenceTopic =
+          purposeMapping.preference === null
+            ? undefined
+            : preferenceTopics.find((x) => x.slug === purposeMapping.preference);
+        if (preferenceTopic?.type === PreferenceTopicType.MultiSelect) {
+          assertNonInteractiveMultiSelectTokensMapped(value, col, purposeMapping);
+          return;
+        }
         throw new Error(
           `Value "${value}" for column "${col}" has no mapping in the config. ` +
             "Run 'transcend consent configure-preference-upload' to update the config.",
@@ -184,7 +249,7 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
           },
         ]);
         purposeMapping.valueMapping[value] =
-          purposeValue === 'null' ? (null as unknown as boolean) : purposeValue === 'true';
+          purposeValue === 'null' ? null : purposeValue === 'true';
       }
 
       // if preference is not null, this column is for a specific preference
@@ -214,7 +279,7 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
             },
           ]);
           purposeMapping.valueMapping[value] =
-            preferenceValue === 'null' ? (null as unknown as boolean) : preferenceValue === 'true';
+            preferenceValue === 'null' ? null : preferenceValue === 'true';
           return;
         }
 
@@ -236,9 +301,7 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
             },
           ]);
           purposeMapping.valueMapping[value] =
-            preferenceValue === '__null__'
-              ? (null as unknown as boolean)
-              : (preferenceValue as unknown as boolean);
+            preferenceValue === '__null__' ? null : preferenceValue;
           return;
         }
 
@@ -270,9 +333,7 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
               },
             ]);
             purposeMapping.valueMapping[parsedValue] =
-              preferenceValue === '__null__'
-                ? (null as unknown as boolean)
-                : (preferenceValue as unknown as boolean);
+              preferenceValue === '__null__' ? null : preferenceValue;
           });
           return;
         }
