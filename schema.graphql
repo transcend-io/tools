@@ -663,6 +663,8 @@ enum DatabaseModelName {
   AirgapCookieTeam
   ConsentSiteUser
   ConsentSiteTeam
+  ConsentSitePathUser
+  ConsentSitePathTeam
   AirgapDataFlowUser
   AirgapDataFlowTeam
   AssessmentSectionExternalAssigneeToken
@@ -1566,6 +1568,7 @@ enum CommunicationMessage {
   ASSESSMENT_EMAIL
   ROPA_VIEW_INVITE
   INTEGRATION_RECONNECT_REQUIRED
+  DATA_SILO_OWNER_ATTENTION_REQUESTED
   MAESTRO_RULE_TERMINAL_FAILURE
   NEW_DEVICE_SIGN_IN
 }
@@ -3432,6 +3435,7 @@ enum RequestOrderField {
 }
 
 enum SkipRequestDataSiloStatus {
+  RESOLVED
   SKIPPED
   SKIPPED_DUE_TO_EXCEPTION
 }
@@ -4487,10 +4491,10 @@ enum FeatureDefinitionName {
   AIRGAP_PREFIX_MODULES
   AGENTIC_ASSIST_TOTAL_USD_COST_LIMIT
   ALLOW_PRIVATE_DOCKER_REGISTRY_ACCESS
+  BROWSER_RECORD_OF_CONSENT
   ASSESSMENTS
   ASSESSMENTS_MAX_FILE_SIZE
   AUDITOR_MONTHLY_USAGE_LIMIT
-  BROWSER_RECORD_OF_CONSENT
   CONSENT_WORKFLOWS
   CUSTOM_DOMAIN_UI
   DATA_LINEAGE
@@ -5062,6 +5066,8 @@ enum AuditEventCode {
   CONSENT_SITE_ATTRIBUTE
   CONSENT_SITE_OWNER
   CONSENT_SITE_TEAM
+  CONSENT_SITE_PATH_OWNER
+  CONSENT_SITE_PATH_TEAM
   AIRGAP_BUNDLE_TCF_STACK
   AIRGAP_PARTITION
   CONSENT_PARTITION_PURGE
@@ -5144,6 +5150,8 @@ enum CONSENT_AUDIT_EVENTS {
   CONSENT_SITE_ATTRIBUTE
   CONSENT_SITE_OWNER
   CONSENT_SITE_TEAM
+  CONSENT_SITE_PATH_OWNER
+  CONSENT_SITE_PATH_TEAM
   EXPERIENCE
   EXPERIENCE_PURPOSE
   TRACKING_PURPOSE
@@ -5625,6 +5633,7 @@ type Query {
   policyEngineBundle(id: ID!): PolicyEngineBundle!
   policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput): PolicyEngineBundlesPayload!
   policyEngineBundleVersion(id: ID!): PolicyEngineBundleVersion!
+  policyEngineBundleVersions(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleVersionsFilterInput!): PolicyEngineBundleVersionsPayload!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
   predictPrivacyPolicyUrl: PredictPrivacyPolicyUrlPayload!
   preference(filterBy: PreferenceFiltersInput!): PreferencePayload!
@@ -5978,6 +5987,7 @@ type Mutation {
   migrateRequestConfigurationsToWorkflows(input: MigrateRequestConfigurationsToWorkflowsInput!): MigrateRequestConfigurationsToWorkflowsPayload!
   notifyAdditionalTime(input: AdditionalTimeInput!): NotifyAdditionalTimePayload!
   notifyAdditionalTimes(input: NotifyAdditionalTimesInput!): NotifyAdditionalTimesPayload!
+  notifyDataSiloOwners(input: NotifyDataSiloOwnersInput!): NotifyDataSiloOwnersPayload!
   oauthLink(input: OAuthLinkInput!): OauthLinkPayload!
   oauthRevoke(input: OAuthRevokeInput!): OauthRevokePayload!
   oauthToken(input: OAuthTokenInput!): OauthTokenPayload!
@@ -6127,6 +6137,7 @@ type Mutation {
   updateConsentManagerPartition(input: UpdateConsentManagerPartitionInput!): UpdateConsentManagerPartitionPayload!
   updateConsentManagerTheme(input: UpdateConsentManagerThemeInput!): UpdateConsentManagerThemePayload!
   updateConsentManagerToLatestVersion(id: ID!, input: DeployConsentManagerInput!): UpdateConsentManagerToLatestVersionPayload!
+  updateConsentSitePath(input: UpdateConsentSitePathInput!): UpdateConsentSitePathPayload!
   updateConsentUiTheme(input: UpdateConsentUiThemeInput!): UpdateConsentUiThemePayload!
   updateConsentUiVariant(input: UpdateConsentUiVariantInput!): UpdateConsentUiVariantPayload!
   updateCustomFunction(input: UpdateCustomFunctionInput!, dhEncrypted: String): UpdateCustomFunctionPayload!
@@ -10044,6 +10055,11 @@ type ConsentSitePath {
   childCount: Int!
   topDataFlows: [DataFlow!]!
   topCookies: [Cookie!]!
+  owners: [UserPreview!]!
+  teams: [TeamPreview!]!
+  inheritedOwners: [UserPreview!]!
+  inheritedTeams: [TeamPreview!]!
+  inheritedFromPath: String
 }
 
 input ConsentSitePathOrder {
@@ -12758,6 +12774,12 @@ input DataSiloLineageFiltersInput {
   includeUnconnected: Boolean
 }
 
+type DataSiloOwnerNotificationSummary {
+  createdAt: Date!
+  userName: String!
+  recipientCount: Int!
+}
+
 type DataSiloPluginConfiguration {
   defaultEnabled: Boolean
 }
@@ -12809,6 +12831,7 @@ type DataSiloProcessingHealth {
   completedLast24h: Int!
   daily: [DataSiloProcessingHealthDailyBucket!]!
   diagnosis: DataSiloProcessingDiagnosis!
+  lastOwnerNotification: DataSiloOwnerNotificationSummary
 }
 
 type DataSiloProcessingHealthBucket {
@@ -16085,6 +16108,24 @@ input NotifyAdditionalTimesInput {
   sendEmail: Boolean
 }
 
+type NotifyDataSiloOwnersPayload {
+  clientMutationId: String
+  recipientCount: Int!
+  notifiedAt: Date!
+}
+
+input NotifyDataSiloOwnersInput {
+  dataSiloId: ID!
+  note: String
+  excludeUserIds: [ID!]
+  excludeTeamIds: [ID!]
+}
+
+type NotifyDataSiloOwnersResponse {
+  recipientCount: Int!
+  notifiedAt: Date!
+}
+
 type OauthClient implements OauthClientInterface {
   id: String!
   listTitle: String!
@@ -16592,9 +16633,21 @@ type PolicyEngineBundleVersion {
   regoFileCount: Int!
   description: String
   createdAt: Date!
+  activatedAt: Date
+  deactivatedAt: Date
   author: UserPreview
   apiKey: ApiKeyPreview
   files: [PolicyEngineBundleFile!]!
+}
+
+type PolicyEngineBundleVersionsPayload {
+  clientMutationId: String
+  nodes: [PolicyEngineBundleVersion!]!
+  totalCount: Int!
+}
+
+input PolicyEngineBundleVersionsFilterInput {
+  bundleId: ID!
 }
 
 input PolicyInput {
@@ -17726,6 +17779,7 @@ type QueryRocUserRecordsPayload {
   clientMutationId: String
   nodes: [RocUserRecordSchema!]!
   containsInitialRecord: Boolean!
+  historyMayBeTruncated: Boolean!
 }
 
 input QueryRocUserRecordsInput {
@@ -18316,6 +18370,8 @@ input RequestDataSiloFiltersInput {
   connectionState: [DataSiloConnectionState!]
   hasFiles: Boolean
   hasProfiles: Boolean
+  isTest: Boolean
+  requestAssignmentOnly: Boolean
 }
 
 input RequestDataSiloInput {
@@ -19390,6 +19446,7 @@ type RocUserRecordsPayload {
   nodes: [RocUserRecordSchema!]!
   decryptionContext: DecryptionContext!
   containsInitialRecord: Boolean!
+  historyMayBeTruncated: Boolean!
 }
 
 type RocUserRecordSchema {
@@ -20501,6 +20558,10 @@ input SkipRequestDataSilosInput {
   ids: [ID!]
   requestIds: [ID!]
   requestTypes: [RequestAction!]
+  includeHeldByOpenDataPoints: Boolean
+  createdBefore: Date
+  dryRun: Boolean
+  isTest: Boolean
 }
 
 type SkipRequestEnricherPayload {
@@ -22284,6 +22345,20 @@ input UpdateConsentPreferenceInput {
 type UpdateConsentPreferenceOutput {
   data: [ConsentRecord!]!
   decryptionContext: DecryptionContext!
+}
+
+type UpdateConsentSitePathPayload {
+  clientMutationId: String
+  consentSitePath: ConsentSitePath!
+}
+
+input UpdateConsentSitePathInput {
+  id: ID!
+  airgapBundleId: ID!
+  ownerIds: [ID!]
+  ownerEmails: [String!]
+  teamIds: [ID!]
+  teamNames: [String!]
 }
 
 type UpdateConsentUiThemePayload {
