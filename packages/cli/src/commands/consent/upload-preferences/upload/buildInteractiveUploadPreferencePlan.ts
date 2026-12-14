@@ -14,11 +14,11 @@ import type { Got } from 'got';
 import type { GraphQLClient } from 'graphql-request';
 import * as t from 'io-ts';
 
-import { parsePreferenceManagementCsvWithCache } from '../../../lib/preference-management/file-format/index.js';
-import { parseAttributesFromString, readCsv } from '../../../lib/requests/index.js';
-import { logger } from '../../../logger.js';
-import type { PreferenceSchemaInterface } from './artifacts/index.js';
-import type { PreferenceReceiptsInterface } from './artifacts/receipts/index.js';
+import { parsePreferenceManagementCsvWithCache } from '../../../../lib/preference-management/file-format/index.js';
+import { parseAttributesFromString, readCsv } from '../../../../lib/requests/index.js';
+import { logger } from '../../../../logger.js';
+import type { PreferenceSchemaInterface } from '../artifacts/index.js';
+import type { PreferenceReceiptsInterface } from '../artifacts/receipts/index.js';
 
 export interface InteractiveUploadPreferencePlan {
   /** CSV file path to load preference records from */

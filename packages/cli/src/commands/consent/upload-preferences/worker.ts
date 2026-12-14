@@ -7,9 +7,11 @@ import { CHILD_FLAG, splitCsvToList, type ToWorker } from '@transcend-io/utils';
 import { logger } from '../../../logger.js';
 import { getFilePrefix, makeSchemaState } from './artifacts/index.js';
 import { makeReceiptsState } from './artifacts/receipts/index.js';
-import { buildInteractiveUploadPreferencePlan } from './buildInteractiveUploadPreferencePlan.js';
 import type { TaskCommonOpts } from './helpers.js';
-import { interactivePreferenceUploaderFromPlan } from './interactivePreferenceUploaderFromPlan.js';
+import {
+  buildInteractiveUploadPreferencePlan,
+  interactivePreferenceUploaderFromPlan,
+} from './upload/index.js';
 
 /**
  * Run the child process for handling upload preferences.

@@ -18,37 +18,9 @@ export interface TaskCommonOpts {
   dryRun: boolean;
   attributes: string;
   forceTriggerWorkflows: boolean;
-  /** Path to the column-mapping config file */
   schemaFile: string;
-  /** Directory where per-file receipts are written */
   receiptsFolder: string;
 }
-
-/** Fields on the main command flags that map into worker task options */
-export type UploadPreferencesWorkerFlags = Pick<
-  TaskCommonOpts,
-  | 'auth'
-  | 'partition'
-  | 'sombraAuth'
-  | 'directory'
-  | 'transcendUrl'
-  | 'skipConflictUpdates'
-  | 'uploadConcurrency'
-  | 'uploadLogInterval'
-  | 'maxChunkSize'
-  | 'downloadIdentifierConcurrency'
-  | 'rateLimitRetryDelay'
-  | 'maxRecordsToReceipt'
-  | 'skipWorkflowTriggers'
-  | 'skipExistingRecordCheck'
-  | 'isSilent'
-  | 'dryRun'
-  | 'attributes'
-  | 'forceTriggerWorkflows'
-> & {
-  schemaFile: string;
-  receiptsFolder: string;
-};
 
 /**
  * Copy upload-preferences flags into worker task options.
@@ -56,6 +28,6 @@ export type UploadPreferencesWorkerFlags = Pick<
  * @param flags - Worker-ready flags from the parent command
  * @returns Task options sent to child processes
  */
-export function buildCommonOpts(flags: UploadPreferencesWorkerFlags): TaskCommonOpts {
+export function buildCommonOpts(flags: TaskCommonOpts): TaskCommonOpts {
   return { ...flags };
 }

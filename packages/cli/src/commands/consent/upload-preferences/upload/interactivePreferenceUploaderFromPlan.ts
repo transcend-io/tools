@@ -11,9 +11,9 @@ import colors from 'colors';
 import type { Got } from 'got';
 import { chunk, groupBy } from 'lodash-es';
 
-import { RETRYABLE_BATCH_STATUSES } from '../../../constants.js';
-import { logger } from '../../../logger.js';
-import type { PreferenceReceiptsInterface } from './artifacts/receipts/index.js';
+import { RETRYABLE_BATCH_STATUSES } from '../../../../constants.js';
+import { logger } from '../../../../logger.js';
+import type { PreferenceReceiptsInterface } from '../artifacts/receipts/index.js';
 import type { InteractiveUploadPreferencePlan } from './buildInteractiveUploadPreferencePlan.js';
 
 const { map: pMap } = Bluebird;
