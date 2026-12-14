@@ -31,6 +31,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend request cron pull-identifiers`](#transcend-request-cron-pull-identifiers)
   - [`transcend request cron mark-identifiers-completed`](#transcend-request-cron-mark-identifiers-completed)
   - [`transcend consent build-xdi-sync-endpoint`](#transcend-consent-build-xdi-sync-endpoint)
+  - [`transcend consent configure-preference-upload`](#transcend-consent-configure-preference-upload)
   - [`transcend consent deploy`](#transcend-consent-deploy)
   - [`transcend consent generate-access-tokens`](#transcend-consent-generate-access-tokens)
   - [`transcend consent pull-consent-metrics`](#transcend-consent-pull-consent-metrics)
@@ -1796,6 +1797,33 @@ transcend consent build-xdi-sync-endpoint \
   --auth=./api-keys.json \
   --xdiLocation=https://cdn.your-site.com/xdi.js \
   --transcendUrl=https://api.us.transcend.io
+```
+
+### `transcend consent configure-preference-upload`
+
+```txt
+USAGE
+  transcend consent configure-preference-upload (--auth value) [--sombraAuth value] [--transcendUrl value] (--directory value) [--schemaFilePath value] (--partition value)
+  transcend consent configure-preference-upload --help
+
+Interactively configure the column mapping for preference CSV uploads.
+
+Scans ALL CSV files in the given directory to discover every column header
+and every unique value per column, then walks through an interactive editor
+to build the full mapping config (identifiers, ignored columns, timestamp,
+purposes/preferences and their value mappings).
+
+The resulting config JSON is reused by 'upload-preferences' so subsequent
+uploads run fully non-interactively.
+
+FLAGS
+      --auth             The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "View Preference Store Settings", "View Identity Verification Settings"
+     [--sombraAuth]      The Sombra internal key, use for additional authentication when self-hosting Sombra
+     [--transcendUrl]    URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                           [default = https://api.transcend.io]
+      --directory        Path to the directory of CSV files to scan for column headers and unique values
+     [--schemaFilePath]  Path to the config JSON file. Defaults to <directory>/../preference-upload-schema.json
+      --partition        The partition key for the preference store
+  -h  --help             Print help information and exit
 ```
 
 ### `transcend consent deploy`
