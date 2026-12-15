@@ -1,4 +1,5 @@
 import { z } from '@transcend-io/mcp-server-base';
+import { DocsFaqTopic, DocsProduct } from '@transcend-io/privacy-types';
 import { LRUCache } from 'lru-cache';
 
 /** Public FAQ index URL (faqs.json). */
@@ -105,14 +106,22 @@ export interface FaqEntry {
   /** Absolute URL to the FAQ entry, with its `#id` anchor. */
   url: string;
   /** Products this entry applies to. Empty when untagged. */
-  products: string[];
-  /** Topic label, or `null` when the entry has none. */
-  topic: string | null;
+  products: DocsProduct[];
+  /** Topic area, or `null` when the entry sits in a product area. */
+  topic: DocsFaqTopic | null;
   /** Absolute URLs linked from the answer. */
   links: string[];
   /** Corpus IDs this entry came from. */
   corpusIds: string[];
 }
+
+/**
+ * Known enum values from the publisher. The docs app deploys ahead of this
+ * package, so unknown products drop and an unknown topic becomes `null`
+ * instead of failing the whole index.
+ */
+const docsProductValues = new Set<string>(Object.values(DocsProduct));
+const docsFaqTopicValues = new Set<string>(Object.values(DocsFaqTopic));
 
 const FaqEntrySchema = z.object({
   id: z.string(),
@@ -126,11 +135,16 @@ const FaqEntrySchema = z.object({
       return false;
     }
   }, 'url must be an absolute https URL'),
-  products: z.array(z.string()).default([]),
+  products: z
+    .array(z.string())
+    .default([])
+    .transform((values) => values.filter((value) => docsProductValues.has(value)) as DocsProduct[]),
   topic: z
     .string()
     .nullish()
-    .transform((value) => value ?? null),
+    .transform((value) =>
+      value != null && docsFaqTopicValues.has(value) ? (value as DocsFaqTopic) : null,
+    ),
   links: z.array(z.string()).default([]),
   corpusIds: z.array(z.string()).default([]),
 });
@@ -255,9 +269,9 @@ export interface FaqSearchHit {
   /** Absolute URLs linked from the answer. */
   links: string[];
   /** Products this entry applies to, so callers can discover valid product filter values. */
-  products: string[];
-  /** Topic label, or `null` when the entry has none. */
-  topic: string | null;
+  products: DocsProduct[];
+  /** Topic area, or `null` when the entry sits in a product area. */
+  topic: DocsFaqTopic | null;
 }
 
 function stemToken(token: string): string {
@@ -319,10 +333,10 @@ export function searchFaqEntries(
   entries: FaqEntry[],
   query: string,
   options: {
-    /** Keep only entries tagged with this product (case-insensitive). */
-    product?: string;
-    /** Keep only entries with this topic (case-insensitive). */
-    topic?: string;
+    /** Keep only entries tagged with this product. */
+    product?: DocsProduct;
+    /** Keep only entries with this topic. */
+    topic?: DocsFaqTopic;
     /** Maximum hits to return. Defaults to 5, capped at 20. */
     limit?: number;
   } = {},

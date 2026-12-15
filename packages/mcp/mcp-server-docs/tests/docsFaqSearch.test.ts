@@ -1,3 +1,4 @@
+import { DocsFaqTopic, DocsProduct } from '@transcend-io/privacy-types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -10,7 +11,7 @@ import {
   type FaqEntry,
   type FaqIndexFetcher,
 } from '../src/docsFaq.js';
-import { createDocsFaqSearchTool } from '../src/tools/docs_faq_search.js';
+import { createDocsFaqSearchTool, DocsFaqSearchSchema } from '../src/tools/docs_faq_search.js';
 
 function makeEntry(overrides: Partial<FaqEntry> & Pick<FaqEntry, 'id' | 'question'>): FaqEntry {
   return {
@@ -31,8 +32,8 @@ const fixtureEntries: FaqEntry[] = [
     question: 'How long does a data subject request take?',
     variants: ['How fast do you fulfill a DSR?', 'DSR turnaround time'],
     answer: 'Most data subject requests complete within 30 days.',
-    products: ['DSR Automation'],
-    topic: 'data subject requests',
+    products: [DocsProduct.DsrAutomation],
+    topic: null,
     links: ['https://docs.transcend.io/docs/dsr'],
   }),
   makeEntry({
@@ -40,16 +41,24 @@ const fixtureEntries: FaqEntry[] = [
     question: 'How do I set up a consent banner?',
     variants: ['Add a cookie banner to my site'],
     answer: 'Create a banner in Consent Manager and deploy the snippet.',
-    products: ['Consent Manager'],
-    topic: 'consent',
+    products: [DocsProduct.ConsentManagement],
+    topic: null,
   }),
   makeEntry({
     id: 'dsr-billing',
     question: 'What does DSR Automation cost?',
     variants: [],
     answer: 'Pricing depends on volume.',
-    products: ['DSR Automation'],
-    topic: 'billing',
+    products: [DocsProduct.DsrAutomation],
+    topic: null,
+  }),
+  makeEntry({
+    id: 'security-baseline',
+    question: 'What security certifications does Transcend hold?',
+    variants: ['Which certifications do you have?'],
+    answer: 'Transcend holds SOC 2 Type II and ISO 27701 certifications.',
+    products: [],
+    topic: DocsFaqTopic.Security,
   }),
 ];
 
@@ -93,25 +102,27 @@ describe('searchFaqEntries', () => {
       answer: 'Create a banner in Consent Manager and deploy the snippet.',
       url: 'https://docs.transcend.io/faqs#consent-banner',
       links: [],
-      products: ['Consent Manager'],
-      topic: 'consent',
+      products: [DocsProduct.ConsentManagement],
+      topic: null,
     });
   });
 
-  it('filters by product case-insensitively', () => {
+  it('filters by product', () => {
     const hits = searchFaqEntries(fixtureEntries, 'data subject request', {
-      product: 'dsr automation',
+      product: DocsProduct.DsrAutomation,
     }).hits;
     expect(hits.map((hit) => hit.id)).toEqual(['dsr-timeline']);
   });
 
   it('filters by topic', () => {
-    const hits = searchFaqEntries(fixtureEntries, 'data subject request', {
-      topic: 'billing',
+    const hits = searchFaqEntries(fixtureEntries, 'security certifications', {
+      topic: DocsFaqTopic.Security,
     }).hits;
-    expect(hits).toEqual([]);
-    const billing = searchFaqEntries(fixtureEntries, 'cost pricing', { topic: 'billing' }).hits;
-    expect(billing.map((hit) => hit.id)).toEqual(['dsr-billing']);
+    expect(hits.map((hit) => hit.id)).toEqual(['security-baseline']);
+    const wrongTopic = searchFaqEntries(fixtureEntries, 'security certifications', {
+      topic: DocsFaqTopic.Compliance,
+    }).hits;
+    expect(wrongTopic).toEqual([]);
   });
 
   it('respects the limit and caps it at 20', () => {
@@ -178,8 +189,8 @@ describe('docs_faq_search tool', () => {
       answer: 'Most data subject requests complete within 30 days.',
       url: 'https://docs.transcend.io/faqs#dsr-timeline',
       links: ['https://docs.transcend.io/docs/dsr'],
-      products: ['DSR Automation'],
-      topic: 'data subject requests',
+      products: [DocsProduct.DsrAutomation],
+      topic: null,
     });
   });
 
@@ -220,12 +231,23 @@ describe('docs_faq_search tool', () => {
 
   it('applies product and topic filters through the handler', async () => {
     const tool = createDocsFaqSearchTool(undefined, { fetcher: fixtureFetcher(fixtureEntries) });
-    const result = (await tool.handler({
+    const byProduct = (await tool.handler({
       query: 'data subject request',
-      product: 'DSR Automation',
-      topic: 'data subject requests',
+      product: DocsProduct.DsrAutomation,
     })) as { data: Array<{ id: string }> };
-    expect(result.data.map((hit) => hit.id)).toEqual(['dsr-timeline']);
+    expect(byProduct.data.map((hit) => hit.id)).toEqual(['dsr-timeline']);
+    const byTopic = (await tool.handler({
+      query: 'security certifications',
+      topic: DocsFaqTopic.Security,
+    })) as { data: Array<{ id: string }> };
+    expect(byTopic.data.map((hit) => hit.id)).toEqual(['security-baseline']);
+  });
+
+  it('rejects unknown product and topic values at the schema', () => {
+    expect(() => DocsFaqSearchSchema.parse({ query: 'x', topic: 'billing' })).toThrow();
+    expect(DocsFaqSearchSchema.parse({ query: 'x', product: 'dsr automation' }).product).toBe(
+      DocsProduct.DsrAutomation,
+    );
   });
 });
 
@@ -312,6 +334,22 @@ describe('docs_faq_search error paths', () => {
     const fetcher: FaqIndexFetcher = async () => [valid, { id: 'bad' }];
     const entries = await getFaqIndex(fetcher);
     expect(entries.map((entry) => entry.id)).toEqual(['good']);
+  });
+
+  it('drops unknown products and nulls an unknown topic instead of failing the index', () => {
+    const parsed = parseFaqIndex([
+      {
+        id: 'future-topic',
+        question: 'A question from a newer publisher version?',
+        answer: 'An answer.',
+        url: 'https://docs.transcend.io/faqs#future-topic',
+        products: ['DSR Automation', 'Brand New Product'],
+        topic: 'brand-new-topic',
+      },
+    ]);
+    expect(parsed).toEqual([
+      expect.objectContaining({ products: [DocsProduct.DsrAutomation], topic: null }),
+    ]);
   });
 });
 
