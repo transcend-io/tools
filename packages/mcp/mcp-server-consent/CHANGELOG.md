@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-consent
 
+## 1.7.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 1.7.1
 
 ### Patch Changes
