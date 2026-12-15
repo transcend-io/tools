@@ -1,5 +1,13 @@
 # @transcend-io/cli
 
+## 13.9.6
+
+### Patch Changes
+
+- a1cc1ff: No user-facing CLI behavior yet; adds internal preference-upload CSV parsers for persisted file-format column mappings.
+- Updated dependencies [93bafd0]
+  - @transcend-io/airgap.js-types@14.10.1
+
 ## 13.9.5
 
 ### Patch Changes
