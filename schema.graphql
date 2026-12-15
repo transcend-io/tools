@@ -3600,6 +3600,7 @@ enum AuthenticationMethod {
   SharedOAuth
   ProgrammaticAccessToken
   KeyPair
+  ClientCredentials
   ApiToken
   Minimum
   Full
@@ -4604,6 +4605,7 @@ enum OrganizationTier {
 enum PolicyEngineBundleStatus {
   ACTIVE
   INACTIVE
+  ARCHIVED
 }
 
 enum PreferenceManagementOnboardingStatus {
@@ -5638,6 +5640,7 @@ type Query {
   predictPrivacyPolicyUrl: PredictPrivacyPolicyUrlPayload!
   preference(filterBy: PreferenceFiltersInput!): PreferencePayload!
   preferenceOptionValues(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceOptionValueFilterInput): PreferenceOptionValuesPayload!
+  preferenceStoreOnboardingStatus: PreferenceStoreOnboardingStatus!
   preferenceStoreSetup: PreferenceStoreSetup!
   preferenceTopicOptionValueDataPoints(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceTopicOptionValueDataPointFilterInput): PreferenceTopicOptionValueDataPointsPayload!
   preferenceTopicOptionValues(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceTopicOptionValueFilterInput): PreferenceTopicOptionValuesPayload!
@@ -5756,6 +5759,7 @@ type Mutation {
   approveRequests(input: ApproveRequestsInput!): ApproveRequestsPayload!
   approveRequestSecondary(input: CommunicationInput!): ApproveRequestSecondaryPayload!
   archiveCustomFunction(input: ArchiveCustomFunctionInput!): ArchiveCustomFunctionPayload!
+  archivePolicyEngineBundle(id: ID!): ArchivePolicyEngineBundlePayload!
   assignMaestroRuleCustomFunction(input: AssignMaestroRuleCustomFunctionInput!): AssignMaestroRuleCustomFunctionPayload!
   assumeRole(id: ID!, publicKey: String!): AssumeRolePayload!
   batchApproveSqlStatements(input: BatchApproveSqlStatementsInput!, dhEncrypted: String!): BatchApproveSqlStatementsPayload!
@@ -6033,6 +6037,7 @@ type Mutation {
   restoreCustomFunction(input: RestoreCustomFunctionInput!): RestoreCustomFunctionPayload!
   restoreCustomFunctionVersion(input: RestoreCustomFunctionVersionInput!): RestoreCustomFunctionVersionPayload!
   restoreDataSilos(input: RestoreDataSilosInput!): RestoreDataSilosPayload!
+  restorePolicyEngineBundle(id: ID!): RestorePolicyEngineBundlePayload!
   resumeRequest(id: ID!): ResumeRequestPayload!
   retryDataSiloErrors(id: ID!): RetryDataSiloErrorsPayload!
   retryDataSiloErrorsByMessage(input: RetryDataSiloErrorsByMessageInput!): RetryDataSiloErrorsByMessagePayload!
@@ -7174,6 +7179,11 @@ type ArchiveCustomFunctionResult {
   customFunction: CustomFunction!
   dependencyWarnings: [CustomFunctionLifecycleDependencyWarning!]!
   blocked: Boolean!
+}
+
+type ArchivePolicyEngineBundlePayload {
+  clientMutationId: String
+  bundle: PolicyEngineBundle!
 }
 
 type AssessmentAnswer implements AssessmentAnswerInterface {
@@ -15066,6 +15076,7 @@ type FormItem {
   parseNewlines: Boolean
   isMulti: Boolean
   authenticationMethods: [AuthenticationMethod!]
+  oauthHost: Boolean
   jsonSchema: String
   examples: [FormItemJsonExample!]
 }
@@ -16119,6 +16130,7 @@ input NotifyDataSiloOwnersInput {
   note: String
   excludeUserIds: [ID!]
   excludeTeamIds: [ID!]
+  filterBy: DataSiloProcessingHealthFilterInput
 }
 
 type NotifyDataSiloOwnersResponse {
@@ -16606,6 +16618,8 @@ type PolicyEngineBundle {
   id: ID!
   bundleName: String!
   description: String
+  isArchived: Boolean!
+  status: PolicyEngineBundleStatus!
   activeVersion: PolicyEngineBundleVersion
   latestVersion: PolicyEngineBundleVersion
 }
@@ -16786,6 +16800,10 @@ input PreferenceStoreIdentifierInput {
 type PreferenceStoreIdentifierSchema {
   value: String!
   name: String!
+}
+
+type PreferenceStoreOnboardingStatus {
+  onboardingStatus: PreferenceManagementOnboardingStatus!
 }
 
 type PreferenceStoreSetup {
@@ -19175,6 +19193,11 @@ type RestoreDataSilosPayload {
 
 input RestoreDataSilosInput {
   ids: [ID!]!
+}
+
+type RestorePolicyEngineBundlePayload {
+  clientMutationId: String
+  bundle: PolicyEngineBundle!
 }
 
 type ResumeRequestPayload {
@@ -24321,6 +24344,7 @@ type WorkflowConfigFormItem {
   parseNewlines: Boolean
   isMulti: Boolean
   authenticationMethods: [AuthenticationMethod!]
+  oauthHost: Boolean
   jsonSchema: String
   examples: [FormItemJsonExample!]
 }
