@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   FAQ_INDEX_URL,
+  defaultFaqIndexFetcher,
   getFaqIndex,
+  parseFaqIndex,
   resetFaqIndexCacheForTests,
   searchFaqEntries,
   type FaqEntry,
@@ -65,7 +67,7 @@ describe('searchFaqEntries', () => {
   });
 
   it('finds the DSR timeline entry for a long natural question', () => {
-    const hits = searchFaqEntries(fixtureEntries, 'data subject request fulfillment timeline');
+    const hits = searchFaqEntries(fixtureEntries, 'data subject request fulfillment timeline').hits;
     expect(hits[0]?.id).toBe('dsr-timeline');
   });
 
@@ -78,12 +80,12 @@ describe('searchFaqEntries', () => {
       }),
       makeEntry({ id: 'question-hit', question: 'The fast lane guide' }),
     ];
-    const hits = searchFaqEntries(entries, 'fast lane');
+    const hits = searchFaqEntries(entries, 'fast lane').hits;
     expect(hits.map((hit) => hit.id)).toEqual(['question-hit', 'variant-hit']);
   });
 
   it('finds an entry when only a variant matches the query', () => {
-    const hits = searchFaqEntries(fixtureEntries, 'cookie banner');
+    const hits = searchFaqEntries(fixtureEntries, 'cookie banner').hits;
     expect(hits.map((hit) => hit.id)).toEqual(['consent-banner']);
     expect(hits[0]).toEqual({
       id: 'consent-banner',
@@ -91,20 +93,24 @@ describe('searchFaqEntries', () => {
       answer: 'Create a banner in Consent Manager and deploy the snippet.',
       url: 'https://docs.transcend.io/faqs#consent-banner',
       links: [],
+      products: ['Consent Manager'],
+      topic: 'consent',
     });
   });
 
   it('filters by product case-insensitively', () => {
     const hits = searchFaqEntries(fixtureEntries, 'data subject request', {
       product: 'dsr automation',
-    });
+    }).hits;
     expect(hits.map((hit) => hit.id)).toEqual(['dsr-timeline']);
   });
 
   it('filters by topic', () => {
-    const hits = searchFaqEntries(fixtureEntries, 'data subject request', { topic: 'billing' });
+    const hits = searchFaqEntries(fixtureEntries, 'data subject request', {
+      topic: 'billing',
+    }).hits;
     expect(hits).toEqual([]);
-    const billing = searchFaqEntries(fixtureEntries, 'cost pricing', { topic: 'billing' });
+    const billing = searchFaqEntries(fixtureEntries, 'cost pricing', { topic: 'billing' }).hits;
     expect(billing.map((hit) => hit.id)).toEqual(['dsr-billing']);
   });
 
@@ -112,9 +118,9 @@ describe('searchFaqEntries', () => {
     const entries = Array.from({ length: 25 }, (_, index) =>
       makeEntry({ id: `faq-${index}`, question: `How does consent ${index} work?` }),
     );
-    expect(searchFaqEntries(entries, 'consent', { limit: 3 })).toHaveLength(3);
-    expect(searchFaqEntries(entries, 'consent')).toHaveLength(5);
-    expect(searchFaqEntries(entries, 'consent', { limit: 50 })).toHaveLength(20);
+    expect(searchFaqEntries(entries, 'consent', { limit: 3 }).hits).toHaveLength(3);
+    expect(searchFaqEntries(entries, 'consent').hits).toHaveLength(5);
+    expect(searchFaqEntries(entries, 'consent', { limit: 50 }).hits).toHaveLength(20);
   });
 
   it('breaks score ties by id ascending', () => {
@@ -122,14 +128,32 @@ describe('searchFaqEntries', () => {
       makeEntry({ id: 'z-last', question: 'How does consent work?' }),
       makeEntry({ id: 'a-first', question: 'How does consent work?' }),
     ];
-    expect(searchFaqEntries(entries, 'consent').map((hit) => hit.id)).toEqual([
+    expect(searchFaqEntries(entries, 'consent').hits.map((hit) => hit.id)).toEqual([
       'a-first',
       'z-last',
     ]);
   });
 
+  it('ranks the delete entry above a generic how-do-I entry for a delete question', () => {
+    const entries = [
+      makeEntry({ id: 'generic-how-do-i', question: 'How do I manage my account?' }),
+      makeEntry({ id: 'delete-account', question: 'Delete an account' }),
+    ];
+    const hits = searchFaqEntries(entries, 'How do I delete my account?').hits;
+    expect(hits.map((hit) => hit.id)).toEqual(['delete-account', 'generic-how-do-i']);
+  });
+
+  it('reports the true totalCount before limit truncation', () => {
+    const entries = Array.from({ length: 25 }, (_, index) =>
+      makeEntry({ id: `faq-${index}`, question: `How does consent ${index} work?` }),
+    );
+    const result = searchFaqEntries(entries, 'consent', { limit: 3 });
+    expect(result.hits).toHaveLength(3);
+    expect(result.totalCount).toBe(25);
+  });
+
   it('returns no hits for an empty index', () => {
-    expect(searchFaqEntries([], 'consent')).toEqual([]);
+    expect(searchFaqEntries([], 'consent')).toEqual({ hits: [], totalCount: 0 });
   });
 });
 
@@ -154,6 +178,8 @@ describe('docs_faq_search tool', () => {
       answer: 'Most data subject requests complete within 30 days.',
       url: 'https://docs.transcend.io/faqs#dsr-timeline',
       links: ['https://docs.transcend.io/docs/dsr'],
+      products: ['DSR Automation'],
+      topic: 'data subject requests',
     });
   });
 
@@ -200,6 +226,92 @@ describe('docs_faq_search tool', () => {
       topic: 'data subject requests',
     })) as { data: Array<{ id: string }> };
     expect(result.data.map((hit) => hit.id)).toEqual(['dsr-timeline']);
+  });
+});
+
+describe('docs_faq_search error paths', () => {
+  afterEach(() => {
+    resetFaqIndexCacheForTests();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('names the status and unpublished hint when the fetcher rejects', async () => {
+    const fetcher: FaqIndexFetcher = vi.fn(async () => {
+      throw new Error(`Failed to fetch ${FAQ_INDEX_URL}: HTTP 404`);
+    });
+    const tool = createDocsFaqSearchTool(undefined, { fetcher });
+    await expect(tool.handler({ query: 'consent banner' })).rejects.toThrow(/HTTP 404/);
+    await expect(
+      (async () => {
+        resetFaqIndexCacheForTests();
+        await tool.handler({ query: 'consent banner' });
+      })(),
+    ).rejects.toThrow(/may not be published yet/);
+  });
+
+  it('surfaces a non-OK HTTP status from the default fetcher', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 404,
+        json: async () => {
+          throw new Error('no body');
+        },
+      })),
+    );
+    await expect(getFaqIndex(defaultFaqIndexFetcher)).rejects.toThrow(/HTTP 404/);
+    resetFaqIndexCacheForTests();
+    await expect(getFaqIndex(defaultFaqIndexFetcher)).rejects.toThrow(/docs_list/);
+  });
+
+  it('negative-caches failures for 60s, then refetches after expiry', async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const fetcher: FaqIndexFetcher = vi.fn(async () => {
+      throw new Error(`Failed to fetch ${FAQ_INDEX_URL}: HTTP 404`);
+    });
+    await expect(getFaqIndex(fetcher)).rejects.toThrow(/HTTP 404/);
+    await expect(getFaqIndex(fetcher)).rejects.toThrow(/HTTP 404/);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    now += 61_000;
+    await expect(getFaqIndex(fetcher)).rejects.toThrow(/HTTP 404/);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports true totalCount through the tool when limit truncates hits', async () => {
+    const entries = Array.from({ length: 25 }, (_, index) =>
+      makeEntry({ id: `faq-${index}`, question: `How does consent ${index} work?` }),
+    );
+    const tool = createDocsFaqSearchTool(undefined, { fetcher: fixtureFetcher(entries) });
+    const result = (await tool.handler({ query: 'consent', limit: 3 })) as {
+      data: unknown[];
+      totalCount: number;
+    };
+    expect(result.data).toHaveLength(3);
+    expect(result.totalCount).toBe(25);
+  });
+
+  it('skips malformed rows and keeps valid entries, including non-https url rejection', async () => {
+    const valid = {
+      id: 'good',
+      question: 'What is Transcend?',
+      answer: 'A privacy platform.',
+      url: 'https://docs.transcend.io/faqs#good',
+    };
+    const parsed = parseFaqIndex([
+      valid,
+      { ...valid, id: 'http-url', url: 'http://docs.transcend.io/faqs#http-url' },
+      { ...valid, id: 'relative-url', url: '/faqs#relative' },
+      { id: 'no-question', answer: 'x', url: 'https://docs.transcend.io/faqs#x' },
+      'not-an-object',
+      null,
+    ]);
+    expect(parsed.map((entry) => entry.id)).toEqual(['good']);
+    const fetcher: FaqIndexFetcher = async () => [valid, { id: 'bad' }];
+    const entries = await getFaqIndex(fetcher);
+    expect(entries.map((entry) => entry.id)).toEqual(['good']);
   });
 });
 

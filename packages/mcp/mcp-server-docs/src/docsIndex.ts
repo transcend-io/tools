@@ -252,6 +252,15 @@ function parseDocsAccess(value: string | null | undefined): DocsAccess | undefin
   return value === DocsAccess.Public || value === DocsAccess.SignedIn ? value : undefined;
 }
 
+/** Combines the caller signal (lru-cache always passes one) with the fetch timeout. */
+function withFetchTimeout(signal: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  if (!signal) {
+    return timeout;
+  }
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
 async function fetchDocs(
   url: string,
   { signal, accept = 'text/markdown, text/plain', token }: DocsFetchOptions,
@@ -262,7 +271,8 @@ async function fetchDocs(
       // Only docs.transcend.io URLs reach here, so the token never goes to another host.
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    signal: signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    // lru-cache always passes a signal, so combine it with the timeout instead of replacing it.
+    signal: withFetchTimeout(signal),
   });
   if (!response.ok) {
     if (token && (response.status === 401 || response.status === 403)) {

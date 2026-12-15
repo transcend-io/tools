@@ -16,6 +16,80 @@ const VARIANT_WEIGHT = 8;
 /** Score weight for a query token found only in the answer. */
 const ANSWER_WEIGHT = 1;
 const DEFAULT_SEARCH_LIMIT = 5;
+/** How long a failed index fetch is replayed without refetching. */
+const NEGATIVE_CACHE_TTL_MS = 60_000;
+/** Filler words removed before scoring so they cannot rank generic entries first. */
+const STOPWORDS = new Set([
+  'a',
+  'about',
+  'am',
+  'an',
+  'and',
+  'are',
+  'as',
+  'at',
+  'be',
+  'been',
+  'being',
+  'by',
+  'can',
+  'could',
+  'do',
+  'does',
+  'did',
+  'for',
+  'from',
+  'how',
+  'i',
+  'if',
+  'in',
+  'is',
+  'it',
+  'its',
+  'may',
+  'me',
+  'might',
+  'more',
+  'most',
+  'much',
+  'many',
+  'my',
+  'of',
+  'on',
+  'or',
+  'our',
+  'shall',
+  'should',
+  'so',
+  'such',
+  'than',
+  'that',
+  'the',
+  'their',
+  'them',
+  'then',
+  'there',
+  'these',
+  'they',
+  'this',
+  'those',
+  'to',
+  'was',
+  'we',
+  'were',
+  'what',
+  'when',
+  'where',
+  'who',
+  'whom',
+  'why',
+  'will',
+  'with',
+  'would',
+  'you',
+  'your',
+  'yours',
+]);
 const MAX_SEARCH_LIMIT = 20;
 
 /** A single entry from faqs.json. */
@@ -45,7 +119,13 @@ const FaqEntrySchema = z.object({
   question: z.string(),
   variants: z.array(z.string()).default([]),
   answer: z.string(),
-  url: z.string(),
+  url: z.string().refine((value) => {
+    try {
+      return new URL(value).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }, 'url must be an absolute https URL'),
   products: z.array(z.string()).default([]),
   topic: z
     .string()
@@ -55,9 +135,17 @@ const FaqEntrySchema = z.object({
   corpusIds: z.array(z.string()).default([]),
 });
 
-/** Parses and validates faqs.json. Throws when the shape is invalid. */
+/** Parses faqs.json, skipping invalid entries so one bad row cannot fail the whole index. Throws when the top level is not an array. */
 export function parseFaqIndex(raw: unknown): FaqEntry[] {
-  return z.array(FaqEntrySchema).parse(raw);
+  const rows = z.array(z.unknown()).parse(raw);
+  const entries: FaqEntry[] = [];
+  for (const row of rows) {
+    const parsed = FaqEntrySchema.safeParse(row);
+    if (parsed.success) {
+      entries.push(parsed.data);
+    }
+  }
+  return entries;
 }
 
 /**
@@ -66,10 +154,19 @@ export function parseFaqIndex(raw: unknown): FaqEntry[] {
  */
 export type FaqIndexFetcher = (url: string, options?: { signal?: AbortSignal }) => Promise<unknown>;
 
+/** Combines the caller signal (lru-cache always passes one) with the fetch timeout. */
+function withFetchTimeout(signal: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+  if (!signal) {
+    return timeout;
+  }
+  return typeof AbortSignal.any === 'function' ? AbortSignal.any([signal, timeout]) : signal;
+}
+
 export const defaultFaqIndexFetcher: FaqIndexFetcher = async (url, { signal } = {}) => {
   const response = await fetch(url, {
     headers: { Accept: 'application/json' },
-    signal: signal ?? AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    signal: withFetchTimeout(signal),
   });
   if (!response.ok) {
     throw new Error(`Failed to fetch ${url}: HTTP ${response.status}`);
@@ -81,14 +178,37 @@ interface FaqFetchContext {
   fetcher: FaqIndexFetcher;
 }
 
+/** Cause and time of the most recent failed index fetch, replayed for the negative-cache window. */
+let lastFaqIndexError: unknown;
+let lastFaqIndexErrorAt = 0;
+
+/** Builds the error shown when the FAQ index cannot be loaded. Names the HTTP status when present. */
+export function faqIndexUnavailableError(cause: unknown): Error {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  return new Error(
+    `FAQ index unavailable: failed to fetch ${FAQ_INDEX_URL}: ${detail}. ` +
+      'The FAQ index may not be published yet. Call docs_list for full documentation search.',
+  );
+}
+
 const faqIndexCache = new LRUCache<string, FaqEntry[], FaqFetchContext>({
   max: MAX_FAQ_CACHE_ENTRIES,
   ttl: DEFAULT_FAQ_INDEX_TTL_MS,
   allowStale: true,
   allowStaleOnFetchRejection: true,
   fetchMethod: async (_key, _stale, { signal, context }) => {
-    const raw = await context.fetcher(FAQ_INDEX_URL, { signal });
-    return parseFaqIndex(raw);
+    try {
+      const raw = await context.fetcher(FAQ_INDEX_URL, { signal });
+      const entries = parseFaqIndex(raw);
+      lastFaqIndexError = undefined;
+      lastFaqIndexErrorAt = 0;
+      return entries;
+    } catch (error) {
+      // allowStaleOnFetchRejection swallows the rejection when nothing is cached, so keep the cause.
+      lastFaqIndexError = error;
+      lastFaqIndexErrorAt = Date.now();
+      throw error;
+    }
   },
 });
 
@@ -96,9 +216,21 @@ const faqIndexCache = new LRUCache<string, FaqEntry[], FaqFetchContext>({
 export async function getFaqIndex(
   fetcher: FaqIndexFetcher = defaultFaqIndexFetcher,
 ): Promise<FaqEntry[]> {
-  const result = await faqIndexCache.fetch(FAQ_CACHE_KEY, { context: { fetcher } });
+  if (
+    lastFaqIndexError !== undefined &&
+    Date.now() - lastFaqIndexErrorAt < NEGATIVE_CACHE_TTL_MS &&
+    !faqIndexCache.peek(FAQ_CACHE_KEY)
+  ) {
+    throw faqIndexUnavailableError(lastFaqIndexError);
+  }
+  let result: FaqEntry[] | undefined;
+  try {
+    result = await faqIndexCache.fetch(FAQ_CACHE_KEY, { context: { fetcher } });
+  } catch (error) {
+    throw faqIndexUnavailableError(error);
+  }
   if (!result) {
-    throw new Error('Failed to load FAQ index');
+    throw faqIndexUnavailableError(lastFaqIndexError ?? 'empty response');
   }
   return result;
 }
@@ -106,6 +238,8 @@ export async function getFaqIndex(
 /** Clears the FAQ index cache (for tests). */
 export function resetFaqIndexCacheForTests(): void {
   faqIndexCache.clear();
+  lastFaqIndexError = undefined;
+  lastFaqIndexErrorAt = 0;
 }
 
 /** One ranked FAQ search result. */
@@ -120,6 +254,18 @@ export interface FaqSearchHit {
   url: string;
   /** Absolute URLs linked from the answer. */
   links: string[];
+  /** Products this entry applies to, so callers can discover valid product filter values. */
+  products: string[];
+  /** Topic label, or `null` when the entry has none. */
+  topic: string | null;
+}
+
+function stemToken(token: string): string {
+  // Light stemming only: drop a trailing plural "s" (but not "ss"). Applied to both
+  // query and entry tokens, so matching stays symmetric.
+  return token.length > 3 && token.endsWith('s') && !token.endsWith('ss')
+    ? token.slice(0, -1)
+    : token;
 }
 
 function tokenize(text: string): Set<string> {
@@ -127,7 +273,8 @@ function tokenize(text: string): Set<string> {
     text
       .toLowerCase()
       .split(/[^a-z0-9]+/)
-      .filter(Boolean),
+      .filter((token) => token !== '' && !STOPWORDS.has(token))
+      .map(stemToken),
   );
 }
 
@@ -165,7 +312,8 @@ function clampLimit(requested: number | undefined): number {
 /**
  * Scores FAQ entries by token overlap with the query. Question and variant
  * matches weigh far more than answer matches. Results sort by score
- * descending, then by ID ascending, so ties are stable across calls.
+ * descending, then by ID ascending, so ties are stable across calls. Filters apply
+ * before scoring. `totalCount` counts all matches before the limit truncates hits.
  */
 export function searchFaqEntries(
   entries: FaqEntry[],
@@ -178,15 +326,15 @@ export function searchFaqEntries(
     /** Maximum hits to return. Defaults to 5, capped at 20. */
     limit?: number;
   } = {},
-): FaqSearchHit[] {
+): { hits: FaqSearchHit[]; totalCount: number } {
   const queryTokens = tokenize(query);
   if (queryTokens.size === 0) {
-    return [];
+    return { hits: [], totalCount: 0 };
   }
   const product = options.product?.trim().toLowerCase();
   const topic = options.topic?.trim().toLowerCase();
 
-  return entries
+  const ranked = entries
     .filter((entry) => {
       if (product && !entry.products.some((value) => value.trim().toLowerCase() === product)) {
         return false;
@@ -198,13 +346,17 @@ export function searchFaqEntries(
     })
     .map((entry) => ({ entry, score: scoreEntry(entry, queryTokens) }))
     .filter(({ score }) => score > 0)
-    .sort((left, right) => right.score - left.score || left.entry.id.localeCompare(right.entry.id))
-    .slice(0, clampLimit(options.limit))
-    .map(({ entry }) => ({
+    .sort((left, right) => right.score - left.score || left.entry.id.localeCompare(right.entry.id));
+  return {
+    hits: ranked.slice(0, clampLimit(options.limit)).map(({ entry }) => ({
       id: entry.id,
       question: entry.question,
       answer: entry.answer,
       url: entry.url,
       links: entry.links,
-    }));
+      products: entry.products,
+      topic: entry.topic,
+    })),
+    totalCount: ranked.length,
+  };
 }

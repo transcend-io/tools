@@ -48,7 +48,7 @@ export function createDocsFaqSearchTool(
     zodSchema: DocsFaqSearchSchema,
     handler: async ({ query, product, topic, limit }) => {
       const entries = await getFaqIndex(options.fetcher);
-      const hits = searchFaqEntries(entries, query, { product, topic, limit });
+      const { hits, totalCount } = searchFaqEntries(entries, query, { product, topic, limit });
       if (hits.length === 0) {
         return createListResult([], {
           totalCount: 0,
@@ -60,7 +60,7 @@ export function createDocsFaqSearchTool(
                 'documentation search.',
         });
       }
-      return createListResult(hits, { totalCount: hits.length });
+      return createListResult(hits, { totalCount });
     },
   });
 }
