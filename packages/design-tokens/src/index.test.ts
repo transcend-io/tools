@@ -38,11 +38,21 @@ describe('@transcend-io/design-tokens', () => {
   });
 
   test('exports semantic typography styles', () => {
-    expect(typography.light.body.md.fontFamily).toBe('Figtree, system-ui, sans-serif');
-    expect(typography.light.display.lg.fontSize).toBe('32px');
+    expect(typography.light.body.md.fontFamily).toBe('Manrope, Figtree, system-ui, sans-serif');
+    expect(typography.light.display.lg.fontSize).toBe('36px');
+    expect(typography.light.display.lg.lineHeight).toBe('1.222222');
+    expect(typography.light.label.md.letterSpacing).toBe('0.05em');
     // Multi-word families are CSS-quoted inside the fallback stack.
     expect(typography.light.code.md.fontFamily).toBe('"Fragment Mono", ui-monospace, monospace');
-    expect(typography.light.display.lg.fontFamily).toBe('"GT Planar VF", system-ui, sans-serif');
+    expect(typography.light.display.lg.fontFamily).toBe(
+      'Rubik, "GT Planar VF", system-ui, sans-serif',
+    );
+    expect(typography.light.display.sm.fontFamily).toBe(
+      'Manrope, "GT Planar VF", system-ui, sans-serif',
+    );
+    expect(typography.light.metric.md.fontFamily).toBe(
+      'Rubik, "GT Planar VF", system-ui, sans-serif',
+    );
   });
 
   test('generates CSS custom properties on :root', () => {
