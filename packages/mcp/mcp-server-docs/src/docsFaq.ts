@@ -19,7 +19,12 @@ const ANSWER_WEIGHT = 1;
 const DEFAULT_SEARCH_LIMIT = 5;
 /** How long a failed index fetch is replayed without refetching. */
 const NEGATIVE_CACHE_TTL_MS = 60_000;
-/** Filler words removed before scoring so they cannot rank generic entries first. */
+/**
+ * FAQ question filler dropped before overlap scoring. Natural-language queries
+ * share many of these with unrelated entries (for example "How do I delete my
+ * account?" vs "How do I manage my account?"); without filtering, shared
+ * question-weight hits on filler tokens outrank the entry that matches intent.
+ */
 const STOPWORDS = new Set([
   'a',
   'about',
@@ -50,10 +55,6 @@ const STOPWORDS = new Set([
   'may',
   'me',
   'might',
-  'more',
-  'most',
-  'much',
-  'many',
   'my',
   'of',
   'on',
@@ -62,7 +63,6 @@ const STOPWORDS = new Set([
   'shall',
   'should',
   'so',
-  'such',
   'than',
   'that',
   'the',
