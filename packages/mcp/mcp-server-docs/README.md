@@ -6,7 +6,7 @@ Transcend MCP Server for documentation lookup. Provides tools to list articles f
 
 Requires **Node.js ≥ 22.12** (see `engines` in `package.json`).
 
-**Public docs need no authentication.** Without a token, `docs_list` and `docs_fetch` read public content from `docs.transcend.io`. Rows from `docs_list` have an `access` field (`public` or `signedIn`) when the docs site reports one. For a `signedIn` page, `docs_fetch` returns the public preview and explains how to sign in.
+**Public docs need no authentication.** Without a token, `docs_faq_search`, `docs_list`, and `docs_fetch` read public content from `docs.transcend.io`. Rows from `docs_list` have an `access` field (`public` or `signedIn`) when the docs site reports one. For a `signedIn` page, `docs_fetch` returns the public preview and explains how to sign in.
 
 **Signed-in docs.** Set `TRANSCEND_DOCS_TOKEN` (stdio), or sign in over HTTP or OAuth. The server sends the token as `Authorization: Bearer` to `docs.transcend.io` only. Per-request sign-in wins over the env var. Each token gets its own cache and search index, so gated text never reaches a caller without access. `docs_integration_lookup` also reads integration catalog docs with your API key or OAuth sign-in.
 
@@ -72,6 +72,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 
 ## Tools
 
+- `docs_faq_search`: Search short published FAQ answers (`faqs.json`) for common customer or prospect questions. Call this first for a short factual question, then `docs_list`/`docs_fetch` for depth. Optional `product`, `topic`, and `limit` (default 5, max 20) filters apply
 - `docs_list` — Browse the Transcend docs sections (`llms.txt`), list one section's articles with `section`, or full-text search titles and article bodies with `query` (ranked snippets; then `docs_fetch`), find docs for an Admin Dashboard page with `route` (a route pattern, path, or app URL; then more docs for its product), or list one product's docs with `product`. `route` and `product` can each be combined with `query`
 - `docs_integration_lookup` — Signed in only. Read the catalog docs for one integration (connection steps, datapoints, supported actions) by `integration` name or title. A near miss returns close names
 - `docs_fetch` — Fetch full markdown for a docs article URL (host restricted to `docs.transcend.io`)
