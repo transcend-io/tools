@@ -1,5 +1,12 @@
 # @transcend-io/mcp-server-base
 
+## 4.0.0
+
+### Patch Changes
+
+- Updated dependencies [1bb42e6]
+  - @transcend-io/design-tokens@1.4.0
+
 ## 3.11.3
 
 ### Patch Changes

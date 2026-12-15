@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-docs
 
+## 0.10.1
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 0.10.0
 
 ### Minor Changes
