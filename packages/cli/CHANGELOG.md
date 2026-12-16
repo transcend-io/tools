@@ -1,5 +1,11 @@
 # @transcend-io/cli
 
+## 13.10.0
+
+### Minor Changes
+
+- 388b31b: Add `transcend consent configure-preference-upload` to interactively build a reusable FileFormatState column-mapping config for preference CSV uploads.
+
 ## 13.9.6
 
 ### Patch Changes
