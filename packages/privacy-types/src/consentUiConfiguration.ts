@@ -167,7 +167,7 @@ export type ProgressiveConsentTriggerType =
 /** URL match trigger */
 export const ProgressiveConsentUrlMatchTrigger = t.type({
   type: t.literal(ProgressiveConsentTriggerType.UrlMatch),
-  /** Glob or substring pattern matched against location.href / pathname */
+  /** Substring matched against location.href and pathname (not glob syntax) */
   pattern: t.string,
 });
 
