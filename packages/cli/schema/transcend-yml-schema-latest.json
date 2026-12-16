@@ -3707,13 +3707,13 @@
               "resources": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/definitions/interface-b6iz1o"
+                  "$ref": "#/definitions/interface-v17bie"
                 }
               },
               "rows": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/definitions/interface-b6iz1o"
+                  "$ref": "#/definitions/interface-v17bie"
                 }
               },
               "retention-schedule": {
@@ -9752,6 +9752,7 @@
         "auditorSchedule",
         "businessEntity",
         "consentSite",
+        "consentSitePath",
         "dataSubCategory",
         "dataPoint",
         "dataPointLevel",
@@ -10483,7 +10484,7 @@
         }
       }
     },
-    "interface-b6iz1o": {
+    "interface-v17bie": {
       "type": "object",
       "required": ["title", "type"],
       "properties": {
