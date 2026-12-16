@@ -12,7 +12,7 @@ import type { ColorMode, SemanticColors } from '@transcend-io/design-tokens';
 
 color.light.text.default;
 color.light.background.brand.bold; // rest state via toString() → .default
-spacing.l; // '16px'
+spacing.lg; // '16px'
 typography.light.display.lg.fontSize;
 ```
 
@@ -24,7 +24,7 @@ CSS custom properties on `:root`:
 .button {
   color: var(--text); /* alias of --text-default */
   background: var(--background-brand-bold); /* alias of --background-brand-bold-default */
-  padding: var(--spacing-s) var(--spacing-l);
+  padding: var(--spacing-sm) var(--spacing-lg);
   font-size: var(--display-lg-font-size);
 }
 ```

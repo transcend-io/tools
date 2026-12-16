@@ -28,9 +28,9 @@ describe('@transcend-io/design-tokens', () => {
   test('exports primitive 4px spacing scale', () => {
     expect(spacing).toEqual({
       xs: '4px',
-      s: '8px',
-      m: '12px',
-      l: '16px',
+      sm: '8px',
+      md: '12px',
+      lg: '16px',
       xl: '20px',
       '2xl': '24px',
       '3xl': '32px',
@@ -82,7 +82,9 @@ describe('@transcend-io/design-tokens', () => {
     expect(css).toContain(':root {');
     expect(css).toContain('--palette-gray-500:');
     expect(css).toContain('--spacing-xs: 4px;');
-    expect(css).toContain('--spacing-l: 16px;');
+    expect(css).toContain('--spacing-sm: 8px;');
+    expect(css).toContain('--spacing-md: 12px;');
+    expect(css).toContain('--spacing-lg: 16px;');
     expect(css).toContain('--spacing-2xl: 24px;');
     expect(css).toContain('--spacing-6xl: 64px;');
     expect(css).toContain('--text-default: var(--palette-gray-900)');
