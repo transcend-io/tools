@@ -58,6 +58,8 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewPrompts,
     ScopeName.ViewPromptRuns,
     ScopeName.ExecutePrompt,
+    // Without this, multi-tenant Sombra rejects `discovery_classify_text` and `discovery_ner_extract`
+    ScopeName.ExecuteLLMClassification,
   ],
   [TranscendMcpServer.Dsr]: [
     ScopeName.ViewRequests,

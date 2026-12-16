@@ -18,4 +18,10 @@ describe('MCP server OAuth scopes', () => {
   it('grants the DSR server request approval so dsr_cancel sees unassigned requests', () => {
     expect(MCP_SERVER_OAUTH_SCOPES[TranscendMcpServer.Dsr]).toContain(ScopeName.RequestApproval);
   });
+
+  it('grants the discovery server LLM classification so its classify and NER tools reach multi-tenant Sombra', () => {
+    expect(MCP_SERVER_OAUTH_SCOPES[TranscendMcpServer.Discovery]).toContain(
+      ScopeName.ExecuteLLMClassification,
+    );
+  });
 });
