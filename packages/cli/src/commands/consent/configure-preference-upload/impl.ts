@@ -18,11 +18,9 @@ import { buildSyntheticRows, scanCsvFiles } from './helpers.js';
 
 export interface ConfigurePreferenceUploadFlags {
   auth: string;
-  sombraAuth?: string;
   transcendUrl: string;
   directory: string;
   schemaFilePath?: string;
-  partition: string;
 }
 
 /**
