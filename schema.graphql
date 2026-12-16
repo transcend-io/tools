@@ -2437,6 +2437,36 @@ enum ComplianceReportSnapshotType {
   PROMOTE_SAVE
 }
 
+enum ConditionalFormMatchMode {
+  ALL
+  ANY
+}
+
+enum ConditionalFormOperator {
+  EQUALS
+  NOT_EQUALS
+  IN
+  NOT_IN
+  IS_FILLED
+  IS_EMPTY
+}
+
+enum ConditionalFormValidationErrorCode {
+  EMPTY_FIELDS
+  UNKNOWN_IDENTIFIER
+  DUPLICATE_IDENTIFIER
+  EMPTY_RULE_GROUP
+  INVALID_DEPENDENCY_ORDER
+  INVALID_OPERATOR_VALUES
+  INVALID_SELECT_OPTION_VALUE
+  MISSING_UNIQUE_IDENTIFIER
+}
+
+enum ConditionalFormVisibilityAction {
+  SHOW
+  HIDE
+}
+
 enum ConnectorType {
   AVC
   API
@@ -6009,6 +6039,7 @@ type Mutation {
   redactRequestFiles(input: RedactRequestFilesInput!): RedactRequestFilesPayload!
   refetchSubDataPointSample(input: RefetchSubDataPointSampleInput!): RefetchSubDataPointSamplePayload!
   rejectRequestDataSilos(input: RejectRequestDataSilosInput!): RejectRequestDataSilosPayload!
+  removeAirgapPrefixModulesFromAirgapBundle(input: RemoveAirgapPrefixModulesFromAirgapBundleInput!): RemoveAirgapPrefixModulesFromAirgapBundlePayload!
   removeDataSiloFromWorkflowConfig(input: WorkflowDataSiloInput!): RemoveDataSiloFromWorkflowConfigPayload!
   removeEnrichersFromWorkflowConfig(input: RemoveEnrichersFromWorkflowConfigInput!): RemoveEnrichersFromWorkflowConfigPayload!
   removeFileUploadsFromWorkflowConfig(input: RemoveFileUploadsFromWorkflowConfigInput!): RemoveFileUploadsFromWorkflowConfigPayload!
@@ -6046,6 +6077,7 @@ type Mutation {
   retryProfileDataPoint(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointPayload!
   retryProfileDataPointSecondary(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointSecondaryPayload!
   retryRequestDataSilo(id: ID!): RetryRequestDataSiloPayload!
+  retryRequestDataSiloErrors(id: ID!): RetryRequestDataSiloErrorsPayload!
   retryRequestEnricher(id: ID!): RetryRequestEnricherPayload!
   revealConsentIdentifierEncryptionKey(dhEncrypted: String!): RevealConsentIdentifierEncryptionKeyPayload!
   revealRootSombraSecret(dhEncrypted: String!): RevealRootSombraSecretPayload!
@@ -9653,6 +9685,70 @@ input ComponentStylesInput {
   footerLink: String
 }
 
+type ConditionalFormCondition {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormConditionGroup {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormCondition!]!
+}
+
+input ConditionalFormConditionGroupInput {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormConditionInput!]!
+}
+
+input ConditionalFormConditionInput {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormRequiredRule {
+  required: Boolean!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormRequiredRuleInput {
+  required: Boolean!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalFormVisibilityRule {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormVisibilityRuleInput {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalIdentifierFormConfig {
+  fields: [ConditionalIdentifierFormField!]!
+}
+
+input ConditionalIdentifierFormConfigInput {
+  fields: [ConditionalIdentifierFormFieldInput!]!
+}
+
+type ConditionalIdentifierFormField {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRule
+  requiredRules: ConditionalFormRequiredRule
+}
+
+input ConditionalIdentifierFormFieldInput {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRuleInput
+  requiredRules: ConditionalFormRequiredRuleInput
+}
+
 type ConfiguredSombra implements SombraInterface {
   id: ID!
   publicKeyECDH: String
@@ -12991,6 +13087,8 @@ type DataSubject implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
 }
 
@@ -13042,6 +13140,8 @@ interface DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
 }
 
@@ -13062,6 +13162,8 @@ type DataSubjectInternal implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
   displayOrder: Int!
   attributeValues: [AttributeValue!]!
@@ -18079,6 +18181,16 @@ input RemoveAirgapPrefixModuleFromAirgapBundleInput {
   airgapPrefixModuleId: ID!
 }
 
+type RemoveAirgapPrefixModulesFromAirgapBundlePayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input RemoveAirgapPrefixModulesFromAirgapBundleInput {
+  airgapBundleId: ID!
+  airgapPrefixModuleIds: [ID!]!
+}
+
 type RemoveDataSiloFromWorkflowConfigPayload {
   clientMutationId: String
   success: Boolean!
@@ -19301,6 +19413,12 @@ type RetryRequestDataSiloPayload {
   requestDataSilo: RequestDataSilo!
 }
 
+type RetryRequestDataSiloErrorsPayload {
+  clientMutationId: String
+  requestDataSilo: RequestDataSilo!
+  count: Int!
+}
+
 type RetryRequestEnricherPayload {
   clientMutationId: String
   requestEnricher: RequestEnricher!
@@ -19433,6 +19551,7 @@ type RocCollectionContextSchema {
   origin: String
   receivedAt: String
   deploymentId: String
+  bannerContext: String
 }
 
 type RocPreferenceSchema {
@@ -19756,6 +19875,19 @@ type SaaSVendorPreview {
   aiBaseModel: [String!]
   baseModelDeveloperEvidence: [AiBaseModelDeveloperEvidenceItemPreview!]
   catalogs: [SaaSVendorAttachedCatalog!]
+}
+
+type SaleOfInfoFormIdentifier {
+  id: ID!
+  name: String!
+  type: IdentifierType!
+  displayTitle: DefinedMessage
+  displayDescription: DefinedMessage
+  validationErrorMessage: DefinedMessage
+  placeholder: String!
+  regex: String!
+  selectOptions: [String!]!
+  isUniqueOnPreferenceStore: Boolean!
 }
 
 type SAMLSchema {
@@ -23725,6 +23857,7 @@ input UpdateSubjectInput {
   displayOrder: Int
   actions: [RequestAction!]
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfigInput
   loginInstructions: String
   disabledInstructions: String
   missingPreferenceRecordBehavior: MissingPreferenceRecordBehavior
