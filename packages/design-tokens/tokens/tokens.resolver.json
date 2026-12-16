@@ -4,8 +4,11 @@
   "version": "2025.10",
   "sets": {
     "primitives": {
-      "description": "Raw color scales matching Figma variables",
-      "sources": [{ "$ref": "./primitive/palette.tokens.json" }]
+      "description": "Raw color scales and spacing steps matching Figma variables",
+      "sources": [
+        { "$ref": "./primitive/palette.tokens.json" },
+        { "$ref": "./primitive/spacing.tokens.json" }
+      ]
     },
     "colors": {
       "description": "Semantic color tokens for UI roles",
