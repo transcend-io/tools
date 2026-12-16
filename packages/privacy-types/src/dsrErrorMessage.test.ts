@@ -99,6 +99,9 @@ describe('DSR_ERROR_MESSAGE', () => {
     expect(DSR_ERROR_MESSAGE[DsrErrorCode.UnsupportedIdentifierName]('custom-username')).toBe(
       'The organization does not support identifiers with name: "custom-username" at time of request submission.',
     );
+    expect(DSR_ERROR_MESSAGE[DsrErrorCode.IdentifierNotAllowedOnForm]('email')).toBe(
+      'The identifier "email" is not collected by this form.',
+    );
     expect(
       DSR_ERROR_MESSAGE[DsrErrorCode.DataSiloNotInWorkflow]({
         workflowConfigId: 'wf-123',

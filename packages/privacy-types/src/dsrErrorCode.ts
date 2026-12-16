@@ -98,6 +98,11 @@ export const DsrErrorCode = {
    * covers this submission.
    */
   OpenParentRequest: 'OPEN_PARENT_REQUEST',
+  /**
+   * A submitted identifier is not collected by the Privacy Center form policy
+   * for this action or workflow.
+   */
+  IdentifierNotAllowedOnForm: 'IDENTIFIER_NOT_ALLOWED_ON_FORM',
 } as const;
 
 /** Type override */
