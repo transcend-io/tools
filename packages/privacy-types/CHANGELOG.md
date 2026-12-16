@@ -1,5 +1,12 @@
 # @transcend-io/privacy-types
 
+## 7.10.0
+
+### Minor Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- c948bd7: Add `DsrErrorCode.IdentifierNotAllowedOnForm` (`IDENTIFIER_NOT_ALLOWED_ON_FORM`) and its canonical `DSR_ERROR_MESSAGE` builder for Privacy Center form-policy rejections.
+
 ## 7.9.0
 
 ### Minor Changes
