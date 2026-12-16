@@ -1,5 +1,14 @@
 # @transcend-io/cli
 
+## 13.10.1
+
+### Patch Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+
 ## 13.10.0
 
 ### Minor Changes

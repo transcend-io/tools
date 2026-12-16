@@ -1,5 +1,15 @@
 # @transcend-io/mcp-server-base
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [5adf4fc]
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/design-tokens@1.5.0
+  - @transcend-io/privacy-types@7.10.0
+
 ## 4.0.0
 
 ### Patch Changes

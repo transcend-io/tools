@@ -1,5 +1,14 @@
 # @transcend-io/mcp-server-config
 
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+  - @transcend-io/mcp-server-base@5.0.0
+
 ## 0.5.3
 
 ### Patch Changes
