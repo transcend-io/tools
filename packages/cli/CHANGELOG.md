@@ -1,5 +1,13 @@
 # @transcend-io/cli
 
+## 13.10.2
+
+### Patch Changes
+
+- 95b6a7d: Adds internal preference-upload worker pool modules and upload plan helpers for upcoming directory upload wiring (no new CLI commands in this release). Preference batch uploads also retry 503 responses in place, honor rate-limit retry delay, and fail the whole batch on 401/403 instead of splitting into single-record requests.
+- Updated dependencies [95b6a7d]
+  - @transcend-io/sdk@4.3.3
+
 ## 13.10.1
 
 ### Patch Changes
