@@ -3,9 +3,12 @@ import path from 'node:path';
 import { ConsentTrackerStatus } from '@transcend-io/privacy-types';
 import {
   buildTranscendGraphQLClient,
+  mergePulledTranscendInput,
+  parseTranscendYaml,
   pullTranscendConfiguration,
   serializeTranscendYaml,
   TranscendPullResource,
+  type TranscendInput,
 } from '@transcend-io/sdk';
 import { mapSeries } from '@transcend-io/utils';
 import colors from 'colors';
@@ -31,6 +34,8 @@ export interface PullCommandFlags {
   includeGuessedCategories: boolean;
   debug: boolean;
   dryRun: boolean;
+  /** Merge the pull into the existing file instead of replacing it */
+  merge: boolean;
 }
 
 export async function pull(
@@ -49,9 +54,25 @@ export async function pull(
     includeGuessedCategories,
     debug,
     dryRun,
+    merge = false,
   }: PullCommandFlags,
 ): Promise<void> {
   doneInputValidation(this.process);
+
+  // Serialize the pull, merging into the existing file when --merge is set and the file is there
+  const renderConfiguration = (filePath: string, configuration: TranscendInput): string => {
+    if (!merge || !this.fs.existsSync(filePath)) {
+      return serializeTranscendYaml(configuration);
+    }
+    try {
+      const existing = parseTranscendYaml(this.fs.readFileSync(filePath, 'utf8'), {}, filePath);
+      return serializeTranscendYaml(mergePulledTranscendInput(existing, configuration));
+    } catch (err) {
+      throw new Error(
+        `Cannot merge the pull into "${filePath}" because the existing file is invalid: ${err.message} Fix the file, or pull without --merge to overwrite it.`,
+      );
+    }
+  };
 
   // Write the file, or with --dryRun show how it would change
   const writeConfiguration = (filePath: string, contents: string): void => {
@@ -96,7 +117,7 @@ export async function pull(
         logger: this.logger,
       });
 
-      writeConfiguration(file, serializeTranscendYaml(configuration));
+      writeConfiguration(file, renderConfiguration(file, configuration));
     } catch (err) {
       this.logger.error(
         colors.red(`An error occurred syncing the schema: ${debug ? err.stack : err.message}`),
@@ -144,7 +165,7 @@ export async function pull(
         });
 
         const filePath = path.join(file, `${apiKey.organizationName}.yml`);
-        writeConfiguration(filePath, serializeTranscendYaml(configuration));
+        writeConfiguration(filePath, renderConfiguration(filePath, configuration));
 
         this.logger.info(colors.green(`${prefix}Successfully pulled configuration!`));
       } catch (err) {
