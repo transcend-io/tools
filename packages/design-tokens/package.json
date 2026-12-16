@@ -32,6 +32,7 @@
     "./tokens": "./tokens/tokens.resolver.json",
     "./tokens/tokens.resolver.json": "./tokens/tokens.resolver.json",
     "./tokens/primitive/palette.tokens.json": "./tokens/primitive/palette.tokens.json",
+    "./tokens/primitive/spacing.tokens.json": "./tokens/primitive/spacing.tokens.json",
     "./tokens/semantic/color.tokens.json": "./tokens/semantic/color.tokens.json",
     "./tokens/semantic/color-dark.tokens.json": "./tokens/semantic/color-dark.tokens.json",
     "./tokens/semantic/typography.tokens.json": "./tokens/semantic/typography.tokens.json"

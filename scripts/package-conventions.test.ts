@@ -201,6 +201,9 @@ describe('package conventions', () => {
         expect(manifest.exports?.['./tokens/primitive/palette.tokens.json']).toBe(
           './tokens/primitive/palette.tokens.json',
         );
+        expect(manifest.exports?.['./tokens/primitive/spacing.tokens.json']).toBe(
+          './tokens/primitive/spacing.tokens.json',
+        );
         expect(manifest.exports?.['./tokens/semantic/color.tokens.json']).toBe(
           './tokens/semantic/color.tokens.json',
         );

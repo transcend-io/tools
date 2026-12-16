@@ -7,11 +7,12 @@ Centralized design token primitives and semantic tokens for Transcend frontends.
 TypeScript theme objects:
 
 ```typescript
-import { color, palette, typography } from '@transcend-io/design-tokens';
+import { color, palette, spacing, typography } from '@transcend-io/design-tokens';
 import type { ColorMode, SemanticColors } from '@transcend-io/design-tokens';
 
 color.light.text.default;
 color.light.background.brand.bold; // rest state via toString() → .default
+spacing.lg; // '16px'
 typography.light.display.lg.fontSize;
 ```
 
@@ -23,6 +24,7 @@ CSS custom properties on `:root`:
 .button {
   color: var(--text); /* alias of --text-default */
   background: var(--background-brand-bold); /* alias of --background-brand-bold-default */
+  padding: var(--spacing-sm) var(--spacing-lg);
   font-size: var(--display-lg-font-size);
 }
 ```
@@ -38,6 +40,7 @@ Raw DTCG JSON (resolver + token files) for custom pipelines:
 ```ts
 import resolver from '@transcend-io/design-tokens/tokens' with { type: 'json' };
 import palette from '@transcend-io/design-tokens/tokens/primitive/palette.tokens.json' with { type: 'json' };
+import spacing from '@transcend-io/design-tokens/tokens/primitive/spacing.tokens.json' with { type: 'json' };
 import color from '@transcend-io/design-tokens/tokens/semantic/color.tokens.json' with { type: 'json' };
 import typography from '@transcend-io/design-tokens/tokens/semantic/typography.tokens.json' with { type: 'json' };
 ```
