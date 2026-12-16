@@ -52,10 +52,20 @@ export const SCOPE_TITLES = Object.keys(SCOPES_BY_TITLE);
 /**
  * HTTP statuses that should be retried *in place* without splitting.
  * 429: Rate-limited
- * 502: Upstream/edge gateway error
+ * 500, 502, 503, 504: Upstream/server errors
  * 329: Reserved for custom infra (kept defensively)
  */
-export const RETRYABLE_BATCH_STATUSES = new Set([429, 502, 500, 504, 329] as const);
+export const RETRYABLE_BATCH_STATUSES: ReadonlySet<number> = new Set([
+  429, 500, 502, 503, 504, 329,
+]);
+
+/**
+ * HTTP statuses where every batch will fail the same way, so splitting or
+ * retrying only wastes requests.
+ * 401: Missing or invalid API key
+ * 403: Auth scope or Preference Store onboarding not complete
+ */
+export const FATAL_BATCH_STATUSES: ReadonlySet<number> = new Set([401, 403]);
 
 /**
  * Debugging

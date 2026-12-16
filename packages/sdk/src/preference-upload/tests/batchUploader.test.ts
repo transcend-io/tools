@@ -342,4 +342,41 @@ describe('uploadChunkWithSplit', () => {
     expect(onSuccess).toHaveBeenCalledWith(entries);
     expect(splitInHalf).not.toHaveBeenCalled();
   });
+
+  it('fatal 403 fails the whole batch once (no retry, no split)', async () => {
+    const entries = [mkEntry('f1'), mkEntry('f2'), mkEntry('f3')];
+
+    const fatalErr = { status: 403, message: 'Preference Store onboarding is not complete' };
+    const putBatch = vi.fn().mockRejectedValue(fatalErr);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (getErrorStatus as any).mockImplementation((e: any) => e.status);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (extractErrorMessage as any).mockImplementation((e: any) => e.message);
+
+    const deps: BatchUploaderDeps = {
+      putBatch,
+      retryPolicy: { maxAttempts: 3, delayMs: 1, shouldRetry: () => true },
+      options: { skipWorkflowTriggers: false },
+      isRetryableStatus: vi.fn(() => false),
+      isFatalStatus: vi.fn((s?: number) => s === 401 || s === 403),
+      logger,
+    };
+
+    const onFailureBatch = vi.fn().mockResolvedValue(undefined);
+    const onFailureSingle = vi.fn();
+
+    await uploadChunkWithSplit(entries, deps, {
+      onSuccess: vi.fn(),
+      onFailureSingle,
+      onFailureBatch,
+    });
+
+    expect(putBatch).toHaveBeenCalledTimes(1);
+    expect(retrySamePromise).not.toHaveBeenCalled();
+    expect(splitInHalf).not.toHaveBeenCalled();
+    expect(onFailureBatch).toHaveBeenCalledWith(entries, fatalErr);
+    expect(onFailureSingle).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalled();
+  });
 });

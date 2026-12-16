@@ -11,7 +11,7 @@ import colors from 'colors';
 import type { Got } from 'got';
 import { chunk, groupBy } from 'lodash-es';
 
-import { RETRYABLE_BATCH_STATUSES } from '../../../../constants.js';
+import { FATAL_BATCH_STATUSES, RETRYABLE_BATCH_STATUSES } from '../../../../constants.js';
 import { logger } from '../../../../logger.js';
 import type { PreferenceReceiptsInterface } from '../artifacts/receipts/index.js';
 import type { InteractiveUploadPreferencePlan } from './buildInteractiveUploadPreferencePlan.js';
@@ -49,6 +49,7 @@ export async function interactivePreferenceUploaderFromPlan(
     maxChunkSize = 25,
     uploadConcurrency = 20,
     maxRecordsToReceipt = 50,
+    rateLimitRetryDelay = 10_000,
     onProgress,
   }: {
     /** Receipts interface */
@@ -73,6 +74,8 @@ export async function interactivePreferenceUploaderFromPlan(
     uploadConcurrency?: number;
     /** Maximum records to write out to the receipt file */
     maxRecordsToReceipt?: number;
+    /** Delay in ms between in-place retries of a rate-limited batch */
+    rateLimitRetryDelay?: number;
     /** on progress callback */
     onProgress?: (info: PreferenceUploadProgress) => void;
   },
@@ -158,7 +161,7 @@ export async function interactivePreferenceUploaderFromPlan(
   // Retry policy for "retry in place" statuses
   const retryPolicy = {
     maxAttempts: 5,
-    delayMs: 10_000,
+    delayMs: rateLimitRetryDelay,
     shouldRetry: (status?: number) =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       !!status && RETRYABLE_BATCH_STATUSES.has(status as any),
@@ -309,6 +312,9 @@ export async function interactivePreferenceUploaderFromPlan(
           isRetryableStatus: (s) =>
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             !!s && RETRYABLE_BATCH_STATUSES.has(s as any),
+          isFatalStatus: (s) =>
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            !!s && FATAL_BATCH_STATUSES.has(s as any),
           logger,
         },
         {

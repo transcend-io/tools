@@ -128,6 +128,7 @@ export async function runChild(): Promise<void> {
             maxChunkSize: options.maxChunkSize,
             uploadConcurrency: options.uploadConcurrency,
             maxRecordsToReceipt: options.maxRecordsToReceipt,
+            rateLimitRetryDelay: options.rateLimitRetryDelay,
             // Report progress to parent process
             onProgress: ({ successTotal, fileTotal }) => {
               process.send?.({
