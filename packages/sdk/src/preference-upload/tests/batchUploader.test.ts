@@ -342,4 +342,113 @@ describe('uploadChunkWithSplit', () => {
     expect(onSuccess).toHaveBeenCalledWith(entries);
     expect(splitInHalf).not.toHaveBeenCalled();
   });
+
+  it('fatal 401 fails the whole batch once (no retry, no split)', async () => {
+    const entries = [mkEntry('a1'), mkEntry('a2')];
+
+    const fatalErr = { status: 401, message: 'Unauthorized' };
+    const putBatch = vi.fn().mockRejectedValue(fatalErr);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (getErrorStatus as any).mockImplementation((e: any) => e.status);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (extractErrorMessage as any).mockImplementation((e: any) => e.message);
+
+    const deps: BatchUploaderDeps = {
+      putBatch,
+      retryPolicy: { maxAttempts: 3, delayMs: 1, shouldRetry: () => true },
+      options: { skipWorkflowTriggers: false },
+      isRetryableStatus: vi.fn(() => false),
+      isFatalStatus: vi.fn((s?: number) => s === 401 || s === 403),
+      logger,
+    };
+
+    const onFailureBatch = vi.fn().mockResolvedValue(undefined);
+
+    await uploadChunkWithSplit(entries, deps, {
+      onSuccess: vi.fn(),
+      onFailureSingle: vi.fn(),
+      onFailureBatch,
+    });
+
+    expect(putBatch).toHaveBeenCalledTimes(1);
+    expect(onFailureBatch).toHaveBeenCalledWith(entries, fatalErr);
+    expect(splitInHalf).not.toHaveBeenCalled();
+  });
+
+  it('without isFatalStatus, a 403 still splits like other non-retryable errors', async () => {
+    const entries = [mkEntry('x1'), mkEntry('x2')];
+
+    const err403 = { status: 403, message: 'Forbidden' };
+    const putBatch = vi
+      .fn()
+      .mockRejectedValueOnce(err403)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(undefined);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (getErrorStatus as any).mockImplementation((e: any) => e.status);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (extractErrorMessage as any).mockImplementation((e: any) => e.message);
+
+    (splitInHalf as unknown as Mock).mockImplementation((chunkEntries) => {
+      return [chunkEntries.slice(0, 1), chunkEntries.slice(1)];
+    });
+
+    const deps: BatchUploaderDeps = {
+      putBatch,
+      retryPolicy: { maxAttempts: 1, delayMs: 1, shouldRetry: () => false },
+      options: { skipWorkflowTriggers: false },
+      isRetryableStatus: vi.fn(() => false),
+      logger,
+    };
+
+    const onSuccess = vi.fn().mockResolvedValue(undefined);
+
+    await uploadChunkWithSplit(entries, deps, {
+      onSuccess,
+      onFailureSingle: vi.fn(),
+      onFailureBatch: vi.fn(),
+    });
+
+    expect(splitInHalf).toHaveBeenCalled();
+    expect(onSuccess).toHaveBeenCalledTimes(2);
+  });
+
+  it('fatal 403 fails the whole batch once (no retry, no split)', async () => {
+    const entries = [mkEntry('f1'), mkEntry('f2'), mkEntry('f3')];
+
+    const fatalErr = { status: 403, message: 'Preference Store onboarding is not complete' };
+    const putBatch = vi.fn().mockRejectedValue(fatalErr);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (getErrorStatus as any).mockImplementation((e: any) => e.status);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (extractErrorMessage as any).mockImplementation((e: any) => e.message);
+
+    const deps: BatchUploaderDeps = {
+      putBatch,
+      retryPolicy: { maxAttempts: 3, delayMs: 1, shouldRetry: () => true },
+      options: { skipWorkflowTriggers: false },
+      isRetryableStatus: vi.fn(() => false),
+      isFatalStatus: vi.fn((s?: number) => s === 401 || s === 403),
+      logger,
+    };
+
+    const onFailureBatch = vi.fn().mockResolvedValue(undefined);
+    const onFailureSingle = vi.fn();
+
+    await uploadChunkWithSplit(entries, deps, {
+      onSuccess: vi.fn(),
+      onFailureSingle,
+      onFailureBatch,
+    });
+
+    expect(putBatch).toHaveBeenCalledTimes(1);
+    expect(retrySamePromise).not.toHaveBeenCalled();
+    expect(splitInHalf).not.toHaveBeenCalled();
+    expect(onFailureBatch).toHaveBeenCalledWith(entries, fatalErr);
+    expect(onFailureSingle).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalled();
+  });
 });

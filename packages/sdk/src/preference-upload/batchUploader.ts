@@ -24,6 +24,8 @@ export interface BatchUploaderDeps {
   options: BatchUploadPreferenceOptions;
   /** Decide if a status is retryable *in place* (no splitting) */
   isRetryableStatus: (status?: number) => boolean;
+  /** Decide if a status is fatal (fail the whole batch; no retry, no split) */
+  isFatalStatus?: (status?: number) => boolean;
   /** Logger */
   logger: Logger;
 }
@@ -67,6 +69,16 @@ export async function uploadChunkWithSplit(
     let err = errRaw;
     const status = getErrorStatus(err);
     const msg = extractErrorMessage(err);
+
+    if (deps.isFatalStatus?.(status)) {
+      logger.error(
+        `Batch of ${entries.length} failed with status ${status}. ` +
+          'This looks like an authentication or Preference Store onboarding error, ' +
+          `so it will fail the same way for every record. Marking entire batch as failed: ${msg}`,
+      );
+      await callbacks.onFailureBatch(entries, err);
+      return;
+    }
 
     const isSoftRateLimit =
       status === 400 &&
