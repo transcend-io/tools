@@ -88,6 +88,7 @@ function mapDataSubject(node: {
   type: string;
   active?: boolean | null;
   title?: { defaultMessage: string } | string | null;
+  displayDescription?: { defaultMessage: string } | null;
 }): DataSubject {
   const title =
     typeof node.title === 'string' ? node.title : (node.title?.defaultMessage ?? undefined);
@@ -96,6 +97,7 @@ function mapDataSubject(node: {
     type: node.type,
     title,
     active: node.active ?? undefined,
+    description: node.displayDescription?.defaultMessage ?? undefined,
   };
 }
 
@@ -420,6 +422,7 @@ export class InventoryMixin extends TranscendGraphQLBase {
             id
             title
             type
+            description
             isLive
             outerType
             createdAt
@@ -896,6 +899,9 @@ export class InventoryMixin extends TranscendGraphQLBase {
           title {
             defaultMessage
           }
+          displayDescription {
+            defaultMessage
+          }
         }
       }
     `;
@@ -904,6 +910,7 @@ export class InventoryMixin extends TranscendGraphQLBase {
       type: string;
       active: boolean;
       title: { defaultMessage: string } | null;
+      displayDescription: { defaultMessage: string } | null;
     };
     const data = await this.makeRequest<{ internalSubjects: RawSubject[] }>(query);
     const nodes = data.internalSubjects.map(mapDataSubject);
@@ -1041,12 +1048,30 @@ export class InventoryMixin extends TranscendGraphQLBase {
             name
             type
             isRequiredInForm
+            displayDescription {
+              defaultMessage
+            }
           }
           totalCount
         }
       }
     `;
-    return this.listConnection<Identifier>(query, 'identifiers', options);
+    type RawIdentifier = {
+      id: string;
+      name: string;
+      type: string;
+      isRequiredInForm: boolean;
+      displayDescription: { defaultMessage: string } | null;
+    };
+    return this.listConnection<RawIdentifier, Identifier>(query, 'identifiers', options, {
+      mapNode: (node) => ({
+        id: node.id,
+        name: node.name,
+        type: node.type,
+        isRequiredInForm: node.isRequiredInForm,
+        displayDescription: node.displayDescription?.defaultMessage ?? undefined,
+      }),
+    });
   }
 
   async listDataCategories(

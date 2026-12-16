@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-custom-functions
 
+## 0.5.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 0.5.1
 
 ### Patch Changes

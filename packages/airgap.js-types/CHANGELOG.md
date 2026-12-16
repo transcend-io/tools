@@ -1,5 +1,11 @@
 # @transcend-io/airgap.js-types
 
+## 14.10.1
+
+### Patch Changes
+
+- 93bafd0: `BannerContext.property` now accepts `'react-native-ui'` in addition to `'web'` and `'mobile'`, so consent collected by the React Native UI validates instead of counting as invalid.
+
 ## 14.10.0
 
 ### Minor Changes

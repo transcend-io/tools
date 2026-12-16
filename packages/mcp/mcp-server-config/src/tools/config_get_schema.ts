@@ -1,4 +1,4 @@
-import { defineTool, z, type ToolClients } from '@transcend-io/mcp-server-base';
+import { createToolResult, defineTool, z, type ToolClients } from '@transcend-io/mcp-server-base';
 import {
   TR_YML_RESOURCE_TO_FIELD_NAME,
   TranscendInput,
@@ -73,22 +73,22 @@ export function createConfigGetSchemaTool(_clients: ToolClients) {
       const keyBySection = buildKeyBySection(resources);
 
       if (resources.length === 0 && !includeFullSchema) {
-        return {
+        return createToolResult(true, {
           keyBySection,
           validSections: TRANSCEND_PULL_RESOURCE_VALUES,
           hint: SCHEMA_CATALOG_HINT,
-        };
+        });
       }
 
       const schema = getTranscendInputSchema();
 
       if (resources.length === 0) {
-        return { schema, keyBySection, warning: FULL_SCHEMA_WARNING };
+        return createToolResult(true, { schema, keyBySection, warning: FULL_SCHEMA_WARNING });
       }
 
       const keys = new Set<string>(Object.values(keyBySection));
       const { required: _required, ...rest } = schema;
-      return {
+      return createToolResult(true, {
         schema: {
           ...rest,
           properties: Object.fromEntries(
@@ -96,7 +96,7 @@ export function createConfigGetSchemaTool(_clients: ToolClients) {
           ),
         },
         keyBySection,
-      };
+      });
     },
   });
 }

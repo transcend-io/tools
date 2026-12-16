@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-assessment
 
+## 2.3.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 2.3.1
 
 ### Patch Changes

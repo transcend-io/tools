@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/mcp-server-consent",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Transcend MCP Server — Consent Management tools.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/mcp/mcp-server-consent",
   "license": "Apache-2.0",
@@ -52,7 +52,7 @@
     "@modelcontextprotocol/sdk": "1.29.0",
     "@transcend-io/design-tokens": "workspace:*",
     "@transcend-io/mcp-ui-common": "workspace:*",
-    "@types/node": "24.13.3",
+    "@types/node": "26.6.12",
     "@types/react": "19.2.18",
     "@types/react-dom": "19.2.4",
     "date-fns": "4.4.0",

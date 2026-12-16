@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-preferences
 
+## 0.11.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 0.11.1
 
 ### Patch Changes

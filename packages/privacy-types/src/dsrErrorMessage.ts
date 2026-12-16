@@ -120,6 +120,7 @@ export type DsrErrorMessageMap = {
   [DsrErrorCode.DraftWorkflowConfig]: () => string;
   [DsrErrorCode.DuplicateOpenRequest]: () => string;
   [DsrErrorCode.OpenParentRequest]: () => string;
+  [DsrErrorCode.IdentifierNotAllowedOnForm]: (name: string) => string;
 };
 
 type _AssertAllCodesHaveBuilders = DsrErrorCode extends keyof DsrErrorMessageMap
@@ -254,4 +255,14 @@ export const DSR_ERROR_MESSAGE = {
   [DsrErrorCode.DuplicateOpenRequest]: () => 'You have already made this request.',
   [DsrErrorCode.OpenParentRequest]: () =>
     'You have already submitted a previous request that will also accommodate this current one.',
+  /**
+   * Fallback canonical message for {@link DsrErrorCode.IdentifierNotAllowedOnForm}.
+   * Producers may append policy-specific guidance (for example, explaining that
+   * only the verified sign-in email is permitted), so the runtime message on the
+   * error entry may differ from this string. Downstream consumers must branch on
+   * `code` and display the returned `message` — never reconstruct it from
+   * `DSR_ERROR_MESSAGE`.
+   */
+  [DsrErrorCode.IdentifierNotAllowedOnForm]: (name: string) =>
+    `The identifier "${name}" is not collected by this form.`,
 } as const satisfies DsrErrorMessageMap;

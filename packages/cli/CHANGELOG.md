@@ -1,5 +1,25 @@
 # @transcend-io/cli
 
+## 13.10.0
+
+### Minor Changes
+
+- 388b31b: Add `transcend consent configure-preference-upload` to interactively build a reusable FileFormatState column-mapping config for preference CSV uploads.
+
+## 13.9.6
+
+### Patch Changes
+
+- a1cc1ff: No user-facing CLI behavior yet; adds internal preference-upload CSV parsers for persisted file-format column mappings.
+- Updated dependencies [93bafd0]
+  - @transcend-io/airgap.js-types@14.10.1
+
+## 13.9.5
+
+### Patch Changes
+
+- 48a5ca5: Fix `transcend custom-functions check` on Deno 2.9. The Exports check now reads Deno 2.9 documentation output, so it no longer reports a missing default export. The Lint check now allows inline `npm:` and `jsr:` imports, which Custom Functions need because import maps are not deployed.
+
 ## 13.9.4
 
 ### Patch Changes

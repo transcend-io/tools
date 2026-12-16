@@ -1,5 +1,34 @@
 # @transcend-io/mcp
 
+## 2.6.3
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+- @transcend-io/mcp-server-consent@1.7.2
+- @transcend-io/mcp-server-admin@2.3.2
+- @transcend-io/mcp-server-assessment@2.3.2
+- @transcend-io/mcp-server-config@0.5.3
+- @transcend-io/mcp-server-custom-functions@0.5.2
+- @transcend-io/mcp-server-discovery@1.3.2
+- @transcend-io/mcp-server-docs@0.10.1
+- @transcend-io/mcp-server-dsr@2.4.2
+- @transcend-io/mcp-server-inventory@1.5.2
+- @transcend-io/mcp-server-policy@0.4.2
+- @transcend-io/mcp-server-preferences@0.11.2
+- @transcend-io/mcp-server-privacy-center@0.4.2
+- @transcend-io/mcp-server-workflows@1.4.2
+
+## 2.6.2
+
+### Patch Changes
+
+- 582b645: Fixed staging MCP smoke failures: Policy OAuth read scope, config_get_schema success wrapper, and inventory list read-back fields.
+- Updated dependencies [582b645]
+  - @transcend-io/mcp-server-base@3.11.3
+  - @transcend-io/mcp-server-config@0.5.2
+  - @transcend-io/mcp-server-inventory@1.5.1
+
 ## 2.6.1
 
 ### Patch Changes

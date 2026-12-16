@@ -1,8 +1,45 @@
+import { once } from 'node:events';
+import { connect } from 'node:net';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { startCallbackServer } from '../src/oauth/callback-server.js';
 import { generateOAuthState } from '../src/oauth/pkce.js';
 import { getAvailablePort } from './helpers/get-available-port.test.js';
+
+/**
+ * Opens a connection and sends all but the final blank line of a GET request, so the server
+ * counts it as in flight (and does not drop it as idle) until `finish` is called.
+ */
+async function startPartialRequest(url: URL): Promise<{
+  /** Completes the request and resolves with the raw HTTP response */
+  finish: () => Promise<string>;
+  /** Tears down the socket */
+  destroy: () => void;
+}> {
+  const socket = connect({ host: url.hostname, port: Number(url.port) });
+  await once(socket, 'connect');
+  await new Promise<void>((resolve, reject) => {
+    socket.write(
+      `GET ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${url.host}\r\nConnection: close\r\n`,
+      (err) => (err ? reject(err) : resolve()),
+    );
+  });
+
+  return {
+    finish: async () => {
+      const chunks: Buffer[] = [];
+      socket.on('data', (chunk: Buffer) => chunks.push(chunk));
+      const closed = once(socket, 'close');
+      socket.write('\r\n');
+      await closed;
+      return Buffer.concat(chunks).toString('utf8');
+    },
+    destroy: () => {
+      socket.destroy();
+    },
+  };
+}
 
 describe('startCallbackServer', () => {
   const originalRedirectPort = process.env.TRANSCEND_OAUTH_REDIRECT_PORT;
@@ -58,17 +95,24 @@ describe('startCallbackServer', () => {
   it('serves success HTML for duplicate callbacks after settlement', async () => {
     const state = generateOAuthState();
     const handle = await startCallbackServer({ expectedState: state, timeoutMs: 5000 });
-    const callbackUrl = `${handle.redirectUri}?code=auth-code-123&state=${encodeURIComponent(state)}`;
+    const callbackUrl = new URL(
+      `${handle.redirectUri}?code=auth-code-123&state=${encodeURIComponent(state)}`,
+    );
+    const duplicate = await startPartialRequest(callbackUrl);
 
     try {
-      const [first, duplicate] = await Promise.all([fetch(callbackUrl), fetch(callbackUrl)]);
+      await fetch(new URL('/other', callbackUrl));
+      const first = await fetch(callbackUrl);
       expect(first.status).toBe(200);
-      expect(duplicate.status).toBe(200);
-      expect(await duplicate.text()).toContain('successfully authenticated');
+
+      const duplicateResponse = await duplicate.finish();
+      expect(duplicateResponse).toContain('200 OK');
+      expect(duplicateResponse).toContain('successfully authenticated');
 
       const result = await handle.waitForCallback();
       expect(result.code).toBe('auth-code-123');
     } finally {
+      duplicate.destroy();
       await handle.close();
     }
   });

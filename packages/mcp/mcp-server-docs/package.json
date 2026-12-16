@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/mcp-server-docs",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Transcend MCP Server — Documentation lookup tools.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/mcp/mcp-server-docs",
   "license": "Apache-2.0",
@@ -45,7 +45,7 @@
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.3",
     "@modelcontextprotocol/sdk": "1.29.0",
-    "@types/node": "24.13.3",
+    "@types/node": "26.6.12",
     "publint": "0.3.21",
     "tsdown": "0.21.10",
     "typescript": "6.0.3",
