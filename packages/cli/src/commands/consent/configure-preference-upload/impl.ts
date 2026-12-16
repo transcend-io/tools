@@ -161,7 +161,46 @@ export async function configurePreferenceUpload(
     },
   ]);
 
-  const nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+  let nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+
+  // 7b) Optionally map one column to the record locale and one to the birth date
+  this.logger.info(
+    colors.green('\n[Step 5/6] Locale and birth date column selection (optional)...'),
+  );
+  const NO_COLUMN_CHOICE = '(none)';
+  const selectOptionalColumn = async (
+    message: string,
+    choices: string[],
+  ): Promise<string | undefined> => {
+    if (choices.length === 0) return undefined;
+    const { col } = await inquirer.prompt<{ col: string }>([
+      {
+        name: 'col',
+        type: 'list',
+        message,
+        choices: [NO_COLUMN_CHOICE, ...choices],
+      },
+    ]);
+    return col === NO_COLUMN_CHOICE ? undefined : col;
+  };
+
+  const localeColumn = await selectOptionalColumn(
+    'Select the column that holds the record locale (e.g. en-US)',
+    nonPurposeColumns,
+  );
+  if (localeColumn) {
+    schemaState.setValue(localeColumn, 'localeColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== localeColumn);
+  }
+
+  const birthDateColumn = await selectOptionalColumn(
+    'Select the column that holds the birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY)',
+    nonPurposeColumns,
+  );
+  if (birthDateColumn) {
+    schemaState.setValue(birthDateColumn, 'birthDateColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== birthDateColumn);
+  }
 
   // 8) Build synthetic rows driven ONLY by purpose column unique values
   this.logger.info(colors.green('\n[Step 5/6] Mapping purpose values...'));
@@ -233,6 +272,8 @@ export async function configurePreferenceUpload(
     ...ignoredCols,
     ...metadataCols,
     ...(timestampCol ? [timestampCol] : []),
+    ...(localeColumn ? [localeColumn] : []),
+    ...(birthDateColumn ? [birthDateColumn] : []),
   ]);
   const unmapped = headers.filter((h) => !allMapped.has(h));
   if (unmapped.length > 0) {
@@ -251,6 +292,8 @@ export async function configurePreferenceUpload(
     colors.green(
       `  Identifiers: ${identifierCols.join(', ')}\n` +
         `  Timestamp: ${timestampCol || '(none)'}\n` +
+        `  Locale column: ${localeColumn || '(none)'}\n` +
+        `  Birth date column: ${birthDateColumn || '(none)'}\n` +
         `  Purpose columns: ${purposeCols.join(', ')}\n` +
         `  Metadata: ${metadataCols.join(', ') || '(none)'}\n` +
         `  Ignored: ${ignoredCols.join(', ') || '(none)'}`,

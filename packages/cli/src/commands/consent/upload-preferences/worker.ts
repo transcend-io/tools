@@ -129,6 +129,8 @@ export async function runChild(): Promise<void> {
             uploadConcurrency: options.uploadConcurrency,
             maxRecordsToReceipt: options.maxRecordsToReceipt,
             rateLimitRetryDelay: options.rateLimitRetryDelay,
+            sourceSystem: options.sourceSystem,
+            mergeRecordsOnConflict: options.mergeRecordsOnConflict,
             // Report progress to parent process
             onProgress: ({ successTotal, fileTotal }) => {
               process.send?.({

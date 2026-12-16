@@ -74,6 +74,8 @@ export interface UploadPreferencesCommandFlags {
   skipWorkflowTriggers: boolean;
   forceTriggerWorkflows: boolean;
   skipConflictUpdates: boolean;
+  sourceSystem?: string;
+  mergeRecordsOnConflict?: boolean;
   isSilent: boolean;
   attributes: string;
   concurrency?: number;
