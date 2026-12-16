@@ -28,6 +28,7 @@ const flags = (overrides: Partial<PullCommandFlags> = {}): PullCommandFlags => (
   includeGuessedCategories: false,
   debug: false,
   dryRun: false,
+  merge: false,
   ...overrides,
 });
 
@@ -68,6 +69,41 @@ describe('inventory pull', () => {
 
     expect(writeFileSync).not.toHaveBeenCalled();
     expect(context.stdout).toContain('No changes to "./transcend.yml".');
+  });
+
+  it('--merge keeps sections and rows that were not pulled', async () => {
+    readFileSync.mockReturnValue(
+      [
+        'consent-manager:',
+        '  domains:',
+        '    - example.com',
+        'data-flows:',
+        '  - value: repo-only.example.com',
+        '    type: HOST',
+        '    description: Only in git so far',
+        '',
+      ].join('\n'),
+    );
+    pullTranscendConfigurationMock.mockResolvedValue({
+      'data-flows': [{ type: 'HOST', value: 'cdn.example.com', trackingPurposes: ['Analytics'] }],
+    });
+    const context = buildContextForTest({ fs: testFs });
+
+    await pull.call(context, flags({ merge: true }));
+
+    const writtenContents = writeFileSync.mock.calls[0]?.[1] as string;
+    expect(writtenContents).toContain('example.com');
+    expect(writtenContents).toContain('repo-only.example.com');
+    expect(writtenContents).toContain('cdn.example.com');
+  });
+
+  it('--merge refuses to clobber an invalid existing file', async () => {
+    readFileSync.mockReturnValue('data-flows: not-a-list\n');
+    const context = buildContextForTest({ fs: testFs });
+
+    await expect(pull.call(context, flags({ merge: true }))).rejects.toThrow('code 1');
+    expect(context.stderr).toContain('Cannot merge the pull');
+    expect(writeFileSync).not.toHaveBeenCalled();
   });
 
   it('--dryRun treats a missing file as empty', async () => {
