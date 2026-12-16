@@ -4,7 +4,7 @@ import {
   buildPendingUpdates,
   type PreferenceUploadProgress,
 } from '@transcend-io/sdk';
-import { extractErrorMessage, limitRecords } from '@transcend-io/utils';
+import { extractErrorMessage, getErrorStatus, limitRecords } from '@transcend-io/utils';
 import Bluebird from 'bluebird';
 /* eslint-disable no-param-reassign */
 import colors from 'colors';
@@ -17,6 +17,15 @@ import type { PreferenceReceiptsInterface } from '../artifacts/receipts/index.js
 import type { InteractiveUploadPreferencePlan } from './buildInteractiveUploadPreferencePlan.js';
 
 const { map: pMap } = Bluebird;
+
+/** Thrown when a batch fails with a fatal HTTP status (401/403). */
+export class FatalPreferenceUploadError extends Error {
+  /** Create a fatal upload error. */
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'FatalPreferenceUploadError';
+  }
+}
 
 /**
  * Execute the upload using a pre-built InteractiveUploadPlan.
@@ -163,8 +172,17 @@ export async function interactivePreferenceUploaderFromPlan(
     maxAttempts: 5,
     delayMs: rateLimitRetryDelay,
     shouldRetry: (status?: number) =>
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      !!status && RETRYABLE_BATCH_STATUSES.has(status as any),
+      typeof status === 'number' && RETRYABLE_BATCH_STATUSES.has(status),
+  };
+
+  let uploadAborted = false;
+  let fatalUploadError: FatalPreferenceUploadError | undefined;
+
+  const formatFailureMessage = (err: unknown): string => {
+    const msg = extractErrorMessage(err);
+    return msg.includes('Identifier email did not pass validation')
+      ? 'Identifier email did not pass validation'
+      : msg;
   };
 
   /**
@@ -222,7 +240,7 @@ export async function interactivePreferenceUploaderFromPlan(
     update: PreferenceUpdateItem,
     err: unknown,
   ): Promise<void> => {
-    const msg = extractErrorMessage(err);
+    const msg = formatFailureMessage(err);
     logger.error(
       colors.red(`Failed to upload preferences for ${userId} (partition=${partition}): ${msg}`),
     );
@@ -230,9 +248,7 @@ export async function interactivePreferenceUploaderFromPlan(
     failing[userId] = {
       uploadedAt: new Date().toISOString(),
       update,
-      error: msg.includes('Identifier email did not pass validation')
-        ? 'Identifier email did not pass validation'
-        : msg,
+      error: msg,
     };
 
     delete pendingUpdates[userId];
@@ -253,8 +269,35 @@ export async function interactivePreferenceUploaderFromPlan(
     entries: Array<[string, PreferenceUpdateItem]>,
     err: unknown,
   ): Promise<void> => {
+    const msg = formatFailureMessage(err);
+    const failing = receipts.getFailing();
     for (const [userId, update] of entries) {
-      await markFailureForSingle(userId, update, err);
+      logger.error(
+        colors.red(`Failed to upload preferences for ${userId} (partition=${partition}): ${msg}`),
+      );
+      failing[userId] = {
+        uploadedAt: new Date().toISOString(),
+        update,
+        error: msg,
+      };
+      delete pendingUpdates[userId];
+      delete pendingSafeUpdates[userId];
+      delete pendingConflictUpdates[userId];
+    }
+    await receipts.setFailing(failing);
+  };
+
+  const onFailureBatch = async (
+    entries: Array<[string, PreferenceUpdateItem]>,
+    err: unknown,
+  ): Promise<void> => {
+    const status = getErrorStatus(err);
+    if (typeof status === 'number' && FATAL_BATCH_STATUSES.has(status)) {
+      uploadAborted = true;
+    }
+    await markFailureForBatch(entries, err);
+    if (uploadAborted) {
+      fatalUploadError = new FatalPreferenceUploadError(formatFailureMessage(err), { cause: err });
     }
   };
 
@@ -293,6 +336,9 @@ export async function interactivePreferenceUploaderFromPlan(
   await pMap(
     chunks,
     async (currentChunk) => {
+      if (uploadAborted) {
+        return;
+      }
       await uploadChunkWithSplit(
         currentChunk,
         {
@@ -309,23 +355,23 @@ export async function interactivePreferenceUploaderFromPlan(
           },
           retryPolicy,
           options: { skipWorkflowTriggers },
-          isRetryableStatus: (s) =>
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            !!s && RETRYABLE_BATCH_STATUSES.has(s as any),
-          isFatalStatus: (s) =>
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            !!s && FATAL_BATCH_STATUSES.has(s as any),
+          isRetryableStatus: (s) => typeof s === 'number' && RETRYABLE_BATCH_STATUSES.has(s),
+          isFatalStatus: (s) => typeof s === 'number' && FATAL_BATCH_STATUSES.has(s),
           logger,
         },
         {
           onSuccess: markSuccessFor,
           onFailureSingle: ([userId, update], err) => markFailureForSingle(userId, update, err),
-          onFailureBatch: markFailureForBatch,
+          onFailureBatch,
         },
       );
     },
     { concurrency: uploadConcurrency },
   );
+
+  if (fatalUploadError) {
+    throw fatalUploadError;
+  }
 
   // Finalize receipts: persist success map and clear pending mirrors
   await receipts.setSuccessful(receipts.getSuccessful());
