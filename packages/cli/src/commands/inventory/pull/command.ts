@@ -94,6 +94,12 @@ export const pullCommand = buildCommand({
         ...projectDryRunParameter,
         brief: 'Show how the file would change without writing it',
       },
+      merge: {
+        kind: 'boolean',
+        brief:
+          'Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies.',
+        default: false,
+      },
     },
   },
   docs: {
