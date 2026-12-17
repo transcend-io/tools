@@ -91,7 +91,7 @@
     "@modelcontextprotocol/ext-apps": "^1.7.5",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "@transcend-io/design-tokens": "workspace:^",
-    "react": "^19.2.8",
+    "react": "^18.3.0 || ^19.0.0",
     "tailwindcss": "^4.3.3",
     "zod": "^4.6.6"
   },
