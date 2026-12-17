@@ -63,8 +63,7 @@ export const uploadPreferencesCommand = buildCommand({
       receiptFileDir: {
         kind: 'parsed',
         parse: String,
-        brief:
-          'Directory path where the response receipts should be saved. Defaults to <directory>/../receipts',
+        brief: 'Directory path where the response receipts should be saved. Defaults to ./receipts',
         optional: true,
       },
       schemaFilePath: {
@@ -109,7 +108,9 @@ export const uploadPreferencesCommand = buildCommand({
         brief:
           'The number of concurrent processes to use to upload the files. When this is not set, it defaults ' +
           'to the number of CPU cores available on the machine. ' +
-          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ',
+          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ' +
+          'Changed in 13.x: this previously set the number of in-process uploads (default 10); total concurrent requests ' +
+          'are now bounded by concurrency * uploadConcurrency.',
         optional: true,
       },
       uploadConcurrency: {

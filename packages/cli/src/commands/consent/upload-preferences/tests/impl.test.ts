@@ -156,13 +156,30 @@ describe('uploadPreferences', () => {
     };
   });
 
-  it('exits with an error when no config file exists', async () => {
-    const ctx = buildContextForTest({ fs: buildFs({}), exitBehavior: 'record' });
+  it('falls back to the legacy per-file upload with a warning when no config file exists', async () => {
+    const ctx = buildContextForTest({
+      fs: buildFs({ sizes: { '/abs/a.csv': 12 * 1024 * 1024 } }),
+    });
 
     await uploadPreferences.call(ctx, baseFlags);
 
-    expect(ctx.exit).toHaveBeenCalledWith(1);
-    expect(ctx.stderr).toContain(`No config file found at: ${schemaFilePath}`);
+    expect(ctx.exit).not.toHaveBeenCalled();
+    expect(`${ctx.stdout}${ctx.stderr}`).toContain(`No config file found at: ${schemaFilePath}`);
+    expect(`${ctx.stdout}${ctx.stderr}`).toContain('Falling back to the legacy per-file');
+    expect(H.legacyUpload).toHaveBeenCalledTimes(2);
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: '/abs/a.csv',
+        receiptFilepath: join(receiptFileDir, 'a-receipts.json'),
+      }),
+    );
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: '/abs/b.csv',
+        receiptFilepath: join(receiptFileDir, 'b-receipts.json'),
+      }),
+    );
+    expect(H.pooling.chunkOneCsvFile).not.toHaveBeenCalled();
     expect(H.pooling.runPool).not.toHaveBeenCalled();
   });
 

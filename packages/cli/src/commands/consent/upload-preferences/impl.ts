@@ -112,7 +112,7 @@ async function uploadPreferencesFromLegacyFile(
     skipConflictUpdates,
     isSilent,
     attributes,
-    receiptFilepath = './preference-management-upload-receipts.json',
+    receiptFilepath,
   } = flags;
 
   if (!file.endsWith('.csv')) {
@@ -122,10 +122,7 @@ async function uploadPreferencesFromLegacyFile(
 
   const fileName = path.basename(file).replace('.csv', '');
   await uploadPreferenceManagementPreferencesInteractive({
-    receiptFilepath:
-      flags.file && flags.receiptFilepath
-        ? receiptFilepath
-        : path.join(receiptFileDir, `${fileName}-receipts.json`),
+    receiptFilepath: receiptFilepath ?? path.join(receiptFileDir, `${fileName}-receipts.json`),
     auth,
     sombraAuth,
     file,
@@ -145,8 +142,9 @@ async function uploadPreferencesFromLegacyFile(
  * Parent entrypoint for uploading/checking many preference CSVs in parallel.
  *
  * Flow:
- *  1) Validate inputs, discover CSV files, and auto-chunk oversized files.
- *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate).
+ *  1) Validate inputs and discover CSV files.
+ *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate). Without a config, fall back to the legacy per-file upload.
+ *  2b) Auto-chunk oversized files.
  *  3) Compute pool size from `--concurrency` or CPU heuristic.
  *  4) Build `common` worker options and task queue (one task per file).
  *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
@@ -204,35 +202,6 @@ export async function uploadPreferences(
   /* 1) Validate & find inputs */
   let files = collectCsvFilesOrExit(uploadDirectory, this);
 
-  /* 1b) Auto-chunk oversized files. Chunks land next to the original, which stays on disk but is not uploaded. */
-  if (chunkSizeMB > 0) {
-    const chunkThreshold = chunkSizeMB * 1024 * 1024;
-    const oversized = files.filter((f) => {
-      try {
-        return this.fs.statSync(f).size > chunkThreshold;
-      } catch {
-        return false;
-      }
-    });
-    if (oversized.length > 0) {
-      this.logger.info(
-        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
-      );
-      for (const file of oversized) {
-        await chunkOneCsvFile({
-          filePath: file,
-          outputDir: uploadDirectory,
-          clearOutputDir: true,
-          chunkSizeMB,
-          logger: this.logger,
-          onProgress: () => undefined,
-        });
-      }
-      const chunked = new Set(oversized);
-      files = collectCsvFilesOrExit(uploadDirectory, this).filter((f) => !chunked.has(f));
-    }
-  }
-
   this.logger.info(
     colors.green(
       `Processing ${files.length} consent preferences files for partition: ${partition}`,
@@ -264,15 +233,54 @@ export async function uploadPreferences(
       partition,
     });
   } else if (!this.fs.existsSync(schemaFile)) {
-    this.logger.error(
-      colors.red(
-        `No config file found at: ${schemaFile}\n` +
-          "Run 'transcend consent configure-preference-upload' to create one, " +
+    // 13.x compatibility: directory uploads predated the schema/pool flow, so
+    // keep them working via the legacy per-file path until the pool becomes
+    // the only directory mode.
+    this.logger.warn(
+      colors.yellow(
+        `No config file found at: ${schemaFile}. Falling back to the legacy per-file interactive upload for each file.\n` +
+          "Run 'transcend consent configure-preference-upload' to create a config and use the worker pool, " +
           'or pass --regenerate to run the interactive setup now.',
       ),
     );
-    this.process.exit(1);
+    for (const legacyFile of files) {
+      await uploadPreferencesFromLegacyFile.call(this, {
+        ...flags,
+        file: legacyFile,
+        directory: undefined,
+        receiptFilepath: undefined,
+      });
+    }
     return;
+  }
+
+  /* 2b) Auto-chunk oversized files. Chunks land next to the original, which stays on disk but is not uploaded. */
+  if (chunkSizeMB > 0) {
+    const chunkThreshold = chunkSizeMB * 1024 * 1024;
+    const oversized = files.filter((f) => {
+      try {
+        return this.fs.statSync(f).size > chunkThreshold;
+      } catch {
+        return false;
+      }
+    });
+    if (oversized.length > 0) {
+      this.logger.info(
+        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
+      );
+      for (const file of oversized) {
+        await chunkOneCsvFile({
+          filePath: file,
+          outputDir: uploadDirectory,
+          clearOutputDir: true,
+          chunkSizeMB,
+          logger: this.logger,
+          onProgress: () => undefined,
+        });
+      }
+      const chunked = new Set(oversized);
+      files = collectCsvFilesOrExit(uploadDirectory, this).filter((f) => !chunked.has(f));
+    }
   }
 
   /* 3) Pool size */
