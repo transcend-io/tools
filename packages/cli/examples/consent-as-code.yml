@@ -22,6 +22,9 @@ consent-manager:
   # Push applies unknownCookiePolicy only when unknownRequestPolicy is also set
   unknownCookiePolicy: ALLOW
   telemetryPartitioning: origin
+  # Record each confirmed consent change for anonymous visitors. Requires the
+  # anonymous visitor consent history feature on your organization.
+  auditConsent: off
 
 # Manage at: https://app.transcend.io/consent-manager/domains
 consent-sites:

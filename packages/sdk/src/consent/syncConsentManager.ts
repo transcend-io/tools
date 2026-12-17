@@ -225,7 +225,7 @@ export async function syncConsentManager(
     });
   }
 
-  if (consentManager.signedIabAgreement) {
+  if (consentManager.signedIabAgreement || consentManager.auditConsent) {
     await makeGraphQLRequest(client, UPDATE_LOAD_OPTIONS, {
       variables: {
         input: {
@@ -233,6 +233,7 @@ export async function syncConsentManager(
           ...(consentManager.signedIabAgreement
             ? { signedIabAgreement: consentManager.signedIabAgreement }
             : {}),
+          ...(consentManager.auditConsent ? { auditConsent: consentManager.auditConsent } : {}),
         },
       },
       logger,

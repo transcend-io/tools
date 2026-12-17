@@ -44,6 +44,8 @@ export interface TranscendConsentManagerConfigGql {
   telemetryPartitioning: string;
   /** Signed IAB agreement status */
   signedIabAgreement: string;
+  /** Consent auditing (anonymous visitor record of consent) setting */
+  auditConsent: string;
   /** Sync groups setting */
   syncGroups: string;
   /** Partition parameter */
@@ -95,6 +97,7 @@ export const FETCH_CONSENT_MANAGER = gql`
           syncEndpoint
           telemetryPartitioning
           signedIabAgreement
+          auditConsent
           syncGroups
           partition
         }

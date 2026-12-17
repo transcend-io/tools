@@ -1583,6 +1583,10 @@
           "type": "string",
           "enum": ["yes", "no", "unknown"]
         },
+        "auditConsent": {
+          "type": "string",
+          "enum": ["on", "off"]
+        },
         "experiences": {
           "type": "array",
           "items": {

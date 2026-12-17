@@ -426,6 +426,7 @@ export async function pullTranscendConfiguration(
       syncEndpoint: consentManager.configuration.syncEndpoint || undefined,
       telemetryPartitioning: consentManager.configuration.telemetryPartitioning || undefined,
       signedIabAgreement: consentManager.configuration.signedIabAgreement || undefined,
+      auditConsent: consentManager.configuration.auditConsent || undefined,
       // TODO: https://transcend.height.app/T-23919 - reconsider simpler yml shape
       syncGroups: consentManager.configuration.syncGroups || undefined,
       webhookUrl: consentManager.webhookUrl || undefined,
