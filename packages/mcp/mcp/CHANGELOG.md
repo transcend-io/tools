@@ -1,5 +1,13 @@
 # @transcend-io/mcp
 
+## 2.6.6
+
+### Patch Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+- Updated dependencies [85ec645]
+  - @transcend-io/mcp-server-consent@1.7.4
+
 ## 2.6.5
 
 ### Patch Changes
