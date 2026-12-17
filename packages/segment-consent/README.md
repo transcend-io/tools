@@ -12,7 +12,7 @@ pnpm add @transcend-io/segment-consent
 
 ```ts
 import { AnalyticsBrowser } from '@segment/analytics-next';
-import { withTranscendConsent } from '@transcend-io/segment-consent/browser';
+import { withTranscendConsent } from '@transcend-io/segment-consent';
 
 const analytics = AnalyticsBrowser.load({ writeKey: 'YOUR_WRITE_KEY' });
 withTranscendConsent(analytics);
@@ -21,7 +21,7 @@ withTranscendConsent(analytics);
 ## Server
 
 ```ts
-import { buildSegmentConsentContext } from '@transcend-io/segment-consent/server';
+import { buildSegmentConsentContext } from '@transcend-io/segment-consent';
 import { parseConsentCookie } from '@transcend-io/consent-server';
 
 const consent = parseConsentCookie(req.headers.cookie);
