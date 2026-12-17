@@ -10,18 +10,6 @@ function stringField(row: Record<string, unknown>, field: string): string | unde
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-const dataFlowRowKey: TranscendInputRowKey = (row) => {
-  const type = stringField(row, 'type');
-  const value = stringField(row, 'value');
-  return type !== undefined && value !== undefined ? `${type}:${value}` : undefined;
-};
-
-const cookieRowKey: TranscendInputRowKey = (row) => {
-  const name = stringField(row, 'name');
-  // Matches the `uniqueTrackers` check: a cookie is keyed by name and isRegex
-  return name !== undefined ? `${name}:${row.isRegex === true}` : undefined;
-};
-
 /** Hosts compare trimmed and case-insensitively, matching the `uniqueConsentSiteHosts` check */
 function normalizedConsentHost(host: string): string {
   return host.trim().toLowerCase();
@@ -32,24 +20,47 @@ const consentSiteRowKey: TranscendInputRowKey = (row) => {
   return host ? normalizedConsentHost(host) : undefined;
 };
 
-const nameRowKey: TranscendInputRowKey = (row) => stringField(row, 'name');
+/** Definition key for a section, folding the deprecated `enrichers` spelling into `preflights` */
+function definitionKeyForSection(section: string): string {
+  return section === 'enrichers' ? 'preflights' : section;
+}
 
-// Push matches purposes by trackingType, so a renamed purpose is the same row and two
-// purposes that merely share a display name stay separate rows
-const purposeRowKey: TranscendInputRowKey = (row) => stringField(row, 'trackingType');
+/** Push definition for a section, if one exists */
+function resourceDefinitionForSection(section: string): ResourceDefinition | undefined {
+  return (RESOURCE_DEFINITIONS as Partial<Record<string, ResourceDefinition>>)[
+    definitionKeyForSection(section)
+  ];
+}
+
+/** Identity push matches rows on, when the section is a list resource */
+function pushIdentityForSection(section: string): TranscendInputRowKey | undefined {
+  const definition = resourceDefinitionForSection(section);
+  return definition?.kind === PreviewResourceKind.List ? definition.identity : undefined;
+}
 
 /**
- * Sections whose rows carry a natural identity across files. Rows in these sections merge by
- * identity instead of concatenating, so the same cookie, data flow, or site appearing in two
- * files becomes one row (or a reported conflict) rather than a duplicate.
+ * Sections whose rows carry a natural identity across files, derived from
+ * `RESOURCE_DEFINITIONS` so they cannot drift from the identity push matches on:
+ * data flows by value and type, cookies by name and `isRegex`, partitions by name, and
+ * purposes by `trackingType`. Consent sites keep a local override because their hosts
+ * compare trimmed and case-insensitively (see `normalizedConsentHost`), which the push
+ * identity does not do. Rows in these sections merge by identity instead of concatenating,
+ * so the same cookie, data flow, or site appearing in two files becomes one row (or a
+ * reported conflict) rather than a duplicate.
  */
-export const TRANSCEND_INPUT_ROW_KEYS: Record<string, TranscendInputRowKey> = {
-  'consent-sites': consentSiteRowKey,
-  cookies: cookieRowKey,
-  'data-flows': dataFlowRowKey,
-  partitions: nameRowKey,
-  purposes: purposeRowKey,
-};
+export const TRANSCEND_INPUT_ROW_KEYS: Partial<Record<keyof TranscendInput, TranscendInputRowKey>> =
+  (() => {
+    const derived: Partial<Record<keyof TranscendInput, TranscendInputRowKey>> = {};
+    (
+      ['cookies', 'data-flows', 'partitions', 'purposes'] satisfies (keyof TranscendInput)[]
+    ).forEach((section) => {
+      const identity = pushIdentityForSection(section);
+      if (identity !== undefined) {
+        derived[section] = identity;
+      }
+    });
+    return { ...derived, 'consent-sites': consentSiteRowKey };
+  })();
 
 /**
  * Identity for merge purposes. The native keys above take precedence; every other list
@@ -62,16 +73,21 @@ export const TRANSCEND_INPUT_ROW_KEYS: Record<string, TranscendInputRowKey> = {
  * @param section - Top-level transcend.yml section
  * @returns Row key function for the section, if it has an identity
  */
-function rowKeyForSection(section: string): TranscendInputRowKey | undefined {
-  const nativeKey = TRANSCEND_INPUT_ROW_KEYS[section];
-  if (nativeKey !== undefined) {
-    return nativeKey;
+export function rowKeyForSection(section: string): TranscendInputRowKey | undefined {
+  const nativeKey = TRANSCEND_INPUT_ROW_KEYS[section as keyof TranscendInput];
+  return nativeKey ?? pushIdentityForSection(section);
+}
+
+/** Identity for a nested list field of a section, from its definition's `nested` entries */
+function nestedIdentityForSection(
+  section: string,
+  field: string,
+): TranscendInputRowKey | undefined {
+  const definition = resourceDefinitionForSection(section);
+  if (definition === undefined || definition.kind === PreviewResourceKind.PullOnly) {
+    return undefined;
   }
-  const definitionKey = section === 'enrichers' ? 'preflights' : section;
-  const definition = (RESOURCE_DEFINITIONS as Partial<Record<string, ResourceDefinition>>)[
-    definitionKey
-  ];
-  return definition?.kind === PreviewResourceKind.List ? definition.identity : undefined;
+  return definition.nested?.[field]?.identity;
 }
 
 /** A value that could not be reconciled across two input files */
@@ -169,6 +185,28 @@ function mergeRowFields(
       normalizedConsentHost(existingValue) === normalizedConsentHost(incomingValue)
     ) {
       return;
+    } else if (Array.isArray(existingValue) && Array.isArray(incomingValue)) {
+      // Nested lists with a definition identity (data-silo datapoints, row attributes)
+      // merge row by row instead of conflicting as whole arrays
+      const nestedIdentity = nestedIdentityForSection(section, field);
+      if (nestedIdentity !== undefined) {
+        const nestedDifferingPaths: string[] = [];
+        existingRow[field] = mergeRowsByIdentity(
+          section,
+          field,
+          nestedIdentity,
+          existingValue,
+          incomingValue,
+          nestedDifferingPaths,
+        );
+        if (nestedDifferingPaths.length > 0) {
+          differingFields.push(field);
+        }
+        return;
+      }
+      if (!mergeValuesEqual(existingValue, incomingValue)) {
+        differingFields.push(field);
+      }
     } else if (!mergeValuesEqual(existingValue, incomingValue)) {
       differingFields.push(field);
     }
@@ -176,11 +214,61 @@ function mergeRowFields(
   return differingFields;
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Merge two nested lists row by row under a definition `nested` identity (such as consent
+ * manager experiences by name or privacy center footer links by title). Rows that only
+ * exist on one side are kept; rows sharing an identity merge recursively, with differing
+ * leaves reported under `<path>[<identity>].<field>`.
+ */
+function mergeRowsByIdentity(
+  section: string,
+  path: string,
+  identity: TranscendInputRowKey,
+  existingRows: unknown[],
+  incomingRows: unknown[],
+  differingPaths: string[],
+): unknown[] {
+  const mergedRows = [...existingRows];
+  const indexByKey = new Map<string, number>();
+  existingRows.forEach((row, index) => {
+    if (isPlainObject(row)) {
+      const rowKey = identity(row);
+      if (rowKey !== undefined && !indexByKey.has(rowKey)) {
+        indexByKey.set(rowKey, index);
+      }
+    }
+  });
+  incomingRows.forEach((incomingRow) => {
+    const rowKey = isPlainObject(incomingRow) ? identity(incomingRow) : undefined;
+    const existingIndex = rowKey !== undefined ? indexByKey.get(rowKey) : undefined;
+    if (existingIndex === undefined) {
+      mergedRows.push(cloneValue(incomingRow));
+      if (rowKey !== undefined) {
+        indexByKey.set(rowKey, mergedRows.length - 1);
+      }
+      return;
+    }
+    mergedRows[existingIndex] = mergeObjectValues(
+      section,
+      `${path}[${rowKey}]`,
+      mergedRows[existingIndex],
+      incomingRow,
+      differingPaths,
+    );
+  });
+  return mergedRows;
+}
+
 /**
  * Recursively merge two object-section values (such as `consent-manager`). Fields present in
  * only one value are kept. Differing leaves are collected as dotted field paths.
  * `consent-manager.domains` is the one list that unions instead of conflicting, because site
- * groups legitimately own disjoint domain lists that belong in one merged file.
+ * groups legitimately own disjoint domain lists that belong in one merged file. Other nested
+ * lists merge by the identity their definition declares (see `mergeRowsByIdentity`).
  */
 function mergeObjectValues(
   section: string,
@@ -192,8 +280,6 @@ function mergeObjectValues(
   if (mergeValuesEqual(existingValue, incomingValue)) {
     return existingValue;
   }
-  const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-    value !== null && typeof value === 'object' && !Array.isArray(value);
   if (!isPlainObject(existingValue) || !isPlainObject(incomingValue)) {
     if (
       path === 'consent-manager.domains' &&
@@ -207,6 +293,26 @@ function mergeObjectValues(
         }
       });
       return domains;
+    }
+    if (Array.isArray(existingValue) && Array.isArray(incomingValue)) {
+      // Only direct fields of the singleton section carry a definition `nested` identity;
+      // deeper paths (already inside a nested row) keep whole-value comparison
+      const fieldPrefix = `${section}.`;
+      const field = path.startsWith(fieldPrefix) ? path.slice(fieldPrefix.length) : undefined;
+      const identity =
+        field !== undefined && !field.includes('.') && !field.includes('[')
+          ? nestedIdentityForSection(section, field)
+          : undefined;
+      if (identity !== undefined) {
+        return mergeRowsByIdentity(
+          section,
+          path,
+          identity,
+          existingValue,
+          incomingValue,
+          differingPaths,
+        );
+      }
     }
     differingPaths.push(path === section ? section : path);
     return existingValue;
@@ -241,8 +347,11 @@ function mergeObjectValues(
  * of silently overwriting. Every row passes through this path, including rows from the first
  * input, so duplicate identities within one file merge or conflict like duplicates across
  * files. Object sections such as `consent-manager` merge field by field under the same rule,
- * except `domains`, which unions. Sections with no identity (pull-only lists) concatenate
- * with exact duplicates removed.
+ * except `domains`, which unions. Nested lists named in a definition's `nested` entries
+ * (consent manager experiences, privacy center footer links, data-silo datapoints, row
+ * attribute assignments) merge by their nested identity instead of conflicting as whole
+ * arrays. Sections with no identity (pull-only lists) concatenate with exact duplicates
+ * removed.
  *
  * @param inputs - Parsed inputs, in priority order for output row ordering
  * @returns The merged input plus every conflict found

@@ -1,7 +1,13 @@
 import { ConsentTrackerStatus } from '@transcend-io/privacy-types';
 import { expect, describe, it } from 'vitest';
 
-import { mergeTranscendInputsStrict, type TranscendInput } from '../index.js';
+import {
+  mergeTranscendInputsStrict,
+  PreviewResourceKind,
+  RESOURCE_DEFINITIONS,
+  rowKeyForSection,
+  type TranscendInput,
+} from '../index.js';
 
 describe('mergeTranscendInputsStrict', () => {
   it('unions disjoint data flows and cookies across files', () => {
@@ -85,7 +91,7 @@ describe('mergeTranscendInputsStrict', () => {
     expect(conflicts).toEqual([
       {
         section: 'data-flows',
-        key: 'HOST:cdn.example.com',
+        key: 'cdn.example.com::HOST',
         fields: ['trackingPurposes'],
         firstInputIndex: 0,
         secondInputIndex: 1,
@@ -102,7 +108,7 @@ describe('mergeTranscendInputsStrict', () => {
     expect(conflicts).toEqual([
       {
         section: 'cookies',
-        key: '_id:false',
+        key: '_id::exact',
         fields: ['trackingPurposes'],
         firstInputIndex: 0,
         secondInputIndex: 1,
@@ -355,7 +361,7 @@ describe('mergeTranscendInputsStrict', () => {
     expect(conflicts).toEqual([
       {
         section: 'cookies',
-        key: '_id:false',
+        key: '_id::exact',
         fields: ['trackingPurposes'],
         firstInputIndex: 0,
         secondInputIndex: 0,
@@ -412,6 +418,201 @@ describe('mergeTranscendInputsStrict', () => {
         'output-identifiers': ['email'],
         description: 'Validates the email identifier',
       },
+    ]);
+  });
+
+  it('dedupes same-identity rows for every list section in RESOURCE_DEFINITIONS', () => {
+    // One sample row carrying every identity field any definition reads, so the sample
+    // stays valid when a new list section (or identity field) is added. The per-section
+    // identity assertion fails loudly if a future identity reads a field missing here.
+    const identitySampleRow: Record<string, unknown> = {
+      title: 'Example',
+      name: 'example-name',
+      slug: 'example-slug',
+      id: 'example-id',
+      type: 'HOST',
+      value: 'cdn.example.com',
+      category: 'example-category',
+      purpose: 'example-purpose',
+      host: 'app.example.com',
+      trackingType: 'functional',
+      key: 'example-key',
+      resourceId: 'example-resource',
+      plugin: 'example-plugin',
+      'internal-name': 'example-internal',
+      isRegex: false,
+    };
+    const listSections = Object.entries(RESOURCE_DEFINITIONS)
+      .filter(([, definition]) => definition.kind === PreviewResourceKind.List)
+      .map(([section]) => section);
+
+    listSections.forEach((section) => {
+      expect(rowKeyForSection(section)?.(identitySampleRow), section).toBeDefined();
+      const first = { [section]: [{ ...identitySampleRow, description: 'First marker' }] };
+      const second = { [section]: [{ ...identitySampleRow, notes: 'Second marker' }] };
+
+      const { merged, conflicts } = mergeTranscendInputsStrict([
+        first as unknown as TranscendInput,
+        second as unknown as TranscendInput,
+      ]);
+
+      expect(conflicts, section).toEqual([]);
+      const rows = (merged as Record<string, unknown>)[section] as Record<string, unknown>[];
+      expect(rows, section).toHaveLength(1);
+      expect(rows[0], section).toMatchObject({
+        description: 'First marker',
+        notes: 'Second marker',
+      });
+    });
+  });
+
+  it('merges consent-manager experiences by name instead of conflicting as a whole array', () => {
+    const first: TranscendInput = {
+      'consent-manager': {
+        experiences: [{ name: 'Welcome', displayName: 'Welcome banner' }],
+      },
+    };
+    const second: TranscendInput = {
+      'consent-manager': {
+        experiences: [{ name: 'Welcome', consentUiVariantSlug: 'welcome-variant' }],
+      },
+    };
+
+    const { merged, conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(conflicts).toEqual([]);
+    expect(merged['consent-manager']?.experiences).toEqual([
+      { name: 'Welcome', displayName: 'Welcome banner', consentUiVariantSlug: 'welcome-variant' },
+    ]);
+  });
+
+  it('reports a differing nested experience field by its row identity', () => {
+    const first: TranscendInput = {
+      'consent-manager': { experiences: [{ name: 'Welcome', displayName: 'Welcome banner' }] },
+    };
+    const second: TranscendInput = {
+      'consent-manager': {
+        experiences: [{ name: 'Welcome', displayName: 'Welcome banner v2' }],
+      },
+    };
+
+    const { conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(conflicts).toEqual([
+      {
+        section: 'consent-manager',
+        key: 'consent-manager',
+        fields: ['consent-manager.experiences[Welcome].displayName'],
+        firstInputIndex: 0,
+        secondInputIndex: 1,
+      },
+    ]);
+  });
+
+  it('merges privacy-center footer links by title', () => {
+    const first: TranscendInput = {
+      'privacy-center': { footerLinks: [{ title: 'Privacy', url: 'https://example.com/privacy' }] },
+    };
+    const second: TranscendInput = {
+      'privacy-center': { footerLinks: [{ title: 'Privacy', iconOnly: true }] },
+    };
+
+    const { merged, conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(conflicts).toEqual([]);
+    expect(merged['privacy-center']?.footerLinks).toEqual([
+      { title: 'Privacy', url: 'https://example.com/privacy', iconOnly: true },
+    ]);
+  });
+
+  it('merges row attribute assignments by key instead of conflicting as a whole array', () => {
+    const first: TranscendInput = {
+      'data-flows': [
+        {
+          type: 'HOST',
+          value: 'cdn.example.com',
+          attributes: [{ key: 'tier', values: ['first-party'] }],
+        },
+      ],
+    };
+    const second: TranscendInput = {
+      'data-flows': [
+        {
+          type: 'HOST',
+          value: 'cdn.example.com',
+          attributes: [{ key: 'region', values: ['eu'] }],
+        },
+      ],
+    };
+
+    const { merged, conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(conflicts).toEqual([]);
+    expect(merged['data-flows']?.[0]?.attributes).toEqual([
+      { key: 'tier', values: ['first-party'] },
+      { key: 'region', values: ['eu'] },
+    ]);
+  });
+
+  it('conflicts when the same attribute key carries different values in two files', () => {
+    const first: TranscendInput = {
+      'data-flows': [
+        {
+          type: 'HOST',
+          value: 'cdn.example.com',
+          attributes: [{ key: 'tier', values: ['first-party'] }],
+        },
+      ],
+    };
+    const second: TranscendInput = {
+      'data-flows': [
+        {
+          type: 'HOST',
+          value: 'cdn.example.com',
+          attributes: [{ key: 'tier', values: ['third-party'] }],
+        },
+      ],
+    };
+
+    const { merged, conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(merged['data-flows']).toHaveLength(1);
+    expect(conflicts).toEqual([
+      {
+        section: 'data-flows',
+        key: 'cdn.example.com::HOST',
+        fields: ['attributes'],
+        firstInputIndex: 0,
+        secondInputIndex: 1,
+      },
+    ]);
+  });
+
+  it('merges data-silo datapoints by path and key', () => {
+    const first: TranscendInput = {
+      'data-silos': [
+        {
+          title: 'CRM',
+          integrationName: 'salesforce',
+          datapoints: [{ key: 'users', title: 'Users' }],
+        },
+      ],
+    };
+    const second: TranscendInput = {
+      'data-silos': [
+        {
+          title: 'CRM',
+          integrationName: 'salesforce',
+          datapoints: [{ key: 'users', description: 'Customer records' }],
+        },
+      ],
+    };
+
+    const { merged, conflicts } = mergeTranscendInputsStrict([first, second]);
+
+    expect(conflicts).toEqual([]);
+    expect(merged['data-silos']?.[0]?.datapoints).toEqual([
+      { key: 'users', title: 'Users', description: 'Customer records' },
     ]);
   });
 });

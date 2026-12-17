@@ -1,7 +1,12 @@
 import { ConsentTrackerStatus } from '@transcend-io/privacy-types';
 import { expect, describe, it } from 'vitest';
 
-import { mergePulledTranscendInput, type TranscendInput } from '../index.js';
+import {
+  mergePulledTranscendInput,
+  PreviewResourceKind,
+  RESOURCE_DEFINITIONS,
+  type TranscendInput,
+} from '../index.js';
 
 describe('mergePulledTranscendInput', () => {
   it('adds newly discovered data flows and cookies without dropping repo-only rows', () => {
@@ -151,18 +156,62 @@ describe('mergePulledTranscendInput', () => {
     });
   });
 
-  it('replaces unkeyed array sections with the pull instead of merging their rows', () => {
+  it('merges pulled templates by title instead of replacing the repo section', () => {
     const existing: TranscendInput = {
       templates: [{ title: 'Welcome', subject: 'Repo subject' }],
       'data-flows': [{ type: 'HOST', value: 'cdn.example.com' }],
     };
     const pulled: TranscendInput = {
-      templates: [{ title: 'Password reset' }],
+      templates: [{ title: 'Welcome', body: 'Pulled body' }, { title: 'Password reset' }],
     };
 
     const merged = mergePulledTranscendInput(existing, pulled);
 
-    expect(merged.templates).toEqual([{ title: 'Password reset' }]);
+    expect(merged.templates).toEqual([
+      { title: 'Welcome', subject: 'Repo subject', body: 'Pulled body' },
+      { title: 'Password reset' },
+    ]);
+    expect(merged['data-flows']).toEqual(existing['data-flows']);
+  });
+
+  it('keeps repo teams and vendors a filtered pull did not mention', () => {
+    const existing: TranscendInput = {
+      teams: [
+        { name: 'Platform', description: 'Platform team' },
+        { name: 'Legal', description: 'Legal team' },
+      ],
+      vendors: [{ title: 'Analytics vendor', description: 'Repo description' }],
+    };
+    const pulled: TranscendInput = {
+      teams: [{ name: 'Platform', description: 'Pulled description' }],
+      vendors: [{ title: 'Analytics vendor', contactName: 'Pulled contact' }],
+    };
+
+    const merged = mergePulledTranscendInput(existing, pulled);
+
+    // The unmentioned Legal team survives; mentioned rows update from the pull
+    expect(merged.teams).toEqual([
+      { name: 'Platform', description: 'Pulled description' },
+      { name: 'Legal', description: 'Legal team' },
+    ]);
+    expect(merged.vendors).toEqual([
+      { title: 'Analytics vendor', description: 'Repo description', contactName: 'Pulled contact' },
+    ]);
+  });
+
+  it('replaces sections with no identity (pull-only lists) instead of merging their rows', () => {
+    // `api-keys` is pull-only in RESOURCE_DEFINITIONS, so it has no identity to merge by
+    const existing: TranscendInput = {
+      'api-keys': [{ title: 'Repo key' }],
+      'data-flows': [{ type: 'HOST', value: 'cdn.example.com' }],
+    };
+    const pulled: TranscendInput = {
+      'api-keys': [{ title: 'Pulled key' }],
+    };
+
+    const merged = mergePulledTranscendInput(existing, pulled);
+
+    expect(merged['api-keys']).toEqual([{ title: 'Pulled key' }]);
     expect(merged['data-flows']).toEqual(existing['data-flows']);
   });
 
@@ -181,17 +230,17 @@ describe('mergePulledTranscendInput', () => {
     expect(merged.cookies).toEqual(existing.cookies);
   });
 
-  it('clears an unkeyed section when the pull returns an empty list for it', () => {
+  it('clears a section with no identity when the pull returns an empty list for it', () => {
     const existing: TranscendInput = {
-      templates: [{ title: 'Welcome' }],
+      'api-keys': [{ title: 'Repo key' }],
     };
     const pulled: TranscendInput = {
-      templates: [],
+      'api-keys': [],
     };
 
     const merged = mergePulledTranscendInput(existing, pulled);
 
-    expect(merged.templates).toEqual([]);
+    expect(merged['api-keys']).toEqual([]);
   });
 
   it('preserves repo owners, teams, and attributes on data flows and cookies', () => {
@@ -329,5 +378,48 @@ describe('mergePulledTranscendInput', () => {
         description: 'Renamed in the pull',
       },
     ]);
+  });
+
+  it('merges same-identity rows for every list section in RESOURCE_DEFINITIONS', () => {
+    // Mirrors the strict-merge table test: one sample row carrying every identity field
+    // any definition reads. If a section lost its identity merging here, the pull would
+    // replace the repo row and the repo-only marker below would disappear.
+    const identitySampleRow: Record<string, unknown> = {
+      title: 'Example',
+      name: 'example-name',
+      slug: 'example-slug',
+      id: 'example-id',
+      type: 'HOST',
+      value: 'cdn.example.com',
+      category: 'example-category',
+      purpose: 'example-purpose',
+      host: 'app.example.com',
+      trackingType: 'functional',
+      key: 'example-key',
+      resourceId: 'example-resource',
+      plugin: 'example-plugin',
+      'internal-name': 'example-internal',
+      isRegex: false,
+    };
+    const listSections = Object.entries(RESOURCE_DEFINITIONS)
+      .filter(([, definition]) => definition.kind === PreviewResourceKind.List)
+      .map(([section]) => section);
+
+    listSections.forEach((section) => {
+      const existing = { [section]: [{ ...identitySampleRow, description: 'Repo marker' }] };
+      const pulled = { [section]: [{ ...identitySampleRow, notes: 'Pulled marker' }] };
+
+      const merged = mergePulledTranscendInput(
+        existing as unknown as TranscendInput,
+        pulled as unknown as TranscendInput,
+      );
+
+      const rows = (merged as Record<string, unknown>)[section] as Record<string, unknown>[];
+      expect(rows, section).toHaveLength(1);
+      expect(rows[0], section).toMatchObject({
+        description: 'Repo marker',
+        notes: 'Pulled marker',
+      });
+    });
   });
 });

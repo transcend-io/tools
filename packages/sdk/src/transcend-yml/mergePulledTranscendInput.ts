@@ -1,5 +1,5 @@
 import { normalizeTranscendInput, type TranscendInput } from './codecs.js';
-import { TRANSCEND_INPUT_ROW_KEYS } from './mergeTranscendInputsStrict.js';
+import { rowKeyForSection } from './mergeTranscendInputsStrict.js';
 
 /**
  * Row fields that live in git, not in the API pull. A pull refreshes classification state
@@ -46,16 +46,18 @@ function mergePulledObjectValue(existingValue: unknown, pulledValue: unknown): u
 /**
  * Merge a freshly pulled configuration into an existing transcend.yml instead of replacing it.
  *
- * Sections that were not pulled keep their repo values untouched. In pulled keyed sections
- * (data flows, cookies, consent sites, purposes, partitions), rows merge by natural identity:
- * rows that only exist in git are kept, rows that only exist in the pull are added, and rows in
- * both are updated from the pull — except curation fields (`owners`, `teams`, `attributes`),
- * which the repo row keeps. Consent sites follow the stricter contract from the airgap dogfood
- * cron: the repo row wins every field and the pull only fills fields the repo row does not set,
- * so team/owner labels in git are never overwritten by a pull. Empty `owners`/`teams` arrays
- * count as unset on both sides. Object sections (`consent-manager`, `privacy-center`) merge
- * recursively field by field; any other pulled section (unkeyed lists) replaces the repo
- * section, matching a plain pull for that section.
+ * Sections that were not pulled keep their repo values untouched. In pulled list sections
+ * with an identity (see `rowKeyForSection`: data flows, cookies, consent sites, purposes,
+ * teams, data silos, vendors, and every other section push matches by identity), rows merge
+ * by that identity: rows that only exist in git are kept — so a filtered pull never drops
+ * repo rows it did not mention — rows that only exist in the pull are added, and rows in
+ * both are updated from the pull, except curation fields (`owners`, `teams`, `attributes`),
+ * which the repo row keeps. Consent sites follow a stricter contract: the repo row wins
+ * every field and the pull only fills fields the repo row does not set, so team/owner labels
+ * in git are never overwritten by a pull. Empty `owners`/`teams` arrays count as unset on
+ * both sides. Object sections (`consent-manager`, `privacy-center`) merge recursively field
+ * by field; sections with no identity (pull-only lists) replace the repo section, matching
+ * a plain pull for that section.
  *
  * @param existing - The transcend.yml currently on disk
  * @param pulled - The configuration just pulled from the API
@@ -71,9 +73,9 @@ export function mergePulledTranscendInput(
     if (pulledSectionValue === undefined) {
       return;
     }
-    const rowKeyFn = TRANSCEND_INPUT_ROW_KEYS[section];
+    const rowKeyFn = rowKeyForSection(section);
     if (rowKeyFn === undefined || !Array.isArray(pulledSectionValue)) {
-      // Object sections deep-merge field by field; unkeyed array sections replace, as in a plain pull
+      // Object sections deep-merge field by field; identity-less sections replace, as in a plain pull
       merged[section] =
         isPlainObject(pulledSectionValue) && isPlainObject(merged[section])
           ? mergePulledObjectValue(merged[section], pulledSectionValue)
