@@ -51,7 +51,7 @@ export const uploadPreferencesCommand = buildCommand({
       dryRun: {
         kind: 'boolean',
         brief:
-          'Whether to do a dry run only - will write results to receiptFileDir without updating Transcend',
+          'Whether to do a dry run only - will write results to receiptFileDir (or to receiptFilepath when using --file) without updating Transcend',
         default: false,
       },
       skipExistingRecordCheck: {

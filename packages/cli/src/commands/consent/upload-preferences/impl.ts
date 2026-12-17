@@ -89,17 +89,10 @@ export interface UploadPreferencesCommandFlags {
 }
 
 /**
- * Parent entrypoint for uploading/checking many preference CSVs in parallel.
- *
- * Flow:
- *  1) Validate inputs, discover CSV files, and auto-chunk oversized files.
- *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate).
- *  3) Compute pool size from `--concurrency` or CPU heuristic.
- *  4) Build `common` worker options and task queue (one task per file).
- *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
+ * Legacy single-file upload via the interactive mapper (`--file` path).
  *
  * @param flags - CLI options for the run.
- * @returns Promise that resolves when the pool completes.
+ * @returns Promise that resolves when the legacy upload completes.
  */
 async function uploadPreferencesFromLegacyFile(
   this: LocalContext,
@@ -148,6 +141,21 @@ async function uploadPreferencesFromLegacyFile(
   });
 }
 
+/**
+ * Parent entrypoint for uploading/checking many preference CSVs in parallel.
+ *
+ * Flow:
+ *  1) Validate inputs, discover CSV files, and auto-chunk oversized files.
+ *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate).
+ *  3) Compute pool size from `--concurrency` or CPU heuristic.
+ *  4) Build `common` worker options and task queue (one task per file).
+ *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
+ *
+ * When `--file` is set, delegates to the legacy single-file helper instead.
+ *
+ * @param flags - CLI options for the run.
+ * @returns Promise that resolves when the pool completes.
+ */
 export async function uploadPreferences(
   this: LocalContext,
   flags: UploadPreferencesCommandFlags,
@@ -214,7 +222,7 @@ export async function uploadPreferences(
         await chunkOneCsvFile({
           filePath: file,
           outputDir: uploadDirectory,
-          clearOutputDir: false,
+          clearOutputDir: true,
           chunkSizeMB,
           logger: this.logger,
           onProgress: () => undefined,
