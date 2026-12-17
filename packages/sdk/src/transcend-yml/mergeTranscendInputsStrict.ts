@@ -1,4 +1,6 @@
 import { normalizeTranscendInput, type TranscendInput } from './codecs.js';
+import { PreviewResourceKind } from './preview/enums.js';
+import { RESOURCE_DEFINITIONS, type ResourceDefinition } from './preview/resourceDefinitions.js';
 
 /** Computes the natural identity of a section row, or undefined when the row cannot be keyed */
 export type TranscendInputRowKey = (row: Record<string, unknown>) => string | undefined;
@@ -20,12 +22,21 @@ const cookieRowKey: TranscendInputRowKey = (row) => {
   return name !== undefined ? `${name}:${row.isRegex === true}` : undefined;
 };
 
+/** Hosts compare trimmed and case-insensitively, matching the `uniqueConsentSiteHosts` check */
+function normalizedConsentHost(host: string): string {
+  return host.trim().toLowerCase();
+}
+
 const consentSiteRowKey: TranscendInputRowKey = (row) => {
-  const host = stringField(row, 'host');
-  return host !== undefined ? host.toLowerCase() : undefined;
+  const host = stringField(row, 'host')?.trim();
+  return host ? normalizedConsentHost(host) : undefined;
 };
 
 const nameRowKey: TranscendInputRowKey = (row) => stringField(row, 'name');
+
+// Push matches purposes by trackingType, so a renamed purpose is the same row and two
+// purposes that merely share a display name stay separate rows
+const purposeRowKey: TranscendInputRowKey = (row) => stringField(row, 'trackingType');
 
 /**
  * Sections whose rows carry a natural identity across files. Rows in these sections merge by
@@ -37,8 +48,31 @@ export const TRANSCEND_INPUT_ROW_KEYS: Record<string, TranscendInputRowKey> = {
   cookies: cookieRowKey,
   'data-flows': dataFlowRowKey,
   partitions: nameRowKey,
-  purposes: nameRowKey,
+  purposes: purposeRowKey,
 };
+
+/**
+ * Identity for merge purposes. The native keys above take precedence; every other list
+ * section reuses the identity push matches on (see `RESOURCE_DEFINITIONS`), so the same
+ * team, vendor, or data silo in two files merges or conflicts instead of silently
+ * duplicating. `enrichers` is the deprecated spelling of `preflights` and shares its
+ * identity. Sections without an identity (object sections and pull-only lists) return
+ * undefined and fall back to concatenation with exact duplicates removed.
+ *
+ * @param section - Top-level transcend.yml section
+ * @returns Row key function for the section, if it has an identity
+ */
+function rowKeyForSection(section: string): TranscendInputRowKey | undefined {
+  const nativeKey = TRANSCEND_INPUT_ROW_KEYS[section];
+  if (nativeKey !== undefined) {
+    return nativeKey;
+  }
+  const definitionKey = section === 'enrichers' ? 'preflights' : section;
+  const definition = (RESOURCE_DEFINITIONS as Partial<Record<string, ResourceDefinition>>)[
+    definitionKey
+  ];
+  return definition?.kind === PreviewResourceKind.List ? definition.identity : undefined;
+}
 
 /** A value that could not be reconciled across two input files */
 export interface TranscendMergeConflict {
@@ -102,8 +136,14 @@ function mergeValuesEqual(first: unknown, second: unknown): boolean {
   return stableStringify(first) === stableStringify(second);
 }
 
-/** Merge `incoming` fields into `existing` row in place. Returns the fields that differ */
+/**
+ * Merge `incoming` fields into `existing` row in place. Returns the fields that differ.
+ * Empty `owners`/`teams` arrays count as unset (pull emits `[]` for unassigned rows), so
+ * they never conflict and never block a real value from the other file. Consent-site
+ * hosts that differ only in case or surrounding whitespace are the same host.
+ */
 function mergeRowFields(
+  section: string,
   existingRow: Record<string, unknown>,
   incomingRow: Record<string, unknown>,
 ): string[] {
@@ -112,9 +152,24 @@ function mergeRowFields(
     if (incomingValue === undefined) {
       return;
     }
-    if (existingRow[field] === undefined) {
+    const isOwnersOrTeams = field === 'owners' || field === 'teams';
+    if (isOwnersOrTeams && Array.isArray(incomingValue) && incomingValue.length === 0) {
+      return;
+    }
+    const existingValue = existingRow[field];
+    if (existingValue === undefined) {
       existingRow[field] = cloneValue(incomingValue);
-    } else if (!mergeValuesEqual(existingRow[field], incomingValue)) {
+    } else if (isOwnersOrTeams && Array.isArray(existingValue) && existingValue.length === 0) {
+      existingRow[field] = cloneValue(incomingValue);
+    } else if (
+      section === 'consent-sites' &&
+      field === 'host' &&
+      typeof existingValue === 'string' &&
+      typeof incomingValue === 'string' &&
+      normalizedConsentHost(existingValue) === normalizedConsentHost(incomingValue)
+    ) {
+      return;
+    } else if (!mergeValuesEqual(existingValue, incomingValue)) {
       differingFields.push(field);
     }
   });
@@ -180,11 +235,14 @@ function mergeObjectValues(
 /**
  * Merge several parsed transcend.yml inputs into one, failing loudly on disagreement.
  *
- * Rows in keyed sections (see `TRANSCEND_INPUT_ROW_KEYS`) merge by natural identity: fields
- * present in only one file are filled in, and fields that carry different values in two files
- * are reported as conflicts instead of silently overwriting. Object sections such as
- * `consent-manager` merge field by field under the same rule, except `domains`, which unions.
- * Every other array section concatenates with exact duplicates removed.
+ * Rows in keyed sections (see `TRANSCEND_INPUT_ROW_KEYS`, plus the push identity of every
+ * other list section) merge by natural identity: fields present in only one file are filled
+ * in, and fields that carry different values in two files are reported as conflicts instead
+ * of silently overwriting. Every row passes through this path, including rows from the first
+ * input, so duplicate identities within one file merge or conflict like duplicates across
+ * files. Object sections such as `consent-manager` merge field by field under the same rule,
+ * except `domains`, which unions. Sections with no identity (pull-only lists) concatenate
+ * with exact duplicates removed.
  *
  * @param inputs - Parsed inputs, in priority order for output row ordering
  * @returns The merged input plus every conflict found
@@ -202,50 +260,57 @@ export function mergeTranscendInputsStrict(
   const keyedRowsBySection = new Map<string, Map<string, Record<string, unknown>>>();
 
   inputs.forEach((input, inputIndex) => {
-    Object.entries(input).forEach(([section, sectionValue]) => {
+    // Fold the deprecated `enrichers` spelling into `preflights` up front so the two
+    // spellings merge by identity instead of duplicating after normalization
+    Object.entries(normalizeTranscendInput(input)).forEach(([section, sectionValue]) => {
       if (sectionValue === undefined) {
         return;
       }
       const existingSection = merged[section];
-      if (existingSection === undefined) {
-        merged[section] = cloneValue(sectionValue);
-        sectionProvenance.set(section, inputIndex);
-        const rowKeyFn = TRANSCEND_INPUT_ROW_KEYS[section];
-        if (rowKeyFn !== undefined && Array.isArray(sectionValue)) {
-          const keyedRows = new Map<string, Record<string, unknown>>();
-          (merged[section] as Record<string, unknown>[]).forEach((row) => {
-            const rowKey = rowKeyFn(row);
-            if (rowKey !== undefined) {
-              keyedRows.set(rowKey, row);
-              rowProvenance.set(`${section}\u0000${rowKey}`, inputIndex);
-            }
-          });
-          keyedRowsBySection.set(section, keyedRows);
-        }
-        return;
-      }
+      const rowKeyFn = rowKeyForSection(section);
 
-      if (Array.isArray(sectionValue) && Array.isArray(existingSection)) {
-        const rowKeyFn = TRANSCEND_INPUT_ROW_KEYS[section];
+      // Array sections always route through the merge path, starting from an empty list,
+      // so rows in the first input dedupe and conflict-check the same way later rows do
+      if (
+        Array.isArray(sectionValue) &&
+        (existingSection === undefined || Array.isArray(existingSection))
+      ) {
+        if (existingSection === undefined) {
+          merged[section] = [];
+          sectionProvenance.set(section, inputIndex);
+        }
+        const mergedRows = merged[section] as Record<string, unknown>[];
         if (rowKeyFn !== undefined) {
           let keyedRows = keyedRowsBySection.get(section);
           if (keyedRows === undefined) {
             keyedRows = new Map();
             keyedRowsBySection.set(section, keyedRows);
           }
+          const keyedRowsForSection = keyedRows;
           (sectionValue as Record<string, unknown>[]).forEach((incomingRow) => {
-            const rowKey = rowKeyFn(incomingRow);
-            const existingRow = rowKey !== undefined ? keyedRows.get(rowKey) : undefined;
+            const isRowObject =
+              incomingRow !== null &&
+              typeof incomingRow === 'object' &&
+              !Array.isArray(incomingRow);
+            const rowKey = isRowObject ? rowKeyFn(incomingRow) : undefined;
+            const existingRow = rowKey !== undefined ? keyedRowsForSection.get(rowKey) : undefined;
             if (rowKey === undefined || existingRow === undefined) {
               const appendedRow = cloneValue(incomingRow);
-              existingSection.push(appendedRow);
+              if (
+                section === 'consent-sites' &&
+                isRowObject &&
+                typeof appendedRow.host === 'string'
+              ) {
+                appendedRow.host = appendedRow.host.trim();
+              }
+              mergedRows.push(appendedRow);
               if (rowKey !== undefined) {
-                keyedRows.set(rowKey, appendedRow);
+                keyedRowsForSection.set(rowKey, appendedRow);
                 rowProvenance.set(`${section}\u0000${rowKey}`, inputIndex);
               }
               return;
             }
-            const differingFields = mergeRowFields(existingRow, incomingRow);
+            const differingFields = mergeRowFields(section, existingRow, incomingRow);
             if (differingFields.length > 0) {
               conflicts.push({
                 section,
@@ -259,14 +324,16 @@ export function mergeTranscendInputsStrict(
           return;
         }
         (sectionValue as Record<string, unknown>[]).forEach((incomingRow) => {
-          if (
-            !(existingSection as Record<string, unknown>[]).some((existingRow) =>
-              mergeValuesEqual(existingRow, incomingRow),
-            )
-          ) {
-            existingSection.push(cloneValue(incomingRow));
+          if (!mergedRows.some((existingRow) => mergeValuesEqual(existingRow, incomingRow))) {
+            mergedRows.push(cloneValue(incomingRow));
           }
         });
+        return;
+      }
+
+      if (existingSection === undefined) {
+        merged[section] = cloneValue(sectionValue);
+        sectionProvenance.set(section, inputIndex);
         return;
       }
 

@@ -11,6 +11,38 @@ function cloneValue<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Empty `owners`/`teams` arrays count as unset: pull emits `[]` for unassigned rows, so an
+ * empty repo list must not block pulled values, and an empty pulled list must not erase
+ * repo curation.
+ */
+function isEmptyOwnersOrTeams(field: string, value: unknown): boolean {
+  return (field === 'owners' || field === 'teams') && Array.isArray(value) && value.length === 0;
+}
+
+/**
+ * Deep-merge a pulled object-section value into the repo value. Nested plain objects merge
+ * field by field (the pull wins per leaf, repo-only nested fields survive); anything else
+ * (scalars, arrays) is replaced by the pull, matching per-field pull semantics.
+ */
+function mergePulledObjectValue(existingValue: unknown, pulledValue: unknown): unknown {
+  if (!isPlainObject(existingValue) || !isPlainObject(pulledValue)) {
+    return cloneValue(pulledValue);
+  }
+  const mergedObject: Record<string, unknown> = { ...existingValue };
+  Object.entries(pulledValue).forEach(([field, pulledFieldValue]) => {
+    if (pulledFieldValue === undefined) {
+      return;
+    }
+    mergedObject[field] = mergePulledObjectValue(mergedObject[field], pulledFieldValue);
+  });
+  return mergedObject;
+}
+
 /**
  * Merge a freshly pulled configuration into an existing transcend.yml instead of replacing it.
  *
@@ -20,8 +52,10 @@ function cloneValue<T>(value: T): T {
  * both are updated from the pull — except curation fields (`owners`, `teams`, `attributes`),
  * which the repo row keeps. Consent sites follow the stricter contract from the airgap dogfood
  * cron: the repo row wins every field and the pull only fills fields the repo row does not set,
- * so team/owner labels in git are never overwritten by a pull. Any other pulled section
- * replaces the repo section, matching a plain pull for that section.
+ * so team/owner labels in git are never overwritten by a pull. Empty `owners`/`teams` arrays
+ * count as unset on both sides. Object sections (`consent-manager`, `privacy-center`) merge
+ * recursively field by field; any other pulled section (unkeyed lists) replaces the repo
+ * section, matching a plain pull for that section.
  *
  * @param existing - The transcend.yml currently on disk
  * @param pulled - The configuration just pulled from the API
@@ -39,15 +73,10 @@ export function mergePulledTranscendInput(
     }
     const rowKeyFn = TRANSCEND_INPUT_ROW_KEYS[section];
     if (rowKeyFn === undefined || !Array.isArray(pulledSectionValue)) {
-      // Object sections merge field by field; unkeyed array sections replace, as in a plain pull
+      // Object sections deep-merge field by field; unkeyed array sections replace, as in a plain pull
       merged[section] =
-        !Array.isArray(pulledSectionValue) &&
-        pulledSectionValue !== null &&
-        typeof pulledSectionValue === 'object' &&
-        merged[section] !== null &&
-        typeof merged[section] === 'object' &&
-        !Array.isArray(merged[section])
-          ? { ...(merged[section] as Record<string, unknown>), ...cloneValue(pulledSectionValue) }
+        isPlainObject(pulledSectionValue) && isPlainObject(merged[section])
+          ? mergePulledObjectValue(merged[section], pulledSectionValue)
           : cloneValue(pulledSectionValue);
       return;
     }
@@ -66,6 +95,9 @@ export function mergePulledTranscendInput(
       const existingRow = rowKey !== undefined ? existingRowByKey.get(rowKey) : undefined;
       if (existingRow === undefined) {
         const appendedRow = cloneValue(pulledRow);
+        if (section === 'consent-sites' && typeof appendedRow.host === 'string') {
+          appendedRow.host = appendedRow.host.trim();
+        }
         existingRows.push(appendedRow);
         if (rowKey !== undefined) {
           existingRowByKey.set(rowKey, appendedRow);
@@ -74,8 +106,12 @@ export function mergePulledTranscendInput(
       }
       if (section === 'consent-sites') {
         // The repo row wins; the pull only fills fields the repo row does not set
+        // (empty owners/teams count as unset, so pulled values can fill them)
         Object.entries(pulledRow).forEach(([field, pulledValue]) => {
-          if (pulledValue !== undefined && existingRow[field] === undefined) {
+          if (
+            pulledValue !== undefined &&
+            (existingRow[field] === undefined || isEmptyOwnersOrTeams(field, existingRow[field]))
+          ) {
             existingRow[field] = cloneValue(pulledValue);
           }
         });
@@ -84,7 +120,7 @@ export function mergePulledTranscendInput(
       // The pull wins, except curation fields the repo row already carries
       const mergedRow: Record<string, unknown> = { ...existingRow, ...cloneValue(pulledRow) };
       PULLED_ROW_PRESERVED_FIELDS.forEach((field) => {
-        if (existingRow[field] !== undefined) {
+        if (existingRow[field] !== undefined && !isEmptyOwnersOrTeams(field, existingRow[field])) {
           mergedRow[field] = existingRow[field];
         }
       });
