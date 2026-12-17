@@ -19,7 +19,7 @@ export const PolicyPublishSchema = z
     version: z
       .string()
       .optional()
-      .describe('Version label (defaults to {bundleName}-yyyy-mm-dd-hh-mm-ss)'),
+      .describe('Optional version label (defaults to the next server-assigned vN)'),
     description: z.string().optional().describe('Optional description for the uploaded version'),
   })
   .refine((data) => Boolean(data.dir) !== (data.files !== undefined), {

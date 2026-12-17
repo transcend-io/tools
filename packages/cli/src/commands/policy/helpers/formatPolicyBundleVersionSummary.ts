@@ -11,6 +11,7 @@ export function formatPolicyBundleVersionSummary(version: PolicyBundleVersion): 
   return [
     `id          ${version.id}`,
     `version     ${version.version}`,
+    `versionNumber ${version.versionNumber}`,
     `createdAt   ${version.createdAt}`,
     `activatedAt ${version.activatedAt ?? EMPTY_CELL}`,
   ].join('\n');

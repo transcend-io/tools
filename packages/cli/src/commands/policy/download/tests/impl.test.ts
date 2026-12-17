@@ -41,6 +41,7 @@ const sampleBundle = {
 const sampleVersion = {
   id: 'version-id',
   version: '2026-06-25',
+  versionNumber: 1,
   sha256: 'deadbeef',
   sizeBytes: 100,
   description: null,

@@ -5,7 +5,6 @@ import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import type { Got } from 'got';
 
 import { buildPolicyBundleFormData } from './buildPolicyBundleFormData.js';
-import { defaultPolicyVersionLabel } from './defaultPolicyVersionLabel.js';
 import {
   policyEngineRequest,
   throwPolicyEngineRequestError,
@@ -165,7 +164,10 @@ export async function listPolicyBundleVersions(
     limit?: number;
     /** Cursor from a prior page */
     after?: string;
-    /** When set, filter to this version label */
+    /**
+     * When set, filter to this version. A `vN` value filters by the
+     * server-assigned version number; anything else filters by label.
+     */
     version?: string;
   } = {},
 ): Promise<PolicyBundleVersionListResponse> {
@@ -175,7 +177,12 @@ export async function listPolicyBundleVersions(
     searchParams.after = options.after;
   }
   if (options.version) {
-    searchParams['filter[version]'] = options.version;
+    const versionNumberMatch = /^v(\d+)$/.exec(options.version);
+    if (versionNumberMatch) {
+      searchParams['filter[versionNumber]'] = Number.parseInt(versionNumberMatch[1] ?? '', 10);
+    } else {
+      searchParams['filter[version]'] = options.version;
+    }
   }
 
   return policyEngineRequest(
@@ -246,7 +253,6 @@ export async function publishPolicyBundle(
     throw new Error('Provide exactly one of dir or files.');
   }
 
-  const versionLabel = options.version ?? defaultPolicyVersionLabel(options.bundleName);
   let bundlePath: string | undefined;
 
   try {
@@ -264,7 +270,7 @@ export async function publishPolicyBundle(
     if (existingBundleId) {
       const form = buildPolicyBundleFormData({
         bundlePath,
-        version: versionLabel,
+        version: options.version,
         description: options.description,
       });
       return policyEngineRequest(
@@ -276,7 +282,7 @@ export async function publishPolicyBundle(
 
     const createForm = buildPolicyBundleFormData({
       bundlePath,
-      version: versionLabel,
+      version: options.version,
       description: options.description,
       bundleName: options.bundleName,
     });
@@ -316,6 +322,7 @@ function mapGetPolicyBundleVersionResponse(
   return {
     id: body.versionId,
     version: body.version,
+    versionNumber: body.versionNumber,
     sha256: body.sha256,
     sizeBytes: body.sizeBytes,
     description: body.description,

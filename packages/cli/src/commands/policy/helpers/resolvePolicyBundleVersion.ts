@@ -27,6 +27,7 @@ function mapGetPolicyBundleVersionResponse(
   return {
     id: body.versionId,
     version: body.version,
+    versionNumber: body.versionNumber,
     sha256: body.sha256,
     sizeBytes: body.sizeBytes,
     description: body.description,
@@ -117,7 +118,14 @@ export async function resolvePolicyBundleVersion(
 
   const searchParams: Record<string, string | number> = { limit: 1 };
   if (options.version) {
-    searchParams['filter[version]'] = options.version;
+    // A `vN` lookup means the server-assigned number, which also resolves
+    // versions uploaded with a custom (e.g. timestamp) label.
+    const versionNumberMatch = /^v(\d+)$/.exec(options.version);
+    if (versionNumberMatch) {
+      searchParams['filter[versionNumber]'] = Number.parseInt(versionNumberMatch[1], 10);
+    } else {
+      searchParams['filter[version]'] = options.version;
+    }
   }
 
   const match = await fetchPolicyBundleVersionPage(client, bundleId, searchParams);

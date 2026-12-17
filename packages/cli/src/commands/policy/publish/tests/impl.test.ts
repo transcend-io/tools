@@ -6,6 +6,7 @@ import { buildContextForTest } from '../../../../lib/tests/helpers/buildContextF
 import { publish } from '../impl.js';
 
 const buildOpaBundleTarballMock = vi.hoisted(() => vi.fn());
+const buildPolicyBundleFormDataMock = vi.hoisted(() => vi.fn(() => new FormData()));
 const buildPolicyEngineClientMock = vi.hoisted(() => vi.fn());
 const resolveBundleIdByNameMock = vi.hoisted(() => vi.fn());
 const inquirerConfirmBooleanMock = vi.hoisted(() => vi.fn());
@@ -17,8 +18,7 @@ vi.mock('../../helpers/index.js', async (importOriginal) => {
     buildOpaBundleTarball: buildOpaBundleTarballMock,
     buildPolicyEngineClient: buildPolicyEngineClientMock,
     resolveBundleIdByName: resolveBundleIdByNameMock,
-    buildPolicyBundleFormData: vi.fn(() => new FormData()),
-    defaultPolicyVersionLabel: vi.fn(() => 'abc123'),
+    buildPolicyBundleFormData: buildPolicyBundleFormDataMock,
   };
 });
 
@@ -29,6 +29,7 @@ vi.mock('../../../../lib/helpers/inquirer.js', () => ({
 const sampleVersion = {
   id: 'version-id',
   version: 'abc123',
+  versionNumber: 1,
   sha256: 'deadbeef',
   sizeBytes: 100,
   description: null,
@@ -66,6 +67,7 @@ describe('publish', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    buildPolicyBundleFormDataMock.mockReturnValue(new FormData());
     context.reset();
     buildOpaBundleTarballMock.mockResolvedValue('/tmp/bundle.tar.gz');
     existsSync.mockReturnValue(true);
@@ -115,6 +117,59 @@ describe('publish', () => {
     });
     expect(context.stdout).not.toContain('Policy bundle version uploaded successfully.');
     expect(context.stdout).not.toContain('transcend policy activate');
+  });
+
+  it('omits the version field when --version is not passed so the server assigns vN', async () => {
+    const post = vi.fn().mockReturnValue({
+      json: vi.fn().mockResolvedValue({
+        version: sampleVersion,
+      }),
+    });
+    buildPolicyEngineClientMock.mockReturnValue({ post });
+    resolveBundleIdByNameMock.mockResolvedValue('existing-bundle-id');
+
+    await publish.call(
+      context,
+      {
+        'remote-bundle-name': 'main',
+        auth: 'test-key',
+        'transcend-url': 'https://api.transcend.io',
+        json: true,
+        yes: true,
+      },
+      './policies',
+    );
+
+    expect(buildPolicyBundleFormDataMock).toHaveBeenCalledWith(
+      expect.objectContaining({ version: undefined }),
+    );
+  });
+
+  it('passes a custom --version label through to the upload form', async () => {
+    const post = vi.fn().mockReturnValue({
+      json: vi.fn().mockResolvedValue({
+        version: sampleVersion,
+      }),
+    });
+    buildPolicyEngineClientMock.mockReturnValue({ post });
+    resolveBundleIdByNameMock.mockResolvedValue('existing-bundle-id');
+
+    await publish.call(
+      context,
+      {
+        'remote-bundle-name': 'main',
+        auth: 'test-key',
+        'transcend-url': 'https://api.transcend.io',
+        version: 'abc123',
+        json: true,
+        yes: true,
+      },
+      './policies',
+    );
+
+    expect(buildPolicyBundleFormDataMock).toHaveBeenCalledWith(
+      expect.objectContaining({ version: 'abc123' }),
+    );
   });
 
   it('uploads a new version when the bundle already exists', async () => {

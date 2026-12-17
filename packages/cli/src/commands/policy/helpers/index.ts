@@ -2,7 +2,6 @@ export * from './assertOpaInstalled.js';
 export * from './buildOpaBundleTarball.js';
 export * from './buildPolicyBundleFormData.js';
 export * from './buildPolicyEngineClient.js';
-export * from './defaultPolicyVersionLabel.js';
 export * from './formatPolicyBundleVersionSummary.js';
 export * from './formatPolicyEngineRequestError.js';
 export * from './parsePaginationFlags.js';

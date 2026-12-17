@@ -18,6 +18,7 @@ vi.mock('../../helpers/index.js', async (importOriginal) => {
 const sampleVersion = {
   id: 'version-id',
   version: 'abc123',
+  versionNumber: 1,
   sha256: 'deadbeef',
   sizeBytes: 100,
   description: null,
