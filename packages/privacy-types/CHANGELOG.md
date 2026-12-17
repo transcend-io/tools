@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 7.11.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
 ## 7.10.0
 
 ### Minor Changes
