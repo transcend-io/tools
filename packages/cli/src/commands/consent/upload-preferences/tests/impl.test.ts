@@ -60,6 +60,7 @@ const H = vi.hoisted(() => {
     pooling,
     collectCsvFilesOrExit: vi.fn((): string[] => []),
     configurePreferenceUpload: vi.fn(async () => undefined),
+    legacyUpload: vi.fn(async () => undefined),
   };
 });
 
@@ -92,6 +93,10 @@ vi.mock('../../../../lib/helpers/collectCsvFilesOrExit.js', () => ({
 
 vi.mock('../../configure-preference-upload/impl.js', () => ({
   configurePreferenceUpload: H.configurePreferenceUpload,
+}));
+
+vi.mock('../../../../lib/preference-management/index.js', () => ({
+  uploadPreferenceManagementPreferencesInteractive: H.legacyUpload,
 }));
 
 /**
@@ -151,13 +156,30 @@ describe('uploadPreferences', () => {
     };
   });
 
-  it('exits with an error when no config file exists', async () => {
-    const ctx = buildContextForTest({ fs: buildFs({}), exitBehavior: 'record' });
+  it('falls back to the legacy per-file upload with a warning when no config file exists', async () => {
+    const ctx = buildContextForTest({
+      fs: buildFs({ sizes: { '/abs/a.csv': 12 * 1024 * 1024 } }),
+    });
 
     await uploadPreferences.call(ctx, baseFlags);
 
-    expect(ctx.exit).toHaveBeenCalledWith(1);
-    expect(ctx.stderr).toContain(`No config file found at: ${schemaFilePath}`);
+    expect(ctx.exit).not.toHaveBeenCalled();
+    expect(`${ctx.stdout}${ctx.stderr}`).toContain(`No config file found at: ${schemaFilePath}`);
+    expect(`${ctx.stdout}${ctx.stderr}`).toContain('Falling back to the legacy per-file');
+    expect(H.legacyUpload).toHaveBeenCalledTimes(2);
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: '/abs/a.csv',
+        receiptFilepath: join(receiptFileDir, 'a-receipts.json'),
+      }),
+    );
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: '/abs/b.csv',
+        receiptFilepath: join(receiptFileDir, 'b-receipts.json'),
+      }),
+    );
+    expect(H.pooling.chunkOneCsvFile).not.toHaveBeenCalled();
     expect(H.pooling.runPool).not.toHaveBeenCalled();
   });
 
@@ -225,7 +247,12 @@ describe('uploadPreferences', () => {
 
     expect(H.pooling.chunkOneCsvFile).toHaveBeenCalledTimes(1);
     expect(H.pooling.chunkOneCsvFile).toHaveBeenCalledWith(
-      expect.objectContaining({ filePath: big, outputDir: '/abs', chunkSizeMB: 11 }),
+      expect.objectContaining({
+        filePath: big,
+        outputDir: '/abs',
+        chunkSizeMB: 11,
+        clearOutputDir: true,
+      }),
     );
     const queued: string[] = [];
     for (let t = H.lastRunPoolArgs.hooks?.nextTask(); t; t = H.lastRunPoolArgs.hooks?.nextTask()) {
@@ -256,5 +283,92 @@ describe('uploadPreferences', () => {
 
     await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
     expect(ctx.exit).toHaveBeenCalledWith(130);
+  });
+
+  it('exits with an error when both --file and --directory are set', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await expect(
+      uploadPreferences.call(ctx, { ...baseFlags, file: '/abs/prefs.csv' }),
+    ).rejects.toThrow(TestProcessExitError);
+
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain('Cannot provide both a directory and a file');
+    expect(H.legacyUpload).not.toHaveBeenCalled();
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('exits with an error when --file is not a CSV file', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await expect(
+      uploadPreferences.call(ctx, {
+        ...baseFlags,
+        directory: undefined,
+        file: '/abs/prefs.txt',
+      }),
+    ).rejects.toThrow(TestProcessExitError);
+
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain('File must be a CSV file');
+    expect(H.legacyUpload).not.toHaveBeenCalled();
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('uses the receiptFilepath override for --file uploads', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await uploadPreferences.call(ctx, {
+      ...baseFlags,
+      directory: undefined,
+      file: '/abs/prefs.csv',
+      receiptFilepath: '/abs/custom-receipts.json',
+    });
+
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        auth: 'key',
+        partition: 'partition-1',
+        file: '/abs/prefs.csv',
+        receiptFilepath: '/abs/custom-receipts.json',
+        attributes: ['Tags:transcend-cli'],
+      }),
+    );
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('derives the default receipts path from receiptFileDir for --file uploads', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await uploadPreferences.call(ctx, {
+      ...baseFlags,
+      directory: undefined,
+      file: '/abs/sub/prefs.csv',
+    });
+
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: '/abs/sub/prefs.csv',
+        receiptFilepath: join(receiptFileDir, 'prefs-receipts.json'),
+      }),
+    );
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('falls back to ./receipts for --file uploads without a receiptFileDir', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await uploadPreferences.call(ctx, {
+      ...baseFlags,
+      directory: undefined,
+      receiptFileDir: undefined,
+      file: '/abs/prefs.csv',
+    });
+
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        receiptFilepath: join('./receipts', 'prefs-receipts.json'),
+      }),
+    );
   });
 });

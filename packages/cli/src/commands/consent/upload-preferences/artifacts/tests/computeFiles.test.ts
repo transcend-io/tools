@@ -43,12 +43,10 @@ describe('computeFiles helpers', () => {
       expect(mkdirSync).toHaveBeenCalledWith(dir, { recursive: true });
     });
 
-    it('derives sibling "../receipts" when directory is provided and receiptFileDir is undefined', () => {
-      const directory = '/data/csvs';
-      const expected = join(directory, '../receipts'); // => '/data/receipts'
-      const out = computeReceiptsFolder(undefined, directory);
-      expect(out).toBe(expected);
-      expect(mkdirSync).toHaveBeenCalledWith(expected, { recursive: true });
+    it('defaults to "./receipts" when receiptFileDir is undefined, even with a directory', () => {
+      const out = computeReceiptsFolder(undefined, '/data/csvs');
+      expect(out).toBe('./receipts');
+      expect(mkdirSync).toHaveBeenCalledWith('./receipts', { recursive: true });
     });
 
     it('defaults to "./receipts" when both params are undefined', () => {
