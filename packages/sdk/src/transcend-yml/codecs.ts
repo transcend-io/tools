@@ -1366,6 +1366,8 @@ export const IntlMessageInput = t.intersection([
     targetReactIntlId: t.string,
     /** The description of the message */
     description: t.string,
+    /** The type of the message, such as `DATA_COLLECTION_TITLE` */
+    type: t.string,
     /** The default message to use */
     defaultMessage: t.string,
     /** The translations */

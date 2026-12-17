@@ -12,6 +12,8 @@ export interface Message {
   defaultMessage: string;
   /** Description */
   description: string;
+  /** Message type, such as `DATA_COLLECTION_TITLE` */
+  type?: string;
   /** React Intl ID */
   targetReactIntlId: string | null;
   /** Disabled locales */
