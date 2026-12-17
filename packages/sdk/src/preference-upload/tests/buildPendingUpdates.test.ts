@@ -1,7 +1,7 @@
+import { NONE_PREFERENCE_MAP } from '@transcend-io/preference-upload-core';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import type { Purpose } from '../../preference-management/fetchAllPurposes.js';
-import { NONE_PREFERENCE_MAP } from '../../preference-management/getPreferenceIdentifiersFromRow.js';
 import { buildPendingUpdates, type BuildPendingParams } from '../buildPendingUpdates.js';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');

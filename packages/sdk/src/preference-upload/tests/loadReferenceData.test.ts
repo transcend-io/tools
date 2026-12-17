@@ -1,8 +1,8 @@
+import type { PreferenceTopic } from '@transcend-io/preference-upload-core';
 import type { GraphQLClient } from 'graphql-request';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { Identifier } from '../../data-inventory/fetchAllIdentifiers.js';
-import type { PreferenceTopic } from '../../preference-management/fetchAllPreferenceTopics.js';
 import type { Purpose } from '../../preference-management/fetchAllPurposes.js';
 
 const H = vi.hoisted(() => ({

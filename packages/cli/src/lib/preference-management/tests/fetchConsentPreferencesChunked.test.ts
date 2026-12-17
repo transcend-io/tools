@@ -70,7 +70,7 @@ vi.mock('../../../../../sdk/src/preference-management/discoverConsentWindow.js',
   findLatestDayWithData: (...args: any[]) => H.findLatestDayWithData(...args),
 }));
 
-vi.mock('../../../../../sdk/src/preference-management/buildConsentChunks.js', () => ({
+vi.mock('../../../../../preference-upload-core/src/buildConsentChunks.js', () => ({
   buildConsentChunks: (...args: any[]) => H.buildConsentChunks(...args),
 }));
 

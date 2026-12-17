@@ -1256,6 +1256,37 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
 
+  packages/preference-upload-core:
+    dependencies:
+      '@transcend-io/privacy-types':
+        specifier: workspace:^
+        version: link:../privacy-types
+      fp-ts:
+        specifier: ^2.16.1
+        version: 2.16.11
+      io-ts:
+        specifier: ^2.2.21
+        version: 2.2.22(fp-ts@2.16.11)
+    devDependencies:
+      '@arethetypeswrong/cli':
+        specifier: 0.18.3
+        version: 0.18.3
+      '@types/node':
+        specifier: 26.6.12
+        version: 26.6.12
+      publint:
+        specifier: 0.3.21
+        version: 0.3.21
+      tsdown:
+        specifier: 0.21.10
+        version: 0.21.10(@arethetypeswrong/core@0.18.3)(publint@0.3.21)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(vite@8.1.7(@types/node@26.6.12)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
+
   packages/privacy-types:
     dependencies:
       '@transcend-io/airgap.js-types':
@@ -1341,6 +1372,9 @@ importers:
       '@transcend-io/internationalization':
         specifier: workspace:^
         version: link:../internationalization
+      '@transcend-io/preference-upload-core':
+        specifier: workspace:^
+        version: link:../preference-upload-core
       '@transcend-io/privacy-types':
         specifier: workspace:^
         version: link:../privacy-types
@@ -6615,7 +6649,7 @@ snapshots:
       commander: 10.0.1
       marked: 9.1.6
       marked-terminal: 7.3.0(marked@9.1.6)
-      semver: 7.8.4
+      semver: 7.8.6
 
   '@arethetypeswrong/core@0.18.3':
     dependencies:
@@ -6624,7 +6658,7 @@ snapshots:
       cjs-module-lexer: 1.4.3
       fflate: 0.8.3
       lru-cache: 11.5.1
-      semver: 7.8.4
+      semver: 7.8.6
       typescript: 5.6.1-rc
       validate-npm-package-name: 5.0.1
 
@@ -11173,7 +11207,7 @@ snapshots:
       picomatch: 4.0.7
       rolldown: 1.0.0-rc.17
       rolldown-plugin-dts: 0.23.2(rolldown@1.0.0-rc.17)(typescript@6.0.3)
-      semver: 7.8.4
+      semver: 7.8.6
       tinyexec: 1.2.4
       tinyglobby: 0.2.17
       tree-kill: 1.2.2

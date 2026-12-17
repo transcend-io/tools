@@ -1,9 +1,46 @@
 import { PreferenceStorePurposeResponse, PreferenceTopicType } from '@transcend-io/privacy-types';
-import { apply } from '@transcend-io/type-utils';
-import { splitCsvToList } from '@transcend-io/utils';
 
 import { PurposeRowMapping } from './codecs.js';
-import type { PreferenceTopic } from './fetchAllPreferenceTopics.js';
+import type { PreferenceTopic } from './types.js';
+
+/**
+ * Apply a function to each value of an object while preserving the key types.
+ * Local copy of `apply` from `@transcend-io/type-utils` so this package
+ * stays dependency-light.
+ *
+ * @param obj - Object to map over
+ * @param applyFunc - Mapping function
+ * @returns Mapped object
+ */
+function apply<TInput extends Record<string, unknown>, TOutput>(
+  obj: TInput,
+  applyFunc: (value: TInput[keyof TInput], key: string, fullObj: TInput, index: number) => TOutput,
+): { [key in keyof TInput]: TOutput } {
+  const result = Object.keys(obj).reduce(
+    (accumulator, key, index) =>
+      Object.assign(accumulator, {
+        [key]: applyFunc(obj[key] as TInput[keyof TInput], key, obj, index),
+      }),
+    {},
+  );
+
+  return result as { [key in keyof TInput]: TOutput };
+}
+
+/**
+ * Split a comma-separated string into a trimmed, non-empty list.
+ * Local copy of `splitCsvToList` from `@transcend-io/utils` so this package
+ * stays dependency-light.
+ *
+ * @param value - Comma-separated string
+ * @returns List of trimmed, non-empty values
+ */
+function splitCsvToList(value: string): string[] {
+  return value
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => x);
+}
 
 /**
  * Parse an arbitrary object to the Transcend PUT /v1/preference update shape

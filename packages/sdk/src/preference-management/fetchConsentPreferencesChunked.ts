@@ -1,9 +1,13 @@
+import {
+  buildConsentChunks,
+  type ChunkMode,
+  type PreferencesQueryFilter,
+} from '@transcend-io/preference-upload-core';
 import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import { addDaysUtc, clampPageSize, map as pmap, type Logger } from '@transcend-io/utils';
 import type { Got } from 'got';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
-import { buildConsentChunks } from './buildConsentChunks.js';
 import {
   findEarliestDayWithData,
   findLatestDayWithData,
@@ -11,7 +15,6 @@ import {
 } from './discoverConsentWindow.js';
 import { iterateConsentPages } from './iterateConsentPages.js';
 import { pickConsentChunkMode } from './pickConsentChunkMode.js';
-import { type PreferencesQueryFilter, type ChunkMode } from './types.js';
 
 /**
  * Merge baseFilter with a window filter, taking care not to mix timestamp/updated fields improperly.

@@ -36,6 +36,7 @@
   "dependencies": {
     "@transcend-io/airgap.js-types": "workspace:^",
     "@transcend-io/internationalization": "workspace:^",
+    "@transcend-io/preference-upload-core": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/type-utils": "workspace:^",
     "@transcend-io/utils": "workspace:^",

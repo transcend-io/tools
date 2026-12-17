@@ -3,9 +3,19 @@ import {
   PreferenceStorePurposeResponse,
   PreferenceTopicType,
 } from '@transcend-io/privacy-types';
-import type { Logger } from '@transcend-io/utils';
 
-import type { PreferenceTopic } from './fetchAllPreferenceTopics.js';
+import type { PreferenceTopic } from './types.js';
+
+/**
+ * Minimal logger shape accepted by `checkIfPendingPreferenceUpdatesCauseConflict`.
+ * Structurally matches `Logger` from `@transcend-io/utils`.
+ */
+interface Logger {
+  info(...args: unknown[]): void;
+  warn(...args: unknown[]): void;
+  error(...args: unknown[]): void;
+  debug(...args: unknown[]): void;
+}
 
 /**
  * Check if the pending set of updates will result in a change of

@@ -1,17 +1,17 @@
+import { type PreferenceTopicSyncInput } from '@transcend-io/preference-upload-core';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
 import { type Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 import { keyBy, uniqBy } from 'lodash-es';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
-import { type PreferenceTopicSyncInput } from './codecs.js';
 import { fetchAllPreferenceOptionValues } from './fetchAllPreferenceOptionValues.js';
 import { fetchAllPreferenceTopics } from './fetchAllPreferenceTopics.js';
 import { fetchAllPurposes } from './fetchAllPurposes.js';
 import { CREATE_OR_UPDATE_PREFERENCE_TOPIC } from './gqls/preferenceTopic.js';
 import { createOrUpdatePreferenceOptionValues } from './syncPreferenceOptionValues.js';
 
-export type { PreferenceTopicSyncInput } from './codecs.js';
+export type { PreferenceTopicSyncInput } from '@transcend-io/preference-upload-core';
 
 /**
  * Build GraphQL input for creating a preference topic.

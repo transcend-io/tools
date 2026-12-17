@@ -34,7 +34,7 @@ vi.mock('../../../../../sdk/src/preference-management/pickConsentChunkMode.js', 
   pickConsentChunkMode: vi.fn(() => H.mode),
 }));
 
-vi.mock('../../../../../sdk/src/preference-management/getComparisonTimeForRecord.js', () => ({
+vi.mock('../../../../../preference-upload-core/src/getComparisonTimeForRecord.js', () => ({
   getComparisonTimeForRecord: vi.fn(
     (_mode: 'timestamp' | 'updated', item: any) =>
       // Our mock items carry a .t: Date

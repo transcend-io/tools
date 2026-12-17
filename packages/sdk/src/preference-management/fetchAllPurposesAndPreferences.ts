@@ -1,7 +1,8 @@
+import type { PreferenceTopic } from '@transcend-io/preference-upload-core';
 import type { Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 
-import { type PreferenceTopic, fetchAllPreferenceTopics } from './fetchAllPreferenceTopics.js';
+import { fetchAllPreferenceTopics } from './fetchAllPreferenceTopics.js';
 import { type Purpose, fetchAllPurposes } from './fetchAllPurposes.js';
 
 export interface PurposeWithPreferences extends Purpose {

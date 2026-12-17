@@ -1,10 +1,13 @@
+import {
+  ConsentPreferenceResponse,
+  type PreferencesQueryFilter,
+} from '@transcend-io/preference-upload-core';
 import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import { decodeCodec } from '@transcend-io/type-utils';
 import type { Logger } from '@transcend-io/utils';
 import type { Got } from 'got';
 
 import { withTransientRetry } from '../api/withTransientRetry.js';
-import { ConsentPreferenceResponse, type PreferencesQueryFilter } from './types.js';
 
 /**
  * Async generator over pages for a given filter
