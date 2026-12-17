@@ -1,5 +1,6 @@
 import path, { join } from 'node:path';
 
+import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import {
   chunkOneCsvFile,
   CHILD_FLAG,
@@ -74,6 +75,8 @@ export interface UploadPreferencesCommandFlags {
   skipWorkflowTriggers: boolean;
   forceTriggerWorkflows: boolean;
   skipConflictUpdates: boolean;
+  sourceSystem?: string;
+  mergeRecordsOnConflict?: boolean;
   isSilent: boolean;
   attributes: string;
   concurrency?: number;
@@ -110,6 +113,8 @@ async function uploadPreferencesFromLegacyFile(
     skipWorkflowTriggers,
     forceTriggerWorkflows,
     skipConflictUpdates,
+    sourceSystem,
+    mergeRecordsOnConflict,
     isSilent,
     attributes,
     receiptFilepath,
@@ -135,6 +140,8 @@ async function uploadPreferencesFromLegacyFile(
     dryRun,
     attributes: splitCsvToList(attributes),
     forceTriggerWorkflows,
+    sourceSystem,
+    mergeRecordsOnConflict,
   });
 }
 
@@ -172,6 +179,7 @@ export async function uploadPreferences(
     regenerate,
     chunkSizeMB,
     viewerMode,
+    sourceSystem,
   } = flags;
 
   if (!!directory && !!file) {
@@ -185,6 +193,15 @@ export async function uploadPreferences(
     this.logger.error(
       colors.red(
         'A file or directory must be provided. Please provide one using --file=./preferences.csv or --directory=./preferences',
+      ),
+    );
+    this.process.exit(1);
+  }
+
+  if (sourceSystem && sourceSystem.length > MAX_SOURCE_SYSTEM_LENGTH) {
+    this.logger.error(
+      colors.red(
+        `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
       ),
     );
     this.process.exit(1);

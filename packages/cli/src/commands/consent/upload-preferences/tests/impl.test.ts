@@ -2,6 +2,7 @@ import fs, { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import { PoolCancelledError, type PoolHooks } from '@transcend-io/utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -10,6 +11,7 @@ import {
   TestProcessExitError,
 } from '../../../../lib/tests/helpers/buildContextForTest.js';
 import { ExportManager } from '../artifacts/index.js';
+import { buildCommonOpts } from '../helpers.js';
 import {
   uploadPreferences,
   type UploadPreferencesCommandFlags,
@@ -161,7 +163,11 @@ describe('uploadPreferences', () => {
       fs: buildFs({ sizes: { '/abs/a.csv': 12 * 1024 * 1024 } }),
     });
 
-    await uploadPreferences.call(ctx, baseFlags);
+    await uploadPreferences.call(ctx, {
+      ...baseFlags,
+      sourceSystem: 'Adobe',
+      mergeRecordsOnConflict: false,
+    });
 
     expect(ctx.exit).not.toHaveBeenCalled();
     expect(`${ctx.stdout}${ctx.stderr}`).toContain(`No config file found at: ${schemaFilePath}`);
@@ -171,6 +177,8 @@ describe('uploadPreferences', () => {
       expect.objectContaining({
         file: '/abs/a.csv',
         receiptFilepath: join(receiptFileDir, 'a-receipts.json'),
+        sourceSystem: 'Adobe',
+        mergeRecordsOnConflict: false,
       }),
     );
     expect(H.legacyUpload).toHaveBeenCalledWith(
@@ -370,5 +378,51 @@ describe('uploadPreferences', () => {
         receiptFilepath: join('./receipts', 'prefs-receipts.json'),
       }),
     );
+  });
+
+  it('forwards sourceSystem and mergeRecordsOnConflict to the legacy --file upload', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await uploadPreferences.call(ctx, {
+      ...baseFlags,
+      directory: undefined,
+      file: '/abs/prefs.csv',
+      sourceSystem: 'Adobe',
+      mergeRecordsOnConflict: false,
+    });
+
+    expect(H.legacyUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceSystem: 'Adobe', mergeRecordsOnConflict: false }),
+    );
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('exits before any file work when sourceSystem exceeds the maximum length', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await expect(
+      uploadPreferences.call(ctx, {
+        ...baseFlags,
+        sourceSystem: 'x'.repeat(MAX_SOURCE_SYSTEM_LENGTH + 1),
+      }),
+    ).rejects.toThrow(TestProcessExitError);
+
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain(
+      `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
+    );
+    expect(H.collectCsvFilesOrExit).not.toHaveBeenCalled();
+    expect(H.legacyUpload).not.toHaveBeenCalled();
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('buildCommonOpts forwards sourceSystem and mergeRecordsOnConflict into task options', () => {
+    const common = buildCommonOpts(
+      { ...baseFlags, sourceSystem: 'Adobe', mergeRecordsOnConflict: false },
+      schemaFilePath,
+      receiptFileDir,
+    );
+
+    expect(common).toMatchObject({ sourceSystem: 'Adobe', mergeRecordsOnConflict: false });
   });
 });

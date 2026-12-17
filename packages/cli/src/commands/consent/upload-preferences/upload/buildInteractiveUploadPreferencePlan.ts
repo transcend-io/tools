@@ -178,6 +178,8 @@ export async function buildInteractiveUploadPreferencePlan({
       columnToPurposeName: schema.getColumnToPurposeName(),
       columnToIdentifier: schema.getColumnToIdentifier(),
       columnToMetadata: schema.getColumnToMetadata(),
+      localeColumn: schema.getLocaleColumn(),
+      birthDateColumn: schema.getBirthDateColumn(),
     },
   };
 }

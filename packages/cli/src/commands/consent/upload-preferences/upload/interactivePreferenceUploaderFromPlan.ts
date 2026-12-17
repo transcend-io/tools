@@ -59,6 +59,8 @@ export async function interactivePreferenceUploaderFromPlan(
     uploadConcurrency = 20,
     maxRecordsToReceipt = 50,
     rateLimitRetryDelay = 10_000,
+    sourceSystem,
+    mergeRecordsOnConflict,
     onProgress,
   }: {
     /** Receipts interface */
@@ -85,6 +87,10 @@ export async function interactivePreferenceUploaderFromPlan(
     maxRecordsToReceipt?: number;
     /** Delay in ms between in-place retries of a rate-limited batch */
     rateLimitRetryDelay?: number;
+    /** Label stamped as sourceSystem on every purpose entry */
+    sourceSystem?: string;
+    /** Whether to merge records when an identifier matches an existing record. Omit for the server default. */
+    mergeRecordsOnConflict?: boolean;
     /** on progress callback */
     onProgress?: (info: PreferenceUploadProgress) => void;
   },
@@ -105,6 +111,10 @@ export async function interactivePreferenceUploaderFromPlan(
     isSilent,
     skipWorkflowTriggers,
     forceTriggerWorkflows,
+    localeColumn: schema.localeColumn,
+    birthDateColumn: schema.birthDateColumn,
+    sourceSystem,
+    mergeRecordsOnConflict,
   });
 
   // Seed pending uploads into receipts (first 10 expanded to keep file size small)

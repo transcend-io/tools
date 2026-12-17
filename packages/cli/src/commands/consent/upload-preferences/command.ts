@@ -90,6 +90,21 @@ export const uploadPreferencesCommand = buildCommand({
           'Whether to skip uploading of any records where the preference store and file have a hard conflict',
         default: false,
       },
+      sourceSystem: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'Label stamped as sourceSystem on every purpose entry (max 128 chars). ' +
+          'When not set, the server stamps its default UNKNOWN label.',
+        optional: true,
+      },
+      mergeRecordsOnConflict: {
+        kind: 'boolean',
+        brief:
+          'Whether to merge records when an identifier already belongs to an existing record. ' +
+          'When not set, the server default (true) applies.',
+        optional: true,
+      },
       isSilent: {
         kind: 'boolean',
         brief: 'Whether to skip sending emails in workflows',

@@ -125,6 +125,23 @@ describe('interactivePreferenceUploaderFromPlan', () => {
     expect(sombra.put).not.toHaveBeenCalled();
   });
 
+  it('forwards sourceSystem and mergeRecordsOnConflict to buildPendingUpdates', async () => {
+    const receipts = mkReceipts();
+    const plan = mkPlan({ u1: mkUpdate('u1') });
+
+    await interactivePreferenceUploaderFromPlan(plan, {
+      receipts,
+      sombra: sombra as never,
+      dryRun: true,
+      sourceSystem: 'Adobe',
+      mergeRecordsOnConflict: false,
+    });
+
+    expect(h.buildPendingUpdates).toHaveBeenCalledWith(
+      expect.objectContaining({ sourceSystem: 'Adobe', mergeRecordsOnConflict: false }),
+    );
+  });
+
   it('skips rows already marked successful on resume', async () => {
     const receipts = mkReceipts({ successful: { done: true } });
     const plan = mkPlan({

@@ -1,4 +1,4 @@
-import type { PreferenceUpdateItem } from '@transcend-io/privacy-types';
+import { MAX_SOURCE_SYSTEM_LENGTH, type PreferenceUpdateItem } from '@transcend-io/privacy-types';
 
 import type { FormattedAttribute } from '../dsr-automation/formatAttributeValues.js';
 import type {
@@ -46,6 +46,27 @@ export interface BuildPendingParams {
   skipWorkflowTriggers: boolean;
   /** If true, force trigger workflows even if preferences haven't changed */
   forceTriggerWorkflows: boolean;
+  /** CSV column whose values are the record locale (e.g. en-US) */
+  localeColumn?: string;
+  /** CSV column whose values are the record birth date */
+  birthDateColumn?: string;
+  /** Label stamped as `sourceSystem` on every purpose entry. Omit to let the server default apply. */
+  sourceSystem?: string;
+  /** Whether to merge records when an identifier matches an existing record. Omit for the server default (true). */
+  mergeRecordsOnConflict?: boolean;
+}
+
+function validateBirthDate(value: string): string {
+  const fullDate = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(value);
+  const day = fullDate ? Number(fullDate[3]) : undefined;
+  const isValid =
+    (fullDate !== null && day !== undefined && day >= 1 && day <= 31) ||
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
+    /^(0[1-9]|1[0-2])-\d{4}$/.test(value);
+  if (!isValid) {
+    throw new Error(`Invalid birthDate "${value}". Expected YYYY-MM-DD, YYYY-MM, or MM-YYYY.`);
+  }
+  return value;
 }
 
 /**
@@ -74,7 +95,17 @@ export function buildPendingUpdates(
     isSilent,
     skipWorkflowTriggers,
     forceTriggerWorkflows,
+    localeColumn,
+    birthDateColumn,
+    sourceSystem,
+    mergeRecordsOnConflict,
   } = params;
+
+  if (sourceSystem && sourceSystem.length > MAX_SOURCE_SYSTEM_LENGTH) {
+    throw new Error(
+      `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
+    );
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const merged: Record<string, any> = skipConflictUpdates
@@ -109,6 +140,10 @@ export function buildPendingUpdates(
       ? getPreferenceMetadataFromRow({ row, columnToMetadata })
       : undefined;
 
+    const locale = localeColumn ? row[localeColumn]?.trim() : undefined;
+    const birthDateValue = birthDateColumn ? row[birthDateColumn]?.trim() : undefined;
+    const birthDate = birthDateValue ? validateBirthDate(birthDateValue) : undefined;
+
     out[userId] = {
       identifiers,
       partition,
@@ -116,6 +151,7 @@ export function buildPendingUpdates(
       purposes: Object.entries(updates).map(([purpose, value]) => ({
         ...value,
         purpose,
+        ...(sourceSystem ? { sourceSystem } : {}),
         workflowSettings: {
           attributes: workflowAttrs,
           isSilent,
@@ -124,6 +160,9 @@ export function buildPendingUpdates(
         },
       })),
       ...(metadata && metadata.length > 0 ? { metadata } : {}),
+      ...(locale ? { locale } : {}),
+      ...(birthDate ? { birthDate } : {}),
+      ...(mergeRecordsOnConflict !== undefined ? { options: { mergeRecordsOnConflict } } : {}),
     };
   }
 
