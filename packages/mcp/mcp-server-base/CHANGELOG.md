@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-base
 
+## 5.0.2
+
+### Patch Changes
+
+- d1c9d91: Add `TRANSCEND_MCP_NO_BROWSER=1` to log the OAuth sign-in URL instead of opening a browser. The MCP test config sets it, so tests no longer open real browser tabs.
+
 ## 5.0.1
 
 ### Patch Changes
