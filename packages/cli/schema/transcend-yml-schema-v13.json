@@ -1583,7 +1583,7 @@
           "type": "string",
           "enum": ["yes", "no", "unknown"]
         },
-        "auditConsent": {
+        "auditAnonymousConsent": {
           "type": "string",
           "enum": ["on", "off"]
         },

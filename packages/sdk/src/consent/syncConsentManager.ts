@@ -225,7 +225,7 @@ export async function syncConsentManager(
     });
   }
 
-  if (consentManager.signedIabAgreement || consentManager.auditConsent) {
+  if (consentManager.signedIabAgreement || consentManager.auditAnonymousConsent) {
     await makeGraphQLRequest(client, UPDATE_LOAD_OPTIONS, {
       variables: {
         input: {
@@ -233,7 +233,10 @@ export async function syncConsentManager(
           ...(consentManager.signedIabAgreement
             ? { signedIabAgreement: consentManager.signedIabAgreement }
             : {}),
-          ...(consentManager.auditConsent ? { auditConsent: consentManager.auditConsent } : {}),
+          // The backend load option is `auditConsent`; the transcend.yml key is `auditAnonymousConsent`.
+          ...(consentManager.auditAnonymousConsent
+            ? { auditConsent: consentManager.auditAnonymousConsent }
+            : {}),
         },
       },
       logger,

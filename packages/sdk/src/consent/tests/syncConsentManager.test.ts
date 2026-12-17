@@ -197,13 +197,13 @@ describe('syncConsentManager deployment webhook', () => {
   });
 });
 
-describe('syncConsentManager auditConsent', () => {
+describe('syncConsentManager auditAnonymousConsent', () => {
   beforeEach(() => {
     vi.mocked(makeGraphQLRequest).mockClear();
   });
 
-  it('turns consent auditing on through updateLoadOptions when auditConsent is on', async () => {
-    await syncConsentManager(client, { auditConsent: 'on' });
+  it('turns anonymous consent auditing on through updateLoadOptions when auditAnonymousConsent is on', async () => {
+    await syncConsentManager(client, { auditAnonymousConsent: 'on' });
 
     expect(makeGraphQLRequest).toHaveBeenCalledWith(
       client,
@@ -219,8 +219,8 @@ describe('syncConsentManager auditConsent', () => {
     );
   });
 
-  it('turns consent auditing off through updateLoadOptions when auditConsent is off', async () => {
-    await syncConsentManager(client, { auditConsent: 'off' });
+  it('turns anonymous consent auditing off through updateLoadOptions when auditAnonymousConsent is off', async () => {
+    await syncConsentManager(client, { auditAnonymousConsent: 'off' });
 
     expect(makeGraphQLRequest).toHaveBeenCalledWith(
       client,
@@ -236,7 +236,7 @@ describe('syncConsentManager auditConsent', () => {
     );
   });
 
-  it('does not send updateLoadOptions when auditConsent is omitted', async () => {
+  it('does not send updateLoadOptions when auditAnonymousConsent is omitted', async () => {
     await syncConsentManager(client, { domains: ['example.com'] });
 
     const loadOptionsCall = vi

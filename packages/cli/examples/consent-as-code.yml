@@ -24,7 +24,7 @@ consent-manager:
   telemetryPartitioning: origin
   # Record each confirmed consent change for anonymous visitors. Requires the
   # anonymous visitor consent history feature on your organization.
-  auditConsent: off
+  auditAnonymousConsent: off
 
 # Manage at: https://app.transcend.io/consent-manager/domains
 consent-sites:

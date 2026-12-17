@@ -137,11 +137,11 @@ export const ConsentManagerInput = t.partial({
   /** Whether the site owner has signed the IAB agreement */
   signedIabAgreement: valuesOf(SignedIabAgreementOption),
   /**
-   * Whether consent auditing is on. When on, airgap.js records each confirmed
-   * consent change for anonymous visitors. Requires the anonymous visitor
-   * consent history feature on the organization.
+   * Whether anonymous consent auditing is on. When on, airgap.js records each
+   * confirmed consent change for anonymous visitors. Requires the anonymous
+   * visitor consent history feature on the organization.
    */
-  auditConsent: valuesOf(AuditConsentOption),
+  auditAnonymousConsent: valuesOf(AuditConsentOption),
   /** Regional experience configurations */
   experiences: t.array(ConsentManageExperienceInput),
   /** Theme config */
