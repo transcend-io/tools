@@ -1,7 +1,7 @@
 {
   "name": "@transcend-io/preference-upload-core",
   "version": "0.0.0",
-  "description": "Dependency-light preference CSV row mapping for Transcend uploads.",
+  "description": "Preference CSV row mapping for Transcend uploads.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/preference-upload-core",
   "license": "Apache-2.0",
   "author": "Transcend Inc.",
@@ -34,7 +34,10 @@
     "check:publint": "publint --level warning --strict --pack pnpm"
   },
   "dependencies": {
+    "@transcend-io/airgap.js-types": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
+    "@transcend-io/type-utils": "workspace:^",
+    "@transcend-io/utils": "workspace:^",
     "fp-ts": "^2.16.1",
     "io-ts": "^2.2.21"
   },
