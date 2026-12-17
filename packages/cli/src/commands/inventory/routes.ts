@@ -7,6 +7,7 @@ import { deriveDataSilosFromDataFlowsCrossInstanceCommand } from './derive-data-
 import { deriveDataSilosFromDataFlowsCommand } from './derive-data-silos-from-data-flows/command.js';
 import { discoverSilosCommand } from './discover-silos/command.js';
 import { mergeCommand } from './merge/command.js';
+import { pullConsentSitesCommand } from './pull-consent-sites/command.js';
 import { pullDatapointsCommand } from './pull-datapoints/command.js';
 import { pullUnstructuredDiscoveryFilesCommand } from './pull-unstructured-discovery-files/command.js';
 import { pullCommand } from './pull/command.js';
@@ -16,6 +17,7 @@ import { scanPackagesCommand } from './scan-packages/command.js';
 export const inventoryRoutes = buildRouteMap({
   routes: {
     pull: pullCommand,
+    'pull-consent-sites': pullConsentSitesCommand,
     push: pushCommand,
     merge: mergeCommand,
     check: checkCommand,

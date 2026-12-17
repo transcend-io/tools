@@ -51,6 +51,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend custom-functions push`](#transcend-custom-functions-push)
   - [`transcend custom-functions list`](#transcend-custom-functions-list)
   - [`transcend inventory pull`](#transcend-inventory-pull)
+  - [`transcend inventory pull-consent-sites`](#transcend-inventory-pull-consent-sites)
   - [`transcend inventory push`](#transcend-inventory-push)
   - [`transcend inventory merge`](#transcend-inventory-merge)
   - [`transcend inventory check`](#transcend-inventory-check)
@@ -3323,6 +3324,64 @@ transcend inventory pull --auth=./transcend-api-keys.json --resources=consentMan
 ```
 
 Note: This command will overwrite the existing transcend.yml file that you have locally.
+
+### `transcend inventory pull-consent-sites`
+
+```txt
+USAGE
+  transcend inventory pull-consent-sites (--auth value) [--transcendUrl value] [--file value] [--overlayFile value] [--dryRun]
+  transcend inventory pull-consent-sites --help
+
+Pulls the `consentSites` resource from your Transcend instance and merges it into an existing transcend.yml in place.
+
+Rows already in the file keep their values. The pull only fills fields a repo row does not set and appends hosts that are only in the pull. Empty `owners` and `teams` lists count as unset.
+
+Every consent-site host is added to `consent-manager.domains` (ports stripped) so the merged file still passes the `consentSitesInDomains` check. `<<parameters...>>` tokens in the file are preserved verbatim instead of needing values. The result is schema-checked before anything is written.
+
+Pass `--overlayFile` with a second transcend.yml to carry `teams`, `owners`, and `attributes` forward for hosts that are still present after the pull. Pulling needs the View Consent Manager scope.
+
+FLAGS
+      --auth           The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
+     [--transcendUrl]  URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                          [default = https://api.transcend.io]
+     [--file]          Path to the existing transcend.yml to pull consent sites into. The file is updated in place.                                                                                                                                                                [default = ./transcend.yml]
+     [--overlayFile]   Optional second transcend.yml whose consent-site teams, owners, and attributes carry forward for hosts still in the file. Used to preserve labels added on an open pull request branch.
+     [--dryRun]        Show how the file would change without writing it                                                                                                                                                                                                           [default = false]
+  -h  --help           Print help information and exit
+```
+
+#### Examples
+
+**Pull new consent sites into the transcend.yml in this repo, keeping labels in git**
+
+```sh
+transcend inventory pull-consent-sites --file=./transcend.yml
+```
+
+**Carry teams, owners, and attributes forward from an open pull request branch before the next pull**
+
+```sh
+transcend inventory pull-consent-sites --file=./transcend.yml --overlayFile=./bot-branch-transcend.yml
+```
+
+**Preview the pull in CI without writing the file**
+
+```sh
+transcend inventory pull-consent-sites --file=./transcend.yml --dryRun
+```
+
+The file must already exist. Rows in the file win over pulled values, and empty `owners`/`teams`
+lists count as unset, so the pull fills them. Sections other than `consent-sites` pass through
+unchanged. Every host is unioned into `consent-manager.domains` with its port stripped.
+
+`<<parameters...>>` tokens are preserved verbatim. No `--variables` are needed to keep them.
+
+With `--overlayFile`, `teams`, `owners`, and `attributes` copy from the overlay file onto rows
+with the same host. Overlay hosts that are no longer in the file are ignored, so deleted hosts
+stay deleted and unrelated overlay edits cannot conflict.
+
+The merged file is schema-checked before it is written. This command does not run the opt-in
+`inventory check --rules='*'` rules: new hosts may lack a team or owner until someone labels
+them. Run `inventory check --rules='*'` on the pull request so it cannot merge unlabeled.
 
 ### `transcend inventory push`
 
