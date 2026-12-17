@@ -903,10 +903,18 @@ export async function pullTranscendConfiguration(
   // Save messages
   if (messages.length > 0) {
     result.messages = messages.map(
-      ({ id, defaultMessage, targetReactIntlId, description, translations }): IntlMessageInput => ({
+      ({
+        id,
+        defaultMessage,
+        targetReactIntlId,
+        description,
+        type,
+        translations,
+      }): IntlMessageInput => ({
         id: targetReactIntlId ?? id,
         defaultMessage,
         description,
+        type,
         targetReactIntlId: targetReactIntlId || undefined,
         translations: translations.reduce(
           (acc, { locale, value }) => Object.assign(acc, { [locale]: value }),
