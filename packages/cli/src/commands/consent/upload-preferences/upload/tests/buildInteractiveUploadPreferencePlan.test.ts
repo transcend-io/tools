@@ -45,6 +45,8 @@ describe('buildInteractiveUploadPreferencePlan', () => {
     getColumnToPurposeName: () => ({ purpose_col: 'marketing' }),
     getColumnToIdentifier: () => ({ email_col: { name: 'email', type: 'email' } }),
     getColumnToMetadata: () => ({}),
+    getLocaleColumn: () => 'locale_col',
+    getBirthDateColumn: () => 'birth_date_col',
   };
 
   beforeEach(() => {
@@ -89,6 +91,8 @@ describe('buildInteractiveUploadPreferencePlan', () => {
       columnToPurposeName: { purpose_col: 'marketing' },
       columnToIdentifier: { email_col: { name: 'email', type: 'email' } },
       columnToMetadata: {},
+      localeColumn: 'locale_col',
+      birthDateColumn: 'birth_date_col',
     });
     expect(plan.result.pendingSafeUpdates).toEqual({ u1: { purposes: [] } });
   });
