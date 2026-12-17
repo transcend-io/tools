@@ -844,6 +844,7 @@ enum DatabaseModelName {
   ConsentSitePathAirgapDataFlow
   ConsentSitePathAirgapCookie
   ConsentSiteAttributeValue
+  ConsentSitePathAttributeValue
   WorkflowPreferenceMappingConfig
   PurposeSubject
   PurposeDataPoint
@@ -917,6 +918,7 @@ enum DatabaseModelName {
   assessmentSection
   assessmentEmailSet
   assessmentFormTemplate
+  assessmentFormTemplateVersion
   assessmentFormComment
   assessmentFormExternalAssignee
   assessmentSectionExternalAssignee
@@ -1185,6 +1187,7 @@ enum AttributeSupportedResourceType {
   auditorSchedule
   businessEntity
   consentSite
+  consentSitePath
   dataSubCategory
   dataPoint
   dataPointLevel
@@ -2900,6 +2903,7 @@ enum DsrErrorCode {
   DRAFT_WORKFLOW_CONFIG
   DUPLICATE_OPEN_REQUEST
   OPEN_PARENT_REQUEST
+  IDENTIFIER_NOT_ALLOWED_ON_FORM
 }
 
 enum DsrRequestOutcome {
@@ -4632,6 +4636,12 @@ enum OrganizationTier {
   INTERNAL
 }
 
+enum PolicyEngineBundleOrderField {
+  CREATED_AT
+  BUNDLE_NAME
+  STATUS
+}
+
 enum PolicyEngineBundleStatus {
   ACTIVE
   INACTIVE
@@ -5524,6 +5534,7 @@ type Query {
   assessmentFormCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsTokenPayload!
   assessmentForms(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormFiltersInput, orderBy: [AssessmentFormRawOrder!]): AssessmentFormsPayload!
   assessmentFormTemplates(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormTemplateFiltersInput): AssessmentFormTemplatesPayload!
+  assessmentFormTemplateVersions(input: AssessmentFormTemplateVersionsInput!): AssessmentFormTemplateVersionsPayload!
   assessmentFormToken(input: TokenInput!): AssessmentFormTokenPayload!
   assessmentGroups(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentGroupFiltersInput): AssessmentGroupsPayload!
   assessmentGroupToken(input: TokenInput!): AssessmentGroupTokenPayload!
@@ -5663,7 +5674,7 @@ type Query {
   parentOrganizationTeams(first: Int, offset: Int = 0, last: Int, filterBy: ParentTeamFiltersInput, orderBy: [TeamOrder!]): ParentOrganizationTeamsPayload!
   plugins(first: Int, offset: Int = 0, last: Int, filterBy: PluginsFiltersInput): PluginsPayload!
   policyEngineBundle(id: ID!): PolicyEngineBundle!
-  policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput): PolicyEngineBundlesPayload!
+  policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput, orderBy: [PolicyEngineBundleOrder!]): PolicyEngineBundlesPayload!
   policyEngineBundleVersion(id: ID!): PolicyEngineBundleVersion!
   policyEngineBundleVersions(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleVersionsFilterInput!): PolicyEngineBundleVersionsPayload!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
@@ -7380,6 +7391,7 @@ type AssessmentFormRaw {
   retentionSchedule: RetentionSchedule
   attributeValues: [AttributeValue!]!
   isTriggerEnabled: Boolean!
+  templateVersionNumber: Int
   triggers: [AssessmentTriggerRaw!]!
   triggeredByForm: AssessmentFormPreview
   triggeredForms: [AssessmentFormPreview!]!
@@ -7445,6 +7457,7 @@ type AssessmentFormTemplateRaw {
   parentId: ID
   isLocked: Boolean!
   isArchived: Boolean!
+  versionNumber: Int!
   createdAt: Date!
   updatedAt: Date!
   sections: [AssessmentSectionRaw!]!
@@ -7459,6 +7472,47 @@ type AssessmentFormTemplatesPayload {
   clientMutationId: String
   nodes: [AssessmentFormTemplateRaw!]!
   totalCount: Int!
+}
+
+type AssessmentFormTemplateVersion {
+  id: ID!
+  versionNumber: Int!
+  title: String!
+  description: String!
+  sections: [AssessmentFormTemplateVersionSection!]!
+  creator: UserPreview
+  createdAt: Date!
+}
+
+type AssessmentFormTemplateVersionAnswerOption {
+  value: String!
+  index: Int!
+}
+
+type AssessmentFormTemplateVersionQuestion {
+  referenceId: String!
+  title: String!
+  description: String!
+  index: Int!
+  type: AssessmentQuestionType!
+  subType: AssessmentQuestionSubType!
+  isRequired: Boolean!
+  answerOptions: [AssessmentFormTemplateVersionAnswerOption!]!
+}
+
+type AssessmentFormTemplateVersionsPayload {
+  clientMutationId: String
+  nodes: [AssessmentFormTemplateVersion!]!
+}
+
+type AssessmentFormTemplateVersionSection {
+  title: String!
+  index: Int!
+  questions: [AssessmentFormTemplateVersionQuestion!]!
+}
+
+input AssessmentFormTemplateVersionsInput {
+  assessmentFormTemplateId: ID!
 }
 
 type AssessmentFormTokenPayload {
@@ -7966,6 +8020,13 @@ type AttributeBusinessEntityResource implements AttributeResourceInterface {
   address: String!
   headquarterCountry: IsoCountryCode
   headquarterSubDivision: String
+}
+
+type AttributeConsentSitePathResource implements AttributeResourceInterface {
+  resourceType: AttributeSupportedResourceType!
+  id: ID!
+  name: String!
+  path: String!
 }
 
 type AttributeConsentSiteResource implements AttributeResourceInterface {
@@ -10171,6 +10232,12 @@ type ConsentSitePath {
 input ConsentSitePathOrder {
   field: ConsentSitePathOrderField!
   direction: OrderDirection!
+}
+
+type ConsentSitePathPreview {
+  id: ID!
+  name: String!
+  path: String!
 }
 
 type ConsentSitePathsPayload {
@@ -16737,6 +16804,11 @@ input PolicyEngineBundleFilterInput {
   showArchived: Boolean
 }
 
+input PolicyEngineBundleOrder {
+  field: PolicyEngineBundleOrderField!
+  direction: OrderDirection!
+}
+
 type PolicyEngineBundlesPayload {
   clientMutationId: String
   nodes: [PolicyEngineBundle!]!
@@ -22182,6 +22254,7 @@ input UpdateAssessmentFormTemplateInput {
   isLocked: Boolean
   assessmentEmailSetId: ID
   triggers: [AssessmentTriggerInput!]
+  createNewVersion: Boolean
 }
 
 input UpdateAssessmentFormTemplateRetentionScheduleInput {
