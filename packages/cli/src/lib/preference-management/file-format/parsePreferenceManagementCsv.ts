@@ -133,8 +133,8 @@ export async function parsePreferenceManagementCsvWithCache(
     : await getPreferencesForIdentifiers(sombra, {
         identifiers: uniqueIdentifiersForLookup,
         partitionKey,
-        concurrency: downloadIdentifierConcurrency,
         logInterval: identifierDownloadLogInterval,
+        concurrency: downloadIdentifierConcurrency,
         logger,
         onProgress: onProgress
           ? (completed, total) =>

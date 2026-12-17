@@ -14,18 +14,19 @@ export function getFilePrefix(file: string): string {
 
 /**
  * Ensure and return the receipts folder path.
- * If a directory flag is provided, default to sibling "../receipts".
+ * Defaults to "./receipts" (the long-standing 13.x default) when no
+ * receiptFileDir is provided, regardless of the upload directory.
  *
  * @param receiptFileDir - Optional directory for receipt files
- * @param directory - Optional directory containing CSV files
+ * @param directory - Optional directory containing CSV files (unused; kept for call-site symmetry)
  * @returns The receipts folder path
  */
 export function computeReceiptsFolder(
   receiptFileDir: string | undefined,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   directory: string | undefined,
 ): string {
-  const receiptsFolder =
-    receiptFileDir || (directory ? join(directory, '../receipts') : './receipts');
+  const receiptsFolder = receiptFileDir || './receipts';
   mkdirSync(receiptsFolder, { recursive: true });
   return receiptsFolder;
 }
