@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.4.0
+
+### Minor Changes
+
+- 72ce8d3: Export strict transcend.yml merge helpers (`mergeTranscendInputsStrict`, `mergePulledTranscendInput`) for combining files with conflict detection and for syncing pulled sections into an existing file.
+
 ## 4.3.3
 
 ### Patch Changes
