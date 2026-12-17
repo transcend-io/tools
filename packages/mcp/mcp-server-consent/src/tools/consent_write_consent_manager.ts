@@ -22,10 +22,9 @@ export function createConsentWriteConsentManagerTool(clients: ToolClients) {
   return defineTool({
     name: 'consent_write_consent_manager',
     description:
-      'Create or update the consent manager settings, like the consent-manager section of ' +
-      'transcend.yml. Only keys you pass are changed. Also syncs experiences, UI variants and ' +
-      'UI themes when passed. Creates the consent manager if the organization has none. ' +
-      'Returns success and errors.',
+      'Create or update consent manager settings (the consent-manager section of ' +
+      'transcend.yml). Only keys passed are changed; experiences, UI variants and themes ' +
+      'sync when passed. Returns success and errors.',
     category: 'Consent Management',
     readOnly: false,
     annotations: {
