@@ -1,33 +1,87 @@
-/** Options passed from the parent upload-preferences process to worker children */
-export interface TaskCommonOpts {
-  auth: string;
-  partition: string;
-  sombraAuth?: string;
-  transcendUrl: string;
-  directory: string;
-  skipConflictUpdates: boolean;
-  uploadConcurrency: number;
-  uploadLogInterval: number;
-  maxChunkSize: number;
-  downloadIdentifierConcurrency: number;
-  rateLimitRetryDelay: number;
-  maxRecordsToReceipt: number;
-  skipWorkflowTriggers: boolean;
-  skipExistingRecordCheck: boolean;
-  isSilent: boolean;
-  dryRun: boolean;
-  attributes: string;
-  forceTriggerWorkflows: boolean;
+import type { UploadPreferencesCommandFlags } from './impl.js';
+
+/** Common options shared by upload tasks */
+export type TaskCommonOpts = Pick<
+  UploadPreferencesCommandFlags,
+  | 'auth'
+  | 'partition'
+  | 'sombraAuth'
+  | 'directory'
+  | 'transcendUrl'
+  | 'skipConflictUpdates'
+  | 'uploadConcurrency'
+  | 'uploadLogInterval'
+  | 'maxChunkSize'
+  | 'downloadIdentifierConcurrency'
+  | 'rateLimitRetryDelay'
+  | 'maxRecordsToReceipt'
+  | 'skipWorkflowTriggers'
+  | 'skipExistingRecordCheck'
+  | 'isSilent'
+  | 'dryRun'
+  | 'attributes'
+  | 'forceTriggerWorkflows'
+> & {
+  /** Path to the column-mapping config file */
   schemaFile: string;
+  /** Directory where per-file receipts are written */
   receiptsFolder: string;
-}
+};
 
 /**
- * Copy upload-preferences flags into worker task options.
+ * Copy the options from the main command over to the spawned tasks
  *
- * @param flags - Worker-ready flags from the parent command
- * @returns Task options sent to child processes
+ * @param flags - All flags
+ * @param schemaFile - Schema file
+ * @param receiptsFolder - Receipts folder
+ * @returns Common task options
  */
-export function buildCommonOpts(flags: TaskCommonOpts): TaskCommonOpts {
-  return { ...flags };
+export function buildCommonOpts(
+  flags: UploadPreferencesCommandFlags,
+  schemaFile: string,
+  receiptsFolder: string,
+): TaskCommonOpts {
+  const {
+    auth,
+    directory,
+    sombraAuth,
+    partition,
+    transcendUrl,
+    downloadIdentifierConcurrency,
+    skipConflictUpdates,
+    skipWorkflowTriggers,
+    skipExistingRecordCheck,
+    isSilent,
+    dryRun,
+    attributes,
+    forceTriggerWorkflows,
+    uploadConcurrency,
+    maxChunkSize,
+    rateLimitRetryDelay,
+    maxRecordsToReceipt,
+    uploadLogInterval,
+  } = flags;
+
+  return {
+    schemaFile,
+    receiptsFolder,
+    auth,
+    directory: directory!,
+    downloadIdentifierConcurrency,
+    sombraAuth,
+    partition,
+    transcendUrl,
+    skipConflictUpdates,
+    skipWorkflowTriggers,
+    skipExistingRecordCheck,
+    isSilent,
+    dryRun,
+    attributes,
+    forceTriggerWorkflows,
+    uploadConcurrency,
+    maxChunkSize,
+    rateLimitRetryDelay,
+    maxRecordsToReceipt,
+    uploadLogInterval,
+  };
 }
