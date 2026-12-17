@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.4.1
+
+### Patch Changes
+
+- 4e1fc33: Preference uploads can now stamp a `sourceSystem` label on every purpose (`--sourceSystem`), set `options.mergeRecordsOnConflict` (`--mergeRecordsOnConflict`), and map CSV columns to the record `locale` and `birthDate` during `configure-preference-upload`.
+
 ## 4.4.0
 
 ### Minor Changes
