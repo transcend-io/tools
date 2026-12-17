@@ -52,6 +52,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend custom-functions list`](#transcend-custom-functions-list)
   - [`transcend inventory pull`](#transcend-inventory-pull)
   - [`transcend inventory push`](#transcend-inventory-push)
+  - [`transcend inventory merge`](#transcend-inventory-merge)
   - [`transcend inventory check`](#transcend-inventory-check)
   - [`transcend inventory scan-packages`](#transcend-inventory-scan-packages)
   - [`transcend inventory discover-silos`](#transcend-inventory-discover-silos)
@@ -3096,7 +3097,7 @@ Use `--json` in automation to emit safe structured metadata for every Custom Fun
 
 ```txt
 USAGE
-  transcend inventory pull (--auth value) [--resources all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs] [--file value] [--transcendUrl value] [--dataSiloIds value]... [--integrationNames value]... [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--skipDatapoints] [--skipSubDatapoints] [--includeGuessedCategories] [--debug] [--dryRun]
+  transcend inventory pull (--auth value) [--resources all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs] [--file value] [--transcendUrl value] [--dataSiloIds value]... [--integrationNames value]... [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--skipDatapoints] [--skipSubDatapoints] [--includeGuessedCategories] [--debug] [--dryRun] [--merge]
   transcend inventory pull --help
 
 Generates a transcend.yml by pulling the configuration from your Transcend instance.
@@ -3110,18 +3111,19 @@ This command can be helpful if you are looking to:
 
 FLAGS
       --auth                       The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
-     [--resources]                 The different resource types to pull in. Defaults to dataSilos,enrichers,templates,apiKeys.                                                                                                                                                                 [all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs, separator = ,]
-     [--file]                      Path to the YAML file to pull into                                                                                                                                                                                                                          [default = ./transcend.yml]
-     [--transcendUrl]              URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                          [default = https://api.transcend.io]
-     [--dataSiloIds]...            The UUIDs of the data silos that should be pulled into the YAML file                                                                                                                                                                                        [separator = ,]
-     [--integrationNames]...       The types of integrations to pull down                                                                                                                                                                                                                      [separator = ,]
-     [--trackerStatuses]           The statuses of consent manager trackers to pull down. Defaults to all statuses.                                                                                                                                                                            [LIVE|NEEDS_REVIEW, separator = ,]
-     [--pageSize]                  The page size to use when paginating over the API                                                                                                                                                                                                           [default = 50]
-     [--skipDatapoints]            When true, skip pulling in datapoints alongside data silo resource                                                                                                                                                                                          [default = false]
-     [--skipSubDatapoints]         When true, skip pulling in subDatapoints alongside data silo resource                                                                                                                                                                                       [default = false]
-     [--includeGuessedCategories]  When true, included guessed data categories that came from the content classifier                                                                                                                                                                           [default = false]
-     [--debug]                     Set to true to include debug logs while pulling the configuration                                                                                                                                                                                           [default = false]
-     [--dryRun]                    Show how the file would change without writing it                                                                                                                                                                                                           [default = false]
+     [--resources]                 The different resource types to pull in. Defaults to dataSilos,enrichers,templates,apiKeys.                                                                                                                                                                                               [all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs, separator = ,]
+     [--file]                      Path to the YAML file to pull into                                                                                                                                                                                                                                                        [default = ./transcend.yml]
+     [--transcendUrl]              URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                                                        [default = https://api.transcend.io]
+     [--dataSiloIds]...            The UUIDs of the data silos that should be pulled into the YAML file                                                                                                                                                                                                                      [separator = ,]
+     [--integrationNames]...       The types of integrations to pull down                                                                                                                                                                                                                                                    [separator = ,]
+     [--trackerStatuses]           The statuses of consent manager trackers to pull down. Defaults to all statuses.                                                                                                                                                                                                          [LIVE|NEEDS_REVIEW, separator = ,]
+     [--pageSize]                  The page size to use when paginating over the API                                                                                                                                                                                                                                         [default = 50]
+     [--skipDatapoints]            When true, skip pulling in datapoints alongside data silo resource                                                                                                                                                                                                                        [default = false]
+     [--skipSubDatapoints]         When true, skip pulling in subDatapoints alongside data silo resource                                                                                                                                                                                                                     [default = false]
+     [--includeGuessedCategories]  When true, included guessed data categories that came from the content classifier                                                                                                                                                                                                         [default = false]
+     [--debug]                     Set to true to include debug logs while pulling the configuration                                                                                                                                                                                                                         [default = false]
+     [--dryRun]                    Show how the file would change without writing it                                                                                                                                                                                                                                         [default = false]
+     [--merge]                     Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies. [default = false]
   -h  --help                       Print help information and exit
 ```
 
@@ -3635,6 +3637,55 @@ data-silos:
     url: https://example.<<parameters.domain>>/transcend-webhook
     api-key-title: Webhook Key
 ```
+
+### `transcend inventory merge`
+
+```txt
+USAGE
+  transcend inventory merge [--files value]... [--output value] [--variables value] [--dryRun]
+  transcend inventory merge --help
+
+Combines several transcend.yml files into a single file. Data flows, cookies, and consent sites merge by their natural identity: a row that appears in two files becomes one row. When two files set different values for the same row — for example different tracking purposes for the same data flow — the command reports every conflict and exits non-zero without writing anything. Use it to build one deployable file from per-site-group files: merge only the groups that are ready for production. No Transcend API key and no network access are needed.
+
+FLAGS
+     [--files]...   Comma-separated transcend.yml files to merge, in order. At least two files are required.                        [separator = ,]
+     [--output]     Path to write the merged transcend.yml. Must differ from every input file.                                      [default = ./transcend.yml]
+     [--variables]  Variables to template into the YAML files, the same as inventory push. Comma-separated list of key:value pairs. [default = ""]
+     [--dryRun]     Show how the output file would change without writing it                                                        [default = false]
+  -h  --help        Print help information and exit
+```
+
+#### Examples
+
+**Merge a shared file and one site-group file into a deployable transcend.yml**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml --output=./transcend.yml
+```
+
+**Preview the merged file in CI without writing it**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml,./labs-live.yml --output=./transcend.yml --dryRun
+```
+
+**Merge only the site groups that are ready for production (labs-live is still in test)**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml,./marketing.yml
+```
+
+Rows merge by natural identity: data flows by type and value, cookies by name and isRegex,
+consent sites by host, purposes and partitions by name. When two files set different values for
+the same row — for example different `trackingPurposes` for the same data flow — the command
+prints every conflict and exits with code 1 without writing the output file.
+
+`consent-manager.domains` unions across files, so a shared file can carry production domains
+while a site-group file adds its own. Any other `consent-manager` field set in two files must
+match.
+
+The command runs offline. It reads files with the same parser as `inventory push`, so a file
+that merges cleanly here also passes `inventory check`.
 
 ### `transcend inventory check`
 
