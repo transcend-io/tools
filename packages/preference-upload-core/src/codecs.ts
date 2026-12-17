@@ -1,3 +1,4 @@
+import { UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
 import {
   DefaultConsentOption,
   PreferenceQueryResponseItem,
@@ -6,36 +7,8 @@ import {
   PreferenceTopicType,
   PreferenceUpdateItem,
 } from '@transcend-io/privacy-types';
+import { valuesOf } from '@transcend-io/type-utils';
 import * as t from 'io-ts';
-
-/**
- * Opt-out signal values accepted by `PurposeInput`. Mirrors
- * `UserPrivacySignalEnum` from `@transcend-io/airgap.js-types` so this
- * package stays dependency-light.
- */
-const UserPrivacySignalEnum = {
-  /** Global Privacy Control */
-  GPC: 'GPC',
-  /** Do Not Track */
-  DNT: 'DNT',
-} as const;
-
-/**
- * Build an `io-ts` codec over the values of an enum-like object.
- * Local copy of `valuesOf` from `@transcend-io/type-utils`.
- *
- * @param enm - Enum-like object
- * @returns Codec accepting the enum values
- */
-function valuesOf<TEnum extends string>(enm: {
-  [key in string]: TEnum;
-}): t.KeyofC<{ [key in TEnum]: unknown }> {
-  const inverted: Record<string, string> = {};
-  Object.entries(enm).forEach(([key, value]) => {
-    inverted[value] = key;
-  });
-  return t.keyof(inverted as any);
-}
 
 export const PurposeRowMapping = t.type({
   /**

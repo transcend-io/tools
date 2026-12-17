@@ -1258,9 +1258,18 @@ importers:
 
   packages/preference-upload-core:
     dependencies:
+      '@transcend-io/airgap.js-types':
+        specifier: workspace:^
+        version: link:../airgap.js-types
       '@transcend-io/privacy-types':
         specifier: workspace:^
         version: link:../privacy-types
+      '@transcend-io/type-utils':
+        specifier: workspace:^
+        version: link:../type-utils
+      '@transcend-io/utils':
+        specifier: workspace:^
+        version: link:../utils
       fp-ts:
         specifier: ^2.16.1
         version: 2.16.11
