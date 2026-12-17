@@ -144,6 +144,21 @@ describe('upload-preferences worker runChild()', () => {
     });
   });
 
+  it('forwards sourceSystem and mergeRecordsOnConflict from task options to the uploader', async () => {
+    workerProcess.start(runChild);
+
+    await workerProcess.dispatch({
+      type: 'task',
+      payload: {
+        filePath: '/data/file.csv',
+        options: { ...taskOptions, sourceSystem: 'Adobe', mergeRecordsOnConflict: false },
+      },
+    });
+
+    const lastCall = h.mUploadFromPlan.mock.calls.at(-1);
+    expect(lastCall?.[1]).toMatchObject({ sourceSystem: 'Adobe', mergeRecordsOnConflict: false });
+  });
+
   it('exits on shutdown', async () => {
     workerProcess.start(runChild);
     await workerProcess.dispatch({ type: 'shutdown' });

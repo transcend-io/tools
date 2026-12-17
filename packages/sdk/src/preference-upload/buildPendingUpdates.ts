@@ -57,8 +57,10 @@ export interface BuildPendingParams {
 }
 
 function validateBirthDate(value: string): string {
+  const fullDate = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(value);
+  const day = fullDate ? Number(fullDate[3]) : undefined;
   const isValid =
-    /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(value) ||
+    (fullDate !== null && day !== undefined && day >= 1 && day <= 31) ||
     /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
     /^(0[1-9]|1[0-2])-\d{4}$/.test(value);
   if (!isValid) {

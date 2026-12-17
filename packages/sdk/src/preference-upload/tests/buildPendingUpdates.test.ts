@@ -231,4 +231,16 @@ describe('buildPendingUpdates', () => {
       }),
     ).toThrow(/Invalid birthDate/);
   });
+
+  it('rejects full birth dates with a day outside 01-31', () => {
+    for (const bad of ['1990-02-99', '1990-05-00', '1990-05-32']) {
+      expect(() =>
+        buildPendingUpdates({
+          ...baseParams,
+          safe: { 'a@example.com': { ...rowA, birthCol: bad } },
+          birthDateColumn: 'birthCol',
+        }),
+      ).toThrow(/Invalid birthDate/);
+    }
+  });
 });
