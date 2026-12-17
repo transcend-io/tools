@@ -1,6 +1,7 @@
-import { FIVE_MIN_MS } from '@transcend-io/utils';
-
 import type { ChunkMode, PreferencesQueryFilter } from './types.js';
+
+/** Five minutes in milliseconds. Local copy of `FIVE_MIN_MS` from `@transcend-io/utils`. */
+const FIVE_MIN_MS = 5 * 60 * 1000;
 
 /**
  * Build chunk windows by splitting [lower, upperExclusive) into up to `maxChunks`

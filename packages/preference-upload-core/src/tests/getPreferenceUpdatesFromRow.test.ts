@@ -1,7 +1,8 @@
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { getPreferenceUpdatesFromRow } from '@transcend-io/sdk';
 /* eslint-disable max-lines */
 import { expect, describe, it } from 'vitest';
+
+import { getPreferenceUpdatesFromRow } from '../index.js';
 
 describe('getPreferenceUpdatesFromRow', () => {
   it('should parse boolean updates', () => {
@@ -527,7 +528,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect(err.message).to.include('No mapping provided');
+      expect((err as Error).message).to.include('No mapping provided');
     }
   });
 
@@ -591,7 +592,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect(err.message).to.equal(
+      expect((err as Error).message).to.equal(
         'Invalid purpose slug: InvalidPurpose, expected: Marketing, Advertising',
       );
     }
@@ -653,7 +654,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect(err.message).to.equal(
+      expect((err as Error).message).to.equal(
         'No preference mapping found for value "true" in column "has_topic_1" ' +
           '(purpose=Marketing, preference=SingleSelectPreference)',
       );
@@ -868,7 +869,7 @@ describe('getPreferenceUpdatesFromRow', () => {
         },
       });
     } catch (err) {
-      expect(err.message).to.equal(
+      expect((err as Error).message).to.equal(
         'No preference mapping found for multi select token "Option 2,Unknown,Option 1" in column "multi"' +
           ' (purpose=Marketing, preference=MultiSelectPreference)',
       );
@@ -1139,7 +1140,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect(err.message).to.equal(
+      expect((err as Error).message).to.equal(
         'No preference mapping found for multi select token "Nope,AlsoNope" in ' +
           'column "multi" (purpose=Marketing, preference=MultiSelectPreference)',
       );
@@ -1166,11 +1167,11 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect(err.message).toContain(
+      expect((err as Error).message).toContain(
         'No preference mapping found for value "UNKNOWN_VALUE" in column "my_col"',
       );
-      expect(err.message).toContain('preference=∅');
-      expect(err.message).toContain(JSON.stringify(row));
+      expect((err as Error).message).toContain('preference=∅');
+      expect((err as Error).message).toContain(JSON.stringify(row));
     }
   });
 });
