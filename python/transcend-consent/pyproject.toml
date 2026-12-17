@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "transcend-consent"
+version = "0.1.0"
+description = "Parse the Transcend consent cookie and gate server-side marketing events."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Transcend Inc." }]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/transcend-io/tools/tree/main/python/transcend-consent"
+Documentation = "https://docs.transcend.io/docs/articles/consent-management/server-side-consent-enforcement"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/transcend_consent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
