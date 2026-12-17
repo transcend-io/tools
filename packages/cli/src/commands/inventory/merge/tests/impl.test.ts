@@ -99,7 +99,7 @@ describe('inventory merge', () => {
     expect(context.process.exitCode).toBe(1);
     expect(written.size).toBe(0);
     expect(context.stderr).toContain('data-flows');
-    expect(context.stderr).toContain('HOST:cdn.example.com');
+    expect(context.stderr).toContain('cdn.example.com::HOST');
     expect(context.stderr).toContain('trackingPurposes');
     expect(context.stderr).toContain('./shared.yml');
     expect(context.stderr).toContain('./labs.yml');
