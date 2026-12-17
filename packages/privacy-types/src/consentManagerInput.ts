@@ -6,6 +6,7 @@ import * as t from 'io-ts';
 
 import { BrowserTimeZone } from './browserTimeZones.js';
 import {
+  AuditConsentOption,
   ConsentBundleType,
   ConsentPrecedenceOption,
   RegionsOperator,
@@ -135,6 +136,12 @@ export const ConsentManagerInput = t.partial({
   telemetryPartitioning: valuesOf(TelemetryPartitionStrategy),
   /** Whether the site owner has signed the IAB agreement */
   signedIabAgreement: valuesOf(SignedIabAgreementOption),
+  /**
+   * Whether anonymous consent auditing is on. When on, airgap.js records each
+   * confirmed consent change for anonymous visitors. Requires the anonymous
+   * visitor consent history feature on the organization.
+   */
+  auditAnonymousConsent: valuesOf(AuditConsentOption),
   /** Regional experience configurations */
   experiences: t.array(ConsentManageExperienceInput),
   /** Theme config */
