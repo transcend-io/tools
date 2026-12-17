@@ -1,5 +1,13 @@
 # @transcend-io/mcp
 
+## 2.6.5
+
+### Patch Changes
+
+- 3515d74: Allow React 18 as the optional `react` peer, alongside React 19.
+- Updated dependencies [3515d74]
+  - @transcend-io/mcp-server-base@5.0.1
+
 ## 2.6.4
 
 ### Patch Changes
