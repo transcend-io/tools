@@ -6,6 +6,7 @@ import {
   mergePulledTranscendInput,
   parseTranscendYaml,
   pullTranscendConfiguration,
+  rowKeyForSection,
   serializeTranscendYaml,
   TranscendPullResource,
   type TranscendInput,
@@ -36,6 +37,109 @@ export interface PullCommandFlags {
   dryRun: boolean;
   /** Merge the pull into the existing file instead of replacing it */
   merge: boolean;
+  /** With --merge, carry label fields from this second file onto rows with the same identity */
+  overlayFile?: string;
+}
+
+/** Value substituted for a `<<parameters...>>` token while a file is parsed and merged */
+function preservedParameterSentinel(name: string): string {
+  return `__transcend-preserved-parameter-${name}__`;
+}
+
+/** Map every `<<parameters.name>>` token in a file to its sentinel, for `parseTranscendYaml` */
+function preservedParameterVariables(contents: string): Record<string, string> {
+  const variables: Record<string, string> = {};
+  for (const match of contents.matchAll(/<<parameters\.(.+?)>>/g)) {
+    variables[match[1]] = preservedParameterSentinel(match[1]);
+  }
+  return variables;
+}
+
+/** Put `<<parameters...>>` tokens back where a sentinel was written */
+function restorePreservedParameters(contents: string, variables: Record<string, string>): string {
+  return Object.entries(variables).reduce(
+    (restored, [name, sentinel]) => restored.split(sentinel).join(`<<parameters.${name}>>`),
+    contents,
+  );
+}
+
+/** Values for the schema check, so preserved tokens parse without real secrets */
+function offlineParameterVariables(variables: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.keys(variables).map((name) => [name, 'offline-inventory-check']),
+  );
+}
+
+function cloneValue<T>(value: T): T {
+  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Copy label fields (`teams`, `owners`, `attributes`) from overlay rows onto merged rows
+ * with the same natural identity, in every section that has one (consent sites by host,
+ * data flows by value and type, cookies by name, and so on; see `rowKeyForSection`).
+ * Overlay rows with no match in the merged file are ignored, so deleted rows cannot come
+ * back or conflict. Empty label lists in the overlay count as unset and never wipe labels
+ * already in the repo file. Sections without a row identity are skipped.
+ */
+function applyOverlayLabels(merged: TranscendInput, overlay: TranscendInput): void {
+  Object.entries(overlay).forEach(([section, overlaySection]) => {
+    if (!Array.isArray(overlaySection)) {
+      return;
+    }
+    const rowKeyFn = rowKeyForSection(section);
+    const mergedSection: unknown = merged[section as keyof TranscendInput];
+    if (!rowKeyFn || !Array.isArray(mergedSection)) {
+      return;
+    }
+    const mergedRowByKey = new Map<string, Record<string, unknown>>();
+    mergedSection.forEach((row) => {
+      if (!isRecord(row)) {
+        return;
+      }
+      const key = rowKeyFn(row);
+      if (key !== undefined) {
+        mergedRowByKey.set(key, row);
+      }
+    });
+    overlaySection.forEach((overlayRow) => {
+      if (!isRecord(overlayRow)) {
+        return;
+      }
+      const overlayRecord: Record<string, unknown> = overlayRow;
+      const key = rowKeyFn(overlayRecord);
+      const mergedRow = key !== undefined ? mergedRowByKey.get(key) : undefined;
+      if (!mergedRow) {
+        return;
+      }
+      (['teams', 'owners', 'attributes'] as const).forEach((field) => {
+        const value = overlayRecord[field];
+        if (Array.isArray(value) && value.length > 0) {
+          mergedRow[field] = cloneValue(value);
+        }
+      });
+    });
+  });
+}
+
+/**
+ * Union every consent-site host into `consent-manager.domains`, ports stripped, so a
+ * ported host such as `localhost:5173` does not duplicate the bare `localhost` entry.
+ * Existing entries keep their order and any ports they already carry.
+ */
+function unionConsentSiteHostsIntoDomains(input: TranscendInput): void {
+  const hosts = (input['consent-sites'] ?? []).map((row) =>
+    row.host.trim().replace(/:[0-9]+$/, ''),
+  );
+  const existingDomains = input['consent-manager']?.domains ?? [];
+  input['consent-manager'] = {
+    ...input['consent-manager'],
+    domains: [...new Set([...existingDomains, ...hosts])],
+  };
 }
 
 export async function pull(
@@ -55,21 +159,89 @@ export async function pull(
     debug,
     dryRun,
     merge = false,
+    overlayFile,
   }: PullCommandFlags,
 ): Promise<void> {
   doneInputValidation(this.process);
 
-  // Serialize the pull, merging into the existing file when --merge is set and the file is there
+  // The overlay only makes sense when merging into an existing file
+  if (overlayFile && !merge) {
+    this.logger.error(
+      colors.red(
+        'Pass --overlayFile together with --merge. Without --merge there is no existing file to carry labels into.',
+      ),
+    );
+    this.process.exitCode = 1;
+    return;
+  }
+
+  // Parse the overlay once, preserving its `<<parameters...>>` tokens like the target file
+  let overlayInput: TranscendInput | undefined;
+  let overlayVariables: Record<string, string> = {};
+  if (overlayFile) {
+    if (!this.fs.existsSync(overlayFile)) {
+      this.logger.error(
+        colors.red(`The overlay file path does not exist on disk: ${overlayFile}.`),
+      );
+      this.process.exitCode = 1;
+      return;
+    }
+    const overlayContents = this.fs.readFileSync(overlayFile, 'utf8');
+    overlayVariables = preservedParameterVariables(overlayContents);
+    try {
+      overlayInput = parseTranscendYaml(overlayContents, overlayVariables, overlayFile);
+    } catch (err) {
+      this.logger.error(
+        colors.red(
+          `Cannot use overlay file "${overlayFile}" because it is invalid: ${err.message}`,
+        ),
+      );
+      this.process.exitCode = 1;
+      return;
+    }
+  }
+
+  const resourcesToPull: TranscendPullResource[] = resources.includes('all')
+    ? Object.values(TranscendPullResource)
+    : (resources as TranscendPullResource[]);
+
+  // Serialize the pull, merging into the existing file when --merge is set and the file is there.
+  // `<<parameters...>>` tokens survive the round trip, and the merged text is schema-checked
+  // with the same parser push uses before anything is written.
   const renderConfiguration = (filePath: string, configuration: TranscendInput): string => {
     if (!merge || !this.fs.existsSync(filePath)) {
       return serializeTranscendYaml(configuration);
     }
+    const existingContents = this.fs.readFileSync(filePath, 'utf8');
+    const preservedVariables = {
+      ...preservedParameterVariables(existingContents),
+      ...overlayVariables,
+    };
+    let existing: TranscendInput;
     try {
-      const existing = parseTranscendYaml(this.fs.readFileSync(filePath, 'utf8'), {}, filePath);
-      return serializeTranscendYaml(mergePulledTranscendInput(existing, configuration));
+      existing = parseTranscendYaml(existingContents, preservedVariables, filePath);
     } catch (err) {
       throw new Error(
         `Cannot merge the pull into "${filePath}" because the existing file is invalid: ${err.message} Fix the file, or pull without --merge to overwrite it.`,
+      );
+    }
+    try {
+      const merged = mergePulledTranscendInput(existing, configuration);
+      if (resourcesToPull.includes(TranscendPullResource.ConsentSites)) {
+        unionConsentSiteHostsIntoDomains(merged);
+      }
+      if (overlayInput) {
+        applyOverlayLabels(merged, overlayInput);
+      }
+      const contents = restorePreservedParameters(
+        serializeTranscendYaml(merged),
+        preservedVariables,
+      );
+      parseTranscendYaml(contents, offlineParameterVariables(preservedVariables), filePath);
+      return contents;
+    } catch (err) {
+      throw new Error(
+        `Cannot merge the pull into "${filePath}" because the merged result is invalid: ${err.message}`,
       );
     }
   };
@@ -93,10 +265,6 @@ export async function pull(
 
   // Parse authentication as API key or path to list of API keys
   const apiKeyOrList = await validateTranscendAuth(auth, this);
-
-  const resourcesToPull: TranscendPullResource[] = resources.includes('all')
-    ? Object.values(TranscendPullResource)
-    : (resources as TranscendPullResource[]);
 
   // Sync to Disk
   if (typeof apiKeyOrList === 'string') {
