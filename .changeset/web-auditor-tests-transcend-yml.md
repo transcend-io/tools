@@ -1,9 +1,5 @@
 ---
 '@transcend-io/cli': minor
-'@transcend-io/sdk': minor
-'@transcend-io/privacy-types': minor
-'@transcend-io/mcp-server-config': patch
-'@transcend-io/mcp': patch
 ---
 
-Add `web-auditor-tests` to `transcend.yml`: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. Push syncs entries that carry a `schedule` block to Web Auditor schedules, matched by title. Pull writes titled schedules back to the file. The new `transcend auditor test` command runs tests on demand, checks their assertions against the failing findings, and exits non-zero when any test fails or errors, so CI can gate on audit results. The generic MCP config pull and push tools cover this section (wording only).
+Add the `transcend auditor test` command: it runs each `web-auditor-tests` entry (or only the titles named with `--title`) through the Web Auditor, checks the results against each test's assertions, prints one summary line per test with a link to the run, optionally writes a JSON report with `--reportFile`, and exits non-zero when any test fails or errors, so CI can gate on audit results. If you do not add a `web-auditor-tests` section, nothing changes.
