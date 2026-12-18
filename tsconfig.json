@@ -4,6 +4,7 @@
   "references": [
     { "path": "./packages/airgap.js-types" },
     { "path": "./packages/cli" },
+    { "path": "./packages/consent-server" },
     { "path": "./packages/custom-function-types" },
     { "path": "./packages/design-tokens" },
     { "path": "./packages/internationalization" },
@@ -26,6 +27,7 @@
     { "path": "./packages/pulumi-transcend" },
     { "path": "./packages/sdk" },
     { "path": "./packages/secret-value" },
+    { "path": "./packages/segment-consent" },
     { "path": "./packages/type-utils" },
     { "path": "./packages/utils" }
   ]

@@ -9,6 +9,10 @@ node_modules
 *.tsbuildinfo
 .worktrees
 secret.env
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
 
 # Codegen output. The schema.graphql at the repo root is the offline source
 # of truth (committed); the per-package generated TS lives under __generated__/
