@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createGenerator } from 'ts-json-schema-generator';
 import ts from '@typescript/typescript6';
+import { createGenerator } from 'ts-json-schema-generator';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const contractPath = resolve(packageRoot, 'src/contract.ts');
