@@ -1,7 +1,13 @@
+import {
+  AuditEventCode,
+  AuditTrailProductScopeId,
+  AuditTrailProductScopeIdGraphQL,
+} from '@transcend-io/privacy-types';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { AuditEventNode } from '../src/graphql.js';
 import { getAdminTools } from '../src/tools.js';
+import { ListAuditEventsSchema } from '../src/tools/admin_list_audit_events.js';
 
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzb21icmFJZCI6InNvbWJyYS0xIn0.signaturepart';
 
@@ -9,7 +15,7 @@ function auditNode(overrides: Partial<AuditEventNode> = {}): AuditEventNode {
   return {
     id: 'event-1',
     createdAt: '2026-12-01T00:00:00.000Z',
-    code: 'DATA_SILO',
+    code: AuditEventCode.DataSilo,
     beforeState: JSON.stringify({ title: 'Before' }),
     afterState: JSON.stringify({ title: 'After' }),
     additionalContext: JSON.stringify({}),
@@ -55,7 +61,12 @@ describe('admin_list_audit_events', () => {
           actorUser: undefined,
           actorApiKeyId: 'key-1',
         }),
-        auditNode({ id: 'e3', transactionUuid: 'tx-a', code: 'VENDOR', vendorId: 'vendor-1' }),
+        auditNode({
+          id: 'e3',
+          transactionUuid: 'tx-a',
+          code: AuditEventCode.Vendor,
+          vendorId: 'vendor-1',
+        }),
       ],
       pageInfo: { endCursor: 'cursor-1', hasNextPage: true, hasPreviousPage: false },
     });
@@ -91,13 +102,14 @@ describe('admin_list_audit_events', () => {
     ]);
     expect(result.pageInfo).toEqual({ endCursor: 'cursor-1', hasNextPage: true });
     expect(result.truncatedResponse).toBe(false);
+    expect(result).not.toHaveProperty('pageRetryHint');
   });
 
   it('never emits a custom function code JWT and shows codeChanged with sombraId', async () => {
     mockGraphql.listAuditEvents.mockResolvedValue({
       nodes: [
         auditNode({
-          code: 'CUSTOM_FUNCTION_CODE',
+          code: AuditEventCode.CustomFunctionCode,
           customFunctionId: 'fn-1',
           beforeState: JSON.stringify({ code: JWT }),
           afterState: JSON.stringify({ code: JWT }),
@@ -171,17 +183,22 @@ describe('admin_list_audit_events', () => {
           afterState: JSON.stringify({ title: big }),
         }),
       ),
-      pageInfo: { endCursor: null, hasNextPage: false, hasPreviousPage: false },
+      pageInfo: { endCursor: 'cursor-1', hasNextPage: true, hasPreviousPage: false },
     });
 
     const result = (await getTool().handler({})) as {
       transactions: unknown[];
+      pageInfo: { endCursor: string | null; hasNextPage: boolean };
       truncatedResponse: boolean;
+      pageRetryHint?: string;
     };
 
     expect(result.truncatedResponse).toBe(true);
     expect(result.transactions.length).toBeGreaterThan(0);
     expect(result.transactions.length).toBeLessThan(300);
+    expect(result.pageInfo.endCursor).toBeNull();
+    expect(result.pageInfo.hasNextPage).toBe(true);
+    expect(result.pageRetryHint).toContain('Lower limit and retry this page');
   });
 
   it('defaults to a 30 day window when no resource filter is set', async () => {
@@ -210,8 +227,8 @@ describe('admin_list_audit_events', () => {
 
   it('maps product and eventTypes into filterBy and builds the dashboard URL', async () => {
     const result = (await getTool().handler({
-      product: 'data-inventory',
-      eventTypes: ['DATA_SILO'],
+      product: AuditTrailProductScopeId.DataInventory,
+      eventTypes: [AuditEventCode.DataSilo],
       limit: 10,
       cursor: 'cursor-0',
     })) as { dashboardUrl: string };
@@ -223,12 +240,12 @@ describe('admin_list_audit_events', () => {
     };
     expect(call.first).toBe(10);
     expect(call.after).toBe('cursor-0');
-    expect(call.filterBy.productScopes).toEqual(['DATA_INVENTORY']);
-    expect(call.filterBy.codes).toEqual(['DATA_SILO']);
+    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeIdGraphQL.DataInventory]);
+    expect(call.filterBy.codes).toEqual([AuditEventCode.DataSilo]);
 
     const url = new URL(result.dashboardUrl);
     expect(`${url.origin}${url.pathname}`).toBe('https://app.transcend.io/admin/audit-trail');
-    expect(url.searchParams.get('product')).toBe('data-inventory');
+    expect(url.searchParams.get('product')).toBe(AuditTrailProductScopeId.DataInventory);
     const filters = JSON.parse(url.searchParams.get('filters')!) as Record<string, unknown>;
     expect(filters).toEqual(call.filterBy);
   });
@@ -249,6 +266,12 @@ describe('admin_list_audit_events', () => {
     expect(url.searchParams.get('product')).toBeNull();
     expect(result.totalCount).toBe(42);
     expect(mockGraphql.listAuditEvents.mock.calls[0][0].includeTotal).toBe(true);
+  });
+
+  it('rejects an unknown audit event code', () => {
+    expect(() =>
+      ListAuditEventsSchema.parse({ eventTypes: ['NOT_AN_AUDIT_EVENT_CODE'] }),
+    ).toThrow();
   });
 });
 
@@ -282,7 +305,7 @@ describe('admin_get_audit_transaction', () => {
         auditNode({
           id: 'event-2',
           transactionUuid,
-          code: 'VENDOR',
+          code: AuditEventCode.Vendor,
           vendorId: 'vendor-1',
           beforeState: JSON.stringify({ title: 'Old vendor' }),
           afterState: JSON.stringify({ title: 'New vendor' }),
@@ -326,7 +349,7 @@ describe('admin_get_audit_transaction', () => {
       nodes: [
         auditNode({
           transactionUuid,
-          code: 'CUSTOM_FUNCTION_CODE',
+          code: AuditEventCode.CustomFunctionCode,
           customFunctionId: 'fn-1',
           beforeState: JSON.stringify({ code: JWT, saaSContext: { secret: 'hidden' } }),
           afterState: JSON.stringify({ code: JWT }),
