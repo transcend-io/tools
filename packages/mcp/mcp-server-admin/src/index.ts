@@ -1,6 +1,10 @@
 export { getAdminTools } from './tools/index.js';
 export { AdminMixin, type AuditEventNode, type ListedUser } from './graphql.js';
 export {
+  GetAuditTransactionSchema,
+  type GetAuditTransactionInput,
+} from './tools/admin_get_audit_transaction.js';
+export {
   ListAuditEventsSchema,
   type ListAuditEventsInput,
 } from './tools/admin_list_audit_events.js';
