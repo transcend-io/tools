@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createGenerator } from 'ts-json-schema-generator';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const contractPath = resolve(packageRoot, 'src/contract.ts');
