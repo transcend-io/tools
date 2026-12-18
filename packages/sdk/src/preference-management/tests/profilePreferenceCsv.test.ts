@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
-import { profilePreferenceCsvRows } from '../profilePreferenceCsv.js';
+import { PreferenceCsvValueShape, profilePreferenceCsvRows } from '../profilePreferenceCsv.js';
 
 describe('profilePreferenceCsvRows', () => {
   it('unions headers in first-seen order across rows', () => {
@@ -45,7 +45,9 @@ describe('profilePreferenceCsvRows', () => {
       { flag: 'OFF' },
     ]);
 
-    expect(profile.columns.flag!.shapes).toEqual({ 'boolean-like': 4 });
+    expect(profile.columns.flag!.shapes).toEqual({
+      [PreferenceCsvValueShape.BooleanLike]: 4,
+    });
   });
 
   it('classifies numeric, iso-date, email-like, empty, and other shapes', () => {
@@ -60,24 +62,39 @@ describe('profilePreferenceCsvRows', () => {
     ]);
 
     expect(profile.columns.value!.shapes).toEqual({
-      numeric: 2,
-      'iso-date': 2,
-      'email-like': 1,
-      empty: 1,
-      other: 1,
+      [PreferenceCsvValueShape.Numeric]: 2,
+      [PreferenceCsvValueShape.IsoDate]: 2,
+      [PreferenceCsvValueShape.EmailLike]: 1,
+      [PreferenceCsvValueShape.Empty]: 1,
+      [PreferenceCsvValueShape.Other]: 1,
     });
   });
 
   it('reads an impossible calendar date as other, not iso-date', () => {
     const profile = profilePreferenceCsvRows([{ value: '2026-13-45' }]);
 
-    expect(profile.columns.value!.shapes).toEqual({ other: 1 });
+    expect(profile.columns.value!.shapes).toEqual({
+      [PreferenceCsvValueShape.Other]: 1,
+    });
   });
 
   it('reads an at sign without a later dot as other', () => {
     const profile = profilePreferenceCsvRows([{ value: 'person@localhost' }]);
 
-    expect(profile.columns.value!.shapes).toEqual({ other: 1 });
+    expect(profile.columns.value!.shapes).toEqual({
+      [PreferenceCsvValueShape.Other]: 1,
+    });
+  });
+
+  it('keeps stable serialized values for every shape', () => {
+    expect(Object.values(PreferenceCsvValueShape)).toEqual([
+      'empty',
+      'boolean-like',
+      'numeric',
+      'iso-date',
+      'email-like',
+      'other',
+    ]);
   });
 
   it('profiles no rows to empty headers and zero count', () => {

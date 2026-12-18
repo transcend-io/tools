@@ -1,11 +1,14 @@
+import { isIsoDateOrDateTime } from './isIsoDateOrDateTime.js';
+
 /** Shape guessed from a single trimmed CSV cell value. */
-export type PreferenceCsvValueShape =
-  | 'empty'
-  | 'boolean-like'
-  | 'numeric'
-  | 'iso-date'
-  | 'email-like'
-  | 'other';
+export enum PreferenceCsvValueShape {
+  Empty = 'empty',
+  BooleanLike = 'boolean-like',
+  Numeric = 'numeric',
+  IsoDate = 'iso-date',
+  EmailLike = 'email-like',
+  Other = 'other',
+}
 
 /** Profile of one CSV column across every row. */
 export interface PreferenceCsvColumnProfile {
@@ -40,9 +43,6 @@ const BOOLEAN_LIKE_VALUES = new Set([
   'off',
 ]);
 
-const ISO_DATE_OR_DATETIME =
-  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
-
 /**
  * Guess the shape of one trimmed cell value.
  *
@@ -54,22 +54,22 @@ const ISO_DATE_OR_DATETIME =
  */
 function classifyValue(trimmedValue: string): PreferenceCsvValueShape {
   if (trimmedValue === '') {
-    return 'empty';
+    return PreferenceCsvValueShape.Empty;
   }
   if (BOOLEAN_LIKE_VALUES.has(trimmedValue.toLowerCase())) {
-    return 'boolean-like';
+    return PreferenceCsvValueShape.BooleanLike;
   }
   if (Number.isFinite(Number(trimmedValue))) {
-    return 'numeric';
+    return PreferenceCsvValueShape.Numeric;
   }
-  if (ISO_DATE_OR_DATETIME.test(trimmedValue) && !Number.isNaN(Date.parse(trimmedValue))) {
-    return 'iso-date';
+  if (isIsoDateOrDateTime(trimmedValue)) {
+    return PreferenceCsvValueShape.IsoDate;
   }
   const atIndex = trimmedValue.indexOf('@');
   if (atIndex !== -1 && trimmedValue.indexOf('.', atIndex) !== -1) {
-    return 'email-like';
+    return PreferenceCsvValueShape.EmailLike;
   }
-  return 'other';
+  return PreferenceCsvValueShape.Other;
 }
 
 /**

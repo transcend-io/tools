@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import type { PreferenceImportConfig } from '../preferenceImportConfig.js';
 import {
+  PreferenceImportValidationIssueCode,
   validatePreferenceCsvRowsAgainstConfig,
   type PreferenceTopicLike,
 } from '../validatePreferenceCsvRows.js';
@@ -57,6 +58,17 @@ function validRow(overrides: Record<string, string> = {}): Record<string, string
 }
 
 describe('validatePreferenceCsvRowsAgainstConfig', () => {
+  it('keeps stable serialized values for every issue code', () => {
+    expect(Object.values(PreferenceImportValidationIssueCode)).toEqual([
+      'unmapped-column',
+      'missing-column',
+      'unmapped-value',
+      'unmapped-token',
+      'missing-identifier',
+      'invalid-timestamp',
+    ]);
+  });
+
   it('passes fully valid rows with zero issues', () => {
     const result = validatePreferenceCsvRowsAgainstConfig([validRow()], baseConfig, {
       preferenceTopics: topics,
@@ -107,10 +119,12 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
     expect(result.issues[0]!).toMatchObject({
       rowNumber: 1,
       column: 'marketing_col',
-      code: 'unmapped-value',
+      code: PreferenceImportValidationIssueCode.UnmappedValue,
       value: 'maybe',
     });
-    expect(result.summary.byCode).toEqual({ 'unmapped-value': 1 });
+    expect(result.summary.byCode).toEqual({
+      [PreferenceImportValidationIssueCode.UnmappedValue]: 1,
+    });
     expect(result.summary.unmappedValues).toEqual([{ column: 'marketing_col', value: 'maybe' }]);
     expect(result.summary.columnsWithIssues).toEqual(['marketing_col']);
   });
@@ -123,7 +137,7 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
     );
 
     expect(result.issues[0]!).toMatchObject({
-      code: 'unmapped-value',
+      code: PreferenceImportValidationIssueCode.UnmappedValue,
       column: 'channel_col',
       value: 'pigeon',
     });
@@ -140,7 +154,7 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
     expect(result.issues[0]!).toMatchObject({
       rowNumber: 1,
       column: 'interests_col',
-      code: 'unmapped-token',
+      code: PreferenceImportValidationIssueCode.UnmappedToken,
       value: 'sports, cooking, music',
     });
     expect(result.summary.unmappedValues).toEqual([{ column: 'interests_col', value: 'cooking' }]);
@@ -153,7 +167,11 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
       preferenceTopics: topics,
     });
     expect(flagged.issues).toEqual([
-      expect.objectContaining({ rowNumber: 0, column: 'mystery_col', code: 'unmapped-column' }),
+      expect.objectContaining({
+        rowNumber: 0,
+        column: 'mystery_col',
+        code: PreferenceImportValidationIssueCode.UnmappedColumn,
+      }),
     ]);
 
     const ignored = validatePreferenceCsvRowsAgainstConfig(
@@ -178,7 +196,11 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
     });
 
     expect(result.issues).toEqual([
-      expect.objectContaining({ rowNumber: 0, column: 'absent_col', code: 'missing-column' }),
+      expect.objectContaining({
+        rowNumber: 0,
+        column: 'absent_col',
+        code: PreferenceImportValidationIssueCode.MissingColumn,
+      }),
     ]);
   });
 
@@ -194,7 +216,7 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
       expect.objectContaining({
         rowNumber: 0,
         column: 'email_col',
-        code: 'missing-identifier',
+        code: PreferenceImportValidationIssueCode.MissingIdentifier,
       }),
     ]);
     expect('value' in result.issues[0]!).toBe(false);
@@ -211,7 +233,7 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
       expect.objectContaining({
         rowNumber: 2,
         column: 'email_col',
-        code: 'missing-identifier',
+        code: PreferenceImportValidationIssueCode.MissingIdentifier,
       }),
     ]);
     expect('value' in result.issues[0]!).toBe(false);
@@ -228,7 +250,7 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
       expect.objectContaining({
         rowNumber: 1,
         column: 'ts_col',
-        code: 'invalid-timestamp',
+        code: PreferenceImportValidationIssueCode.InvalidTimestamp,
         value: 'yesterday',
       }),
     ]);
@@ -260,7 +282,9 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
     expect(result.issues).toHaveLength(2);
     expect(result.summary.rowCount).toBe(5);
     expect(result.summary.issueCount).toBe(5);
-    expect(result.summary.byCode).toEqual({ 'unmapped-value': 5 });
+    expect(result.summary.byCode).toEqual({
+      [PreferenceImportValidationIssueCode.UnmappedValue]: 5,
+    });
     expect(result.summary.unmappedValues).toEqual([{ column: 'marketing_col', value: 'maybe' }]);
   });
 

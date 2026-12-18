@@ -1,6 +1,7 @@
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
 import { splitCsvToList } from '@transcend-io/utils';
 
+import { isIsoDateOrDateTime } from './isIsoDateOrDateTime.js';
 import type { PreferenceImportConfig } from './preferenceImportConfig.js';
 
 /**
@@ -19,13 +20,14 @@ export interface PreferenceTopicLike {
 }
 
 /** Machine readable reason for one validation issue. */
-export type PreferenceImportValidationIssueCode =
-  | 'unmapped-column'
-  | 'missing-column'
-  | 'unmapped-value'
-  | 'unmapped-token'
-  | 'missing-identifier'
-  | 'invalid-timestamp';
+export enum PreferenceImportValidationIssueCode {
+  UnmappedColumn = 'unmapped-column',
+  MissingColumn = 'missing-column',
+  UnmappedValue = 'unmapped-value',
+  UnmappedToken = 'unmapped-token',
+  MissingIdentifier = 'missing-identifier',
+  InvalidTimestamp = 'invalid-timestamp',
+}
 
 /**
  * One problem found while checking rows against a config.
@@ -68,9 +70,6 @@ export interface PreferenceImportValidationResult {
 /** Values that clearly mean "no preference recorded" and map to null. Mirrors the CLI. */
 const NULL_VALUES = new Set(['', 'undefined', 'null', 'none', 'n/a', 'na']);
 
-const ISO_DATE_OR_DATETIME =
-  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
-
 /**
  * Check whether a raw CSV value represents "no data" and should map to null.
  *
@@ -79,16 +78,6 @@ const ISO_DATE_OR_DATETIME =
  */
 function looksNull(value: string): boolean {
   return NULL_VALUES.has(value.trim().toLowerCase());
-}
-
-/**
- * Whether a trimmed value is a valid ISO 8601 date or datetime.
- *
- * @param trimmedValue - The cell value with surrounding whitespace removed
- * @returns true when the value parses as an ISO date or datetime
- */
-function isIsoDateOrDateTime(trimmedValue: string): boolean {
-  return ISO_DATE_OR_DATETIME.test(trimmedValue) && !Number.isNaN(Date.parse(trimmedValue));
 }
 
 /**
@@ -193,7 +182,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
       recordIssue({
         rowNumber: 0,
         column,
-        code: 'missing-identifier',
+        code: PreferenceImportValidationIssueCode.MissingIdentifier,
         message: `Identifier column "${column}" is missing from the file header.`,
       });
     }
@@ -206,7 +195,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
       recordIssue({
         rowNumber: 0,
         column,
-        code: 'missing-column',
+        code: PreferenceImportValidationIssueCode.MissingColumn,
         message: `Column "${column}" is mapped in the config but missing from the file header.`,
       });
     }
@@ -225,7 +214,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
       recordIssue({
         rowNumber: 0,
         column: header,
-        code: 'unmapped-column',
+        code: PreferenceImportValidationIssueCode.UnmappedColumn,
         message: `Column "${header}" has no mapping in the config.`,
       });
     }
@@ -243,7 +232,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
         recordIssue({
           rowNumber,
           column,
-          code: 'missing-identifier',
+          code: PreferenceImportValidationIssueCode.MissingIdentifier,
           message: `Missing identifier value in column "${column}" on row ${rowNumber}.`,
         });
       }
@@ -271,7 +260,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
           recordIssue({
             rowNumber,
             column,
-            code: 'unmapped-token',
+            code: PreferenceImportValidationIssueCode.UnmappedToken,
             value: rawValue,
             message:
               `Value "${rawValue}" in column "${column}" has unmapped token "${token}" ` +
@@ -290,7 +279,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
       recordIssue({
         rowNumber,
         column,
-        code: 'unmapped-value',
+        code: PreferenceImportValidationIssueCode.UnmappedValue,
         value: rawValue,
         message:
           `Value "${rawValue}" in column "${column}" has no mapping ` +
@@ -307,7 +296,7 @@ export function validatePreferenceCsvRowsAgainstConfig(
         recordIssue({
           rowNumber,
           column,
-          code: 'invalid-timestamp',
+          code: PreferenceImportValidationIssueCode.InvalidTimestamp,
           value: isIdentifierColumn ? undefined : rawValue,
           message: isIdentifierColumn
             ? `Invalid ISO timestamp in column "${column}" on row ${rowNumber}.`
