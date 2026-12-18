@@ -235,4 +235,84 @@ describe('inventory pull', () => {
     expect(writeFileSync).not.toHaveBeenCalled();
     expect(context.stderr).toContain('--overlayFile together with --merge');
   });
+
+  it('--overlayFile with a missing overlay file fails before pulling', async () => {
+    existsSync.mockImplementation((path) => path === FILE);
+    readFileSync.mockReturnValue(EXISTING_CONSENT_YAML);
+    const context = buildContextForTest({ fs: testFs });
+
+    await pull.call(
+      context,
+      flags({
+        merge: true,
+        resources: [TranscendPullResource.ConsentSites],
+        overlayFile: OVERLAY_FILE,
+      }),
+    );
+
+    expect(context.process.exitCode).toBe(1);
+    expect(pullTranscendConfigurationMock).not.toHaveBeenCalled();
+    expect(writeFileSync).not.toHaveBeenCalled();
+    expect(context.stderr).toContain('overlay file path does not exist');
+  });
+
+  it('--overlayFile with empty attributes does not wipe repo attributes', async () => {
+    existsSync.mockImplementation((path) => path === FILE || path === OVERLAY_FILE);
+    readFileSync.mockImplementation((path) =>
+      path === OVERLAY_FILE
+        ? 'consent-sites:\n  - host: app.example.com\n    attributes: []\n'
+        : 'consent-sites:\n  - host: app.example.com\n    attributes:\n      - key: mode\n        values:\n          - report-only\n',
+    );
+    pullTranscendConfigurationMock.mockResolvedValue({
+      'consent-sites': [{ host: 'app.example.com' }],
+    });
+    const context = buildContextForTest({ fs: testFs });
+
+    await pull.call(
+      context,
+      flags({
+        merge: true,
+        resources: [TranscendPullResource.ConsentSites],
+        overlayFile: OVERLAY_FILE,
+      }),
+    );
+
+    const writtenContents = writeFileSync.mock.calls[0]?.[1] as string;
+    expect(writtenContents).toContain('report-only');
+  });
+
+  it('--merge writes nothing when the merged result is invalid', async () => {
+    readFileSync.mockReturnValue(EXISTING_CONSENT_YAML);
+    pullTranscendConfigurationMock.mockResolvedValue({
+      'consent-sites': [{ description: 'row without a host' }],
+    });
+    const context = buildContextForTest({ fs: testFs });
+
+    await expect(
+      pull.call(context, flags({ merge: true, resources: [TranscendPullResource.ConsentSites] })),
+    ).rejects.toThrow('code 1');
+    expect(context.stderr).toContain('Cannot merge the pull into');
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it('--merge --dryRun with consentSites prints a diff and writes nothing', async () => {
+    readFileSync.mockReturnValue(EXISTING_CONSENT_YAML);
+    pullTranscendConfigurationMock.mockResolvedValue({
+      'consent-sites': [{ host: 'new.example.com', owners: [] }],
+    });
+    const context = buildContextForTest({ fs: testFs });
+
+    await pull.call(
+      context,
+      flags({
+        merge: true,
+        dryRun: true,
+        resources: [TranscendPullResource.ConsentSites],
+      }),
+    );
+
+    expect(writeFileSync).not.toHaveBeenCalled();
+    expect(context.stdout).toContain('new.example.com');
+    expect(context.stdout).toContain('Nothing was written');
+  });
 });

@@ -76,8 +76,8 @@ function cloneValue<T>(value: T): T {
 /**
  * Copy label fields from overlay rows onto merged rows with the same host (trimmed,
  * case-insensitive). Overlay hosts that no longer exist in the merged file are ignored,
- * so deleted hosts cannot come back or conflict. Empty `teams` and `owners` lists in the
- * overlay count as unset and never wipe labels already in the repo file.
+ * so deleted hosts cannot come back or conflict. Empty `teams`, `owners`, and
+ * `attributes` lists in the overlay count as unset and never wipe labels already in the repo file.
  */
 function overlayConsentSiteLabels(merged: TranscendInput, overlay: TranscendInput): void {
   const mergedRows = merged['consent-sites'];
@@ -100,7 +100,7 @@ function overlayConsentSiteLabels(merged: TranscendInput, overlay: TranscendInpu
     if (overlayRow.owners?.length) {
       mergedRow.owners = cloneValue(overlayRow.owners);
     }
-    if (overlayRow.attributes !== undefined) {
+    if (overlayRow.attributes?.length) {
       mergedRow.attributes = cloneValue(overlayRow.attributes);
     }
   });
