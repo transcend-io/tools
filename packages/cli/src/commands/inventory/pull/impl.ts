@@ -6,6 +6,7 @@ import {
   mergePulledTranscendInput,
   parseTranscendYaml,
   pullTranscendConfiguration,
+  rowKeyForSection,
   serializeTranscendYaml,
   TranscendPullResource,
   type TranscendInput,
@@ -36,7 +37,7 @@ export interface PullCommandFlags {
   dryRun: boolean;
   /** Merge the pull into the existing file instead of replacing it */
   merge: boolean;
-  /** With --merge, carry consent-site labels from this second file onto matching hosts */
+  /** With --merge, carry label fields from this second file onto rows with the same identity */
   overlayFile?: string;
 }
 
@@ -73,36 +74,55 @@ function cloneValue<T>(value: T): T {
   return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /**
- * Copy label fields from overlay rows onto merged rows with the same host (trimmed,
- * case-insensitive). Overlay hosts that no longer exist in the merged file are ignored,
- * so deleted hosts cannot come back or conflict. Empty `teams`, `owners`, and
- * `attributes` lists in the overlay count as unset and never wipe labels already in the repo file.
+ * Copy label fields (`teams`, `owners`, `attributes`) from overlay rows onto merged rows
+ * with the same natural identity, in every section that has one (consent sites by host,
+ * data flows by value and type, cookies by name, and so on; see `rowKeyForSection`).
+ * Overlay rows with no match in the merged file are ignored, so deleted rows cannot come
+ * back or conflict. Empty label lists in the overlay count as unset and never wipe labels
+ * already in the repo file. Sections without a row identity are skipped.
  */
-function overlayConsentSiteLabels(merged: TranscendInput, overlay: TranscendInput): void {
-  const mergedRows = merged['consent-sites'];
-  const overlayRows = overlay['consent-sites'];
-  if (!mergedRows || !overlayRows) {
-    return;
-  }
-  const mergedRowByHost = new Map<string, (typeof mergedRows)[number]>();
-  mergedRows.forEach((row) => {
-    mergedRowByHost.set(row.host.trim().toLowerCase(), row);
-  });
-  overlayRows.forEach((overlayRow) => {
-    const mergedRow = mergedRowByHost.get(overlayRow.host.trim().toLowerCase());
-    if (!mergedRow) {
+function applyOverlayLabels(merged: TranscendInput, overlay: TranscendInput): void {
+  Object.entries(overlay).forEach(([section, overlaySection]) => {
+    if (!Array.isArray(overlaySection)) {
       return;
     }
-    if (overlayRow.teams?.length) {
-      mergedRow.teams = cloneValue(overlayRow.teams);
+    const rowKeyFn = rowKeyForSection(section);
+    const mergedSection: unknown = merged[section as keyof TranscendInput];
+    if (!rowKeyFn || !Array.isArray(mergedSection)) {
+      return;
     }
-    if (overlayRow.owners?.length) {
-      mergedRow.owners = cloneValue(overlayRow.owners);
-    }
-    if (overlayRow.attributes?.length) {
-      mergedRow.attributes = cloneValue(overlayRow.attributes);
-    }
+    const mergedRowByKey = new Map<string, Record<string, unknown>>();
+    mergedSection.forEach((row) => {
+      if (!isRecord(row)) {
+        return;
+      }
+      const key = rowKeyFn(row);
+      if (key !== undefined) {
+        mergedRowByKey.set(key, row);
+      }
+    });
+    overlaySection.forEach((overlayRow) => {
+      if (!isRecord(overlayRow)) {
+        return;
+      }
+      const overlayRecord: Record<string, unknown> = overlayRow;
+      const key = rowKeyFn(overlayRecord);
+      const mergedRow = key !== undefined ? mergedRowByKey.get(key) : undefined;
+      if (!mergedRow) {
+        return;
+      }
+      (['teams', 'owners', 'attributes'] as const).forEach((field) => {
+        const value = overlayRecord[field];
+        if (Array.isArray(value) && value.length > 0) {
+          mergedRow[field] = cloneValue(value);
+        }
+      });
+    });
   });
 }
 
@@ -211,7 +231,7 @@ export async function pull(
         unionConsentSiteHostsIntoDomains(merged);
       }
       if (overlayInput) {
-        overlayConsentSiteLabels(merged, overlayInput);
+        applyOverlayLabels(merged, overlayInput);
       }
       const contents = restorePreservedParameters(
         serializeTranscendYaml(merged),

@@ -315,4 +315,56 @@ describe('inventory pull', () => {
     expect(context.stdout).toContain('new.example.com');
     expect(context.stdout).toContain('Nothing was written');
   });
+
+  it('--overlayFile carries labels onto data flow rows matched by value and type', async () => {
+    existsSync.mockImplementation((path) => path === FILE || path === OVERLAY_FILE);
+    readFileSync.mockImplementation((path) =>
+      path === OVERLAY_FILE
+        ? [
+            'data-flows:',
+            '  - value: cdn.example.com',
+            '    type: HOST',
+            '    teams:',
+            '      - platform',
+            '    owners: []',
+            '  - value: gone.example.com',
+            '    type: HOST',
+            '    owners:',
+            '      - ghost@example.com',
+            '',
+          ].join('\n')
+        : [
+            'data-flows:',
+            '  - value: cdn.example.com',
+            '    type: HOST',
+            '    trackingPurposes:',
+            '      - Analytics',
+            '    owners:',
+            '      - repo@example.com',
+            '',
+          ].join('\n'),
+    );
+    pullTranscendConfigurationMock.mockResolvedValue({
+      'data-flows': [{ value: 'cdn.example.com', type: 'HOST', trackingPurposes: ['Analytics'] }],
+    });
+    const context = buildContextForTest({ fs: testFs });
+
+    await pull.call(
+      context,
+      flags({
+        merge: true,
+        resources: [TranscendPullResource.DataFlows],
+        overlayFile: OVERLAY_FILE,
+      }),
+    );
+
+    const writtenContents = writeFileSync.mock.calls[0]?.[1] as string;
+    // Teams carry forward by data flow identity (value and type).
+    expect(writtenContents).toContain('- platform');
+    // Empty overlay owners count as unset, so the repo owner survives.
+    expect(writtenContents).toContain('repo@example.com');
+    // Overlay rows with no match in the merged file are ignored.
+    expect(writtenContents).not.toContain('gone.example.com');
+    expect(writtenContents).not.toContain('ghost@example.com');
+  });
 });

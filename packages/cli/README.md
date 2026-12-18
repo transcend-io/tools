@@ -3111,7 +3111,7 @@ This command can be helpful if you are looking to:
 - Copy your data into another instance
 - Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.
 
-With `--merge`, `<<parameters...>>` tokens in the existing file are preserved verbatim and the merged file is schema-checked before writing. When `consentSites` is among the pulled resources, every site host is unioned into `consent-manager.domains` (ports stripped). `--overlayFile` carries `teams`, `owners`, and `attributes` from a second file onto consent-site rows with the same host, for scheduled pulls that rebase an open pull request branch.
+With `--merge`, `<<parameters...>>` tokens in the existing file are preserved verbatim and the merged file is schema-checked before writing. When `consentSites` is among the pulled resources, every site host is unioned into `consent-manager.domains` (ports stripped). `--overlayFile` carries `teams`, `owners`, and `attributes` from a second file onto rows with the same identity in any section that has one, for scheduled pulls that rebase an open pull request branch.
 
 FLAGS
       --auth                       The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
@@ -3128,7 +3128,7 @@ FLAGS
      [--debug]                     Set to true to include debug logs while pulling the configuration                                                                                                                                                                                                                                                                                                                                                                                                                                          [default = false]
      [--dryRun]                    Show how the file would change without writing it                                                                                                                                                                                                                                                                                                                                                                                                                                                          [default = false]
      [--merge]                     Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies. `<<parameters...>>` tokens in the existing file are preserved and the merged result is schema-checked before writing. Pulling consentSites also unions site hosts into consent-manager.domains (ports stripped). [default = false]
-     [--overlayFile]               With --merge, carry consent-site teams, owners, and attributes from this second transcend.yml onto rows with the same host. Empty teams and owners lists in the overlay count as unset and change nothing.
+     [--overlayFile]               With --merge, carry teams, owners, and attributes from this second transcend.yml onto rows with the same identity, in any section that has one (consent sites by host, data flows by value and type, cookies by name, and so on). Empty label lists in the overlay count as unset and change nothing.
   -h  --help                       Print help information and exit
 ```
 
@@ -3335,7 +3335,7 @@ Note: This command will overwrite the existing transcend.yml file that you have 
 
 With `--merge`, the pull merges into the existing file instead of replacing it. Sections that were not pulled keep their values, repo rows keep their labels, `<<parameters...>>` tokens in the file are preserved verbatim, and the merged file is schema-checked before writing. When `consentSites` is pulled with `--merge`, every site host is also unioned into `consent-manager.domains` with its port stripped.
 
-`--overlayFile` (with `--merge`) carries `teams`, `owners`, and `attributes` from a second transcend.yml onto consent-site rows with the same host. Empty `teams` and `owners` lists in the overlay count as unset and change nothing. Overlay hosts that are no longer in the file are ignored.
+`--overlayFile` (with `--merge`) carries `teams`, `owners`, and `attributes` from a second transcend.yml onto rows with the same identity, in any section that has one (consent sites by host, data flows by value and type, cookies by name, and so on). Empty label lists in the overlay count as unset and change nothing. Overlay rows that are no longer in the file are ignored.
 
 ### `transcend inventory push`
 
