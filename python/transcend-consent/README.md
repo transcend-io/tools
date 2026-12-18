@@ -21,4 +21,8 @@ ok = is_consented(
 )
 ```
 
-Missing, unparseable, or unconfirmed cookies fail closed.
+Missing, unparseable, or unconfirmed cookies fail closed to `defaults`. Pass
+`max_age_ms` to treat a cookie whose `timestamp` is older than that as
+unconfirmed, and `on_decision` to log each gating decision locally. The
+callback receives a dict with `purpose`, `consented`, and `reason` keys and
+makes no network calls.
