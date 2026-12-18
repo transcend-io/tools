@@ -8,7 +8,6 @@ import type {
   PendingSafePreferenceUpdates,
   PendingWithConflictPreferenceUpdates,
 } from '../preference-management/codecs.js';
-import type { PreferenceTopic } from '../preference-management/fetchAllPreferenceTopics.js';
 import type { Purpose } from '../preference-management/fetchAllPurposes.js';
 import {
   getPreferenceIdentifiersFromRow,
@@ -16,6 +15,7 @@ import {
 } from '../preference-management/getPreferenceIdentifiersFromRow.js';
 import { getPreferenceMetadataFromRow } from '../preference-management/getPreferenceMetadataFromRow.js';
 import { getPreferenceUpdatesFromRow } from '../preference-management/getPreferenceUpdatesFromRow.js';
+import type { PreferenceTopic } from '../preference-management/types.js';
 
 export interface BuildPendingParams {
   /** Safe updates keyed by user/primaryKey */
