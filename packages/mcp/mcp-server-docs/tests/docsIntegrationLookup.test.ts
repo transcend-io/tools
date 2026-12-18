@@ -19,6 +19,7 @@ describe('getDocsTools', () => {
   it('registers docs_integration_lookup with auth required', () => {
     const tools = getDocsTools(buildMockClients() as never);
     expect(tools.map((tool) => tool.name)).toEqual([
+      'docs_faq_search',
       'docs_list',
       'docs_fetch',
       'docs_integration_lookup',
@@ -27,6 +28,7 @@ describe('getDocsTools', () => {
     expect(lookup?.requireAuth).toBe(true);
     expect(lookup?.readOnly).toBe(true);
     expect(tools.filter((tool) => tool.requireAuth === false).map((tool) => tool.name)).toEqual([
+      'docs_faq_search',
       'docs_list',
       'docs_fetch',
     ]);

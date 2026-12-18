@@ -18,14 +18,21 @@ const TEST_AUTH: AuthCredentials = { type: 'apiKey', apiKey: 'test-key' };
  *
  * `consent_list_roc_records` mirrors a REST endpoint whose `limit` is a
  * truncate (1–200, omit for full timeline) with no offset/cursor.
+ *
+ * `docs_faq_search` caps a short published FAQ index at 20 (default 5). Callers
+ * refine the query instead of paging, so its `limit` is also a truncate.
  */
-const NON_STANDARD_LIMIT_BOUND = new Set(['preferences_query', 'consent_list_roc_records']);
+const NON_STANDARD_LIMIT_BOUND = new Set([
+  'preferences_query',
+  'consent_list_roc_records',
+  'docs_faq_search',
+]);
 
 /**
  * Tools whose upstream API exposes `limit` as a single-shot cap, not a page
  * size with a continuation token.
  */
-const LIMIT_WITHOUT_CONTINUATION = new Set(['consent_list_roc_records']);
+const LIMIT_WITHOUT_CONTINUATION = new Set(['consent_list_roc_records', 'docs_faq_search']);
 
 interface JsonSchema {
   properties?: Record<string, { type?: string; minimum?: number; maximum?: number }>;
