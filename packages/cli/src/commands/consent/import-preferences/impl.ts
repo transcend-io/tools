@@ -4,6 +4,7 @@ import type { Readable } from 'node:stream';
 import {
   createSombraGotInstance,
   decodePreferenceImportConfig,
+  PreferenceImportValidationIssueCode,
   profilePreferenceCsvRows,
   validatePreferenceCsvRowsAgainstConfig,
   type PreferenceCsvProfile,
@@ -245,7 +246,7 @@ function recordHeaderOnlyIssues(
       recordIssue(acc, {
         rowNumber: 0,
         column,
-        code: 'missing-identifier',
+        code: PreferenceImportValidationIssueCode.MissingIdentifier,
         message: `Identifier column "${column}" is missing from the file header.`,
       });
     }
@@ -265,7 +266,7 @@ function recordHeaderOnlyIssues(
       recordIssue(acc, {
         rowNumber: 0,
         column,
-        code: 'missing-column',
+        code: PreferenceImportValidationIssueCode.MissingColumn,
         message: `Column "${column}" is mapped in the config but missing from the file header.`,
       });
     }
@@ -282,7 +283,7 @@ function recordHeaderOnlyIssues(
       recordIssue(acc, {
         rowNumber: 0,
         column: header,
-        code: 'unmapped-column',
+        code: PreferenceImportValidationIssueCode.UnmappedColumn,
         message: `Column "${header}" has no mapping in the config.`,
       });
     }

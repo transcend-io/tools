@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 
+import { PreferenceImportValidationIssueCode } from '@transcend-io/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildContextForTest } from '../../../../lib/tests/helpers/buildContextForTest.js';
@@ -198,6 +199,27 @@ describe('importPreferences', () => {
     expect(report.valid).toBe(false);
     expect(report.validation.issueCount).toBe(1);
     expect(report.validation.unmappedValues).toEqual([{ column: 'marketing_col', value: 'maybe' }]);
+  });
+
+  it('dry run with only a header reports missing and unmapped columns', async () => {
+    const { deps, fetchImpl, writes } = buildDeps({ csv: 'other_col\n' });
+
+    await expect(
+      importPreferences.call(ctx, { ...baseFlags, dryRun: true }, deps),
+    ).rejects.toMatchObject({ code: 2 });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    const report = JSON.parse([...writes.values()][0]!) as {
+      valid: boolean;
+      validation: { issueCount: number; byCode: Record<string, number> };
+    };
+    expect(report.valid).toBe(false);
+    expect(report.validation.issueCount).toBe(3);
+    expect(report.validation.byCode).toEqual({
+      [PreferenceImportValidationIssueCode.MissingIdentifier]: 1,
+      [PreferenceImportValidationIssueCode.MissingColumn]: 1,
+      [PreferenceImportValidationIssueCode.UnmappedColumn]: 1,
+    });
   });
 
   it('config file without skipWorkflowTriggers exits 2 before any network call', async () => {
