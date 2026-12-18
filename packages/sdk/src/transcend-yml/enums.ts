@@ -39,4 +39,5 @@ export enum TranscendPullResource {
   SystemDiscovery = 'systemDiscovery',
   PreferenceWorkflowConfigs = 'preferenceWorkflowConfigs',
   WorkflowConfigs = 'workflowConfigs',
+  WebAuditorTests = 'webAuditorTests',
 }
