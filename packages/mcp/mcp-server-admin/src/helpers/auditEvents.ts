@@ -1,4 +1,3 @@
-import type { AuditTrailProductScopeId } from '../__generated__/graphql.js';
 import type { AuditEventNode } from '../graphql.js';
 
 /** Per-value character cap for diff values in list mode. */
@@ -27,6 +26,25 @@ export const AUDIT_TRAIL_PRODUCT_IDS = [
 ] as const;
 
 export type AuditTrailProductId = (typeof AUDIT_TRAIL_PRODUCT_IDS)[number];
+
+/**
+ * GraphQL `AuditTrailProductScopeId` members from the committed
+ * `schema.graphql` snapshot. Defined locally rather than imported from
+ * `__generated__` because live staging does not expose the enum yet and
+ * the schema-drift check regenerates types from the live schema; the
+ * generated import would break that typecheck until the backend filters
+ * land. Switch to the generated type once staging carries the enum.
+ */
+export type AuditTrailProductScopeId =
+  | 'DATA_INVENTORY'
+  | 'CONSENT'
+  | 'PREFERENCES'
+  | 'DSR_WORKFLOWS'
+  | 'PRIVACY_CENTER'
+  | 'ASSESSMENTS'
+  | 'SOMBRA'
+  | 'DEVELOPER_TOOLS'
+  | 'ADMINISTRATION';
 
 /**
  * GraphQL enum members for each product scope ID. GraphQL names cannot
