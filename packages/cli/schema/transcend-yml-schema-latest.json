@@ -1539,6 +1539,215 @@
         ]
       }
     },
+    "web-auditor-tests": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["title", "url"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "string",
+                "enum": ["California", "Ireland"]
+              },
+              "device-type": {
+                "type": "string"
+              },
+              "color-scheme": {
+                "type": "string",
+                "enum": ["light", "dark"]
+              },
+              "use-gpc": {
+                "type": "boolean"
+              },
+              "browser-steps": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["action", "element"],
+                      "properties": {
+                        "action": {
+                          "const": "click"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "element", "text"],
+                      "properties": {
+                        "action": {
+                          "const": "type"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "element"],
+                      "properties": {
+                        "action": {
+                          "const": "hover"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "type"],
+                      "properties": {
+                        "action": {
+                          "const": "key"
+                        },
+                        "type": {
+                          "anyOf": [
+                            {
+                              "const": "Up"
+                            },
+                            {
+                              "const": "Down"
+                            },
+                            {
+                              "const": "Enter"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "url"],
+                      "properties": {
+                        "action": {
+                          "const": "navigate"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "x", "y"],
+                      "properties": {
+                        "action": {
+                          "const": "scroll"
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action"],
+                      "properties": {
+                        "action": {
+                          "const": "scrollRandomly"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "duration"],
+                      "properties": {
+                        "action": {
+                          "const": "sleep"
+                        },
+                        "duration": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "schedule": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": ["frequency-days"],
+                    "properties": {
+                      "frequency-days": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "start-at": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "assertions": {
+                "type": "object",
+                "properties": {
+                  "max-severity": {
+                    "type": "string",
+                    "enum": ["Informational", "Low", "Medium", "High", "Critical"]
+                  },
+                  "forbidden-finding-classes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "AirgapNotFound",
+                        "UnexpectedCookieStored",
+                        "UnexpectedDataFlow",
+                        "UnregulatedCookieStored",
+                        "UnregulatedNetworkRequestMade",
+                        "CookieMisclassified",
+                        "DataFlowMisclassified",
+                        "FacebookLDU",
+                        "GoogleRDP",
+                        "MicrosoftAdvertising",
+                        "PinterestAds",
+                        "TikTokPixel",
+                        "TwitterAds",
+                        "Other"
+                      ]
+                    }
+                  },
+                  "max-failed-findings": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
     "consent-manager": {
       "type": "object",
       "properties": {
@@ -9855,6 +10064,82 @@
           "type": "object",
           "properties": {
             "name": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "union-1adpo1m": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["buttonName"],
+          "properties": {
+            "buttonName": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["linkName"],
+          "properties": {
+            "linkName": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["randomLink"],
+          "properties": {
+            "randomLink": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["label"],
+          "properties": {
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["placeholder"],
+          "properties": {
+            "placeholder": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["altText"],
+          "properties": {
+            "altText": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["selector"],
+          "properties": {
+            "selector": {
               "type": "string"
             }
           }
