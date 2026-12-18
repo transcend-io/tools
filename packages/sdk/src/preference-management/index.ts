@@ -24,3 +24,7 @@ export * from './fetchAllPreferenceOptionValues.js';
 export * from './syncPreferenceOptionValues.js';
 export * from './syncPurposes.js';
 export * from './syncPreferenceTopics.js';
+export * from './preferenceImportConfig.js';
+export * from './profilePreferenceCsv.js';
+export * from './validatePreferenceCsvRows.js';
+export * from './splitPreferenceCsvIntoParts.js';
