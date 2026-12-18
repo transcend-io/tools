@@ -287,6 +287,8 @@ export const RESOURCE_DEFINITIONS: Record<PushResourceKey, ResourceDefinition> =
     nested: { attributes: ATTRIBUTES_LIST },
   }),
   'consent-sites': listOf('host', { nested: { attributes: ATTRIBUTES_LIST } }),
+  // Browser step order matters, so the steps list compares in order
+  'web-auditor-tests': listOf('title', { orderedFields: ['browser-steps'] }),
   'consent-manager': {
     kind: PreviewResourceKind.Singleton,
     // Pull returns these but push does not apply them. `version` is not pulled.

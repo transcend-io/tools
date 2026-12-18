@@ -134,6 +134,11 @@ export const CLI_SECTION_TOOLS: Record<TranscendPullResource, SectionTools> = {
     read: ['workflows_list'],
     write: ['workflows_update_config', 'workflows_write_configs'],
   },
+  // No dedicated Web Auditor tools yet. The generic config tools cover this section.
+  [TranscendPullResource.WebAuditorTests]: {
+    read: ['config_pull'],
+    write: ['config_push'],
+  },
 };
 
 /**
