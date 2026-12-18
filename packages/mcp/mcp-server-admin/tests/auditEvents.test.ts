@@ -251,3 +251,119 @@ describe('admin_list_audit_events', () => {
     expect(mockGraphql.listAuditEvents.mock.calls[0][0].includeTotal).toBe(true);
   });
 });
+
+describe('admin_get_audit_transaction', () => {
+  const mockGraphql = {
+    listAuditEvents: vi.fn(),
+  };
+
+  const getTool = () => {
+    const tools = getAdminTools({
+      rest: {} as never,
+      graphql: mockGraphql as never,
+      dashboardUrl: 'https://app.transcend.io',
+    });
+    return tools.find((t) => t.name === 'admin_get_audit_transaction')!;
+  };
+
+  beforeEach(() => {
+    mockGraphql.listAuditEvents.mockReset();
+  });
+
+  it('returns full before and after for every event in the transaction', async () => {
+    const transactionUuid = crypto.randomUUID();
+    mockGraphql.listAuditEvents.mockResolvedValue({
+      nodes: [
+        auditNode({
+          transactionUuid,
+          beforeState: JSON.stringify({ title: 'Before', untouched: 1 }),
+          afterState: JSON.stringify({ title: 'After', untouched: 1 }),
+        }),
+        auditNode({
+          id: 'event-2',
+          transactionUuid,
+          code: 'VENDOR',
+          vendorId: 'vendor-1',
+          beforeState: JSON.stringify({ title: 'Old vendor' }),
+          afterState: JSON.stringify({ title: 'New vendor' }),
+        }),
+      ],
+      pageInfo: { endCursor: null, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    const result = (await getTool().handler({ transactionUuid })) as {
+      transactionUuid: string;
+      events: Array<{
+        code: string;
+        before: unknown;
+        after: unknown;
+        changes: Array<{ field: string; before: unknown; after: unknown }>;
+      }>;
+      dashboardUrl: string;
+    };
+
+    expect(mockGraphql.listAuditEvents).toHaveBeenCalledWith({
+      first: 100,
+      filterBy: { transactionUuids: [transactionUuid] },
+    });
+    expect(result.transactionUuid).toBe(transactionUuid);
+    expect(result.events).toHaveLength(2);
+    expect(result.events[0].before).toEqual({ title: 'Before', untouched: 1 });
+    expect(result.events[0].after).toEqual({ title: 'After', untouched: 1 });
+    expect(result.events[0].changes).toEqual([
+      { field: 'title', before: 'Before', after: 'After', truncated: false },
+    ]);
+    const url = new URL(result.dashboardUrl);
+    expect(url.searchParams.get('product')).toBeNull();
+    expect(JSON.parse(url.searchParams.get('filters')!)).toEqual({
+      transactionUuids: [transactionUuid],
+    });
+  });
+
+  it('replaces custom function code JWTs and never emits saaSContext', async () => {
+    const transactionUuid = crypto.randomUUID();
+    mockGraphql.listAuditEvents.mockResolvedValue({
+      nodes: [
+        auditNode({
+          transactionUuid,
+          code: 'CUSTOM_FUNCTION_CODE',
+          customFunctionId: 'fn-1',
+          beforeState: JSON.stringify({ code: JWT, saaSContext: { secret: 'hidden' } }),
+          afterState: JSON.stringify({ code: JWT }),
+          additionalContext: JSON.stringify({ sombraId: 'sombra-9', saaSContext: 'hidden' }),
+        }),
+      ],
+      pageInfo: { endCursor: null, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    const result = (await getTool().handler({ transactionUuid })) as {
+      events: Array<{ before: unknown; after: unknown }>;
+    };
+    const serialized = JSON.stringify(result);
+
+    expect(serialized).not.toContain(JWT);
+    expect(serialized).not.toContain('saaSContext');
+    expect(serialized).not.toContain('hidden');
+    expect(result.events[0].before).toEqual({ codeChanged: true, sombraId: 'sombra-9' });
+    expect(result.events[0].after).toEqual({ codeChanged: true, sombraId: 'sombra-9' });
+  });
+
+  it('returns a clear not-found payload when the transaction has no events', async () => {
+    const transactionUuid = crypto.randomUUID();
+    mockGraphql.listAuditEvents.mockResolvedValue({
+      nodes: [],
+      pageInfo: { endCursor: null, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    const result = await getTool().handler({ transactionUuid });
+
+    expect(result).toMatchObject({
+      transactionUuid,
+      events: [],
+      truncatedResponse: false,
+    });
+    expect((result as { dashboardUrl: string }).dashboardUrl).toContain(
+      '/admin/audit-trail?filters=',
+    );
+  });
+});

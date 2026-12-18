@@ -115,6 +115,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `admin_write_action_item_collections` — Create or update action item collections by title
 - `admin_write_teams` — Create or update teams (asks for confirmation)
 - `admin_list_audit_events` — List configuration audit trail events grouped by transaction
+- `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 Privacy center configuration, intl messages, and privacy-center policies are on [`@transcend-io/mcp-server-privacy-center`](../mcp-server-privacy-center/README.md).
 
