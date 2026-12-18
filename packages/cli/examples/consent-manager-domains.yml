@@ -65,6 +65,8 @@ consent-manager:
         - es-ES
         - sv-SE
       browserTimeZones: []
+      loadOptions:
+        privacyPolicy: https://example.com/eu-privacy-policy
     - name: CPA
       displayName: CPA
       regions:

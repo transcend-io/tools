@@ -516,6 +516,11 @@ export async function pullTranscendConfiguration(
         browserLanguages: experience.browserLanguages,
         browserTimeZones: experience.browserTimeZones,
         consentUiVariantSlug: experience.consentUiVariant?.slug,
+        // Omit when empty so experiences without load options stay unchanged in yaml
+        loadOptions:
+          experience.loadOptions.length > 0
+            ? Object.fromEntries(experience.loadOptions.map(({ name, value }) => [name, value]))
+            : undefined,
       })),
       consentVariants: consentVariants.map(
         (variant): ConsentVariantInput => ({

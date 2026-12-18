@@ -11253,6 +11253,7 @@ type CreateEnricherPayload {
 type CreateExperiencePayload {
   clientMutationId: String
   experience: Experience!
+  loadOptionWarnings: [ExperienceLoadOptionWarning!]!
 }
 
 input CreateExperienceInput {
@@ -11271,6 +11272,7 @@ input CreateExperienceInput {
   consentExpiry: Int
   onConsentExpiry: OnConsentExpiry
   consentValidAfter: Date
+  loadOptions: [ExperienceLoadOptionInput!]
   isActive: Boolean
   consentUiVariantId: ID
   autoPrompt: Boolean
@@ -14991,9 +14993,25 @@ type Experience {
   consentExpiry: Int!
   onConsentExpiry: OnConsentExpiry!
   consentValidAfter: Date
+  loadOptions: [ExperienceLoadOption!]!
   isActive: Boolean!
   consentUiVariant: ConsentUiVariantPreview
   autoPrompt: Boolean!
+}
+
+type ExperienceLoadOption {
+  name: String!
+  value: String!
+}
+
+input ExperienceLoadOptionInput {
+  name: String!
+  value: String!
+}
+
+type ExperienceLoadOptionWarning {
+  name: String!
+  message: String!
 }
 
 input ExperienceFiltersInput {
@@ -23000,6 +23018,7 @@ input UpdateEnricherInWorkflowConfigInput {
 type UpdateExperiencePayload {
   clientMutationId: String
   experience: Experience!
+  loadOptionWarnings: [ExperienceLoadOptionWarning!]!
 }
 
 input UpdateExperienceInput {
@@ -23018,6 +23037,7 @@ input UpdateExperienceInput {
   consentExpiry: Int
   onConsentExpiry: OnConsentExpiry
   consentValidAfter: Date
+  loadOptions: [ExperienceLoadOptionInput!]
   isActive: Boolean
   consentUiVariantId: ID
   autoPrompt: Boolean
