@@ -7,6 +7,7 @@ const TYPESCRIPT_API = 'npm:@typescript/typescript6@6.0.2';
 const TYPESCRIPT_API_CONSUMERS = new Set([
   '@pulumi/pulumi',
   'cosmiconfig',
+  // TODO(LAK-66402): Drop these two once tsdown supports TypeScript 7.
   'rolldown-plugin-dts',
   'tsdown',
 ]);
