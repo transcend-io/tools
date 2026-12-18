@@ -2061,6 +2061,29 @@ enum TrackerOverrideModule {
   YouTubePrivacyEnhancedMode
 }
 
+enum USStateIABSignal {
+  GPP_USCA
+  GPP_USVA
+  GPP_USCO
+  GPP_USUT
+  GPP_USCT
+  GPP_USFL
+  GPP_USMT
+  GPP_USOR
+  GPP_USTX
+  GPP_USDE
+  GPP_USIA
+  GPP_USNE
+  GPP_USNH
+  GPP_USNJ
+  GPP_USTN
+  GPP_USMN
+  GPP_USMD
+  GPP_USIN
+  GPP_USKY
+  GPP_USRI
+}
+
 enum AssessmentQuestionCommentType {
   INTERNAL
   RESPONDENT
@@ -5584,6 +5607,7 @@ type Query {
   consentManagerConfigurationJson(id: ID!): ConsentManagerConfigurationJsonPayload!
   consentManagerTheme(input: AirgapBundleInput!): ConsentManagerThemePayload!
   consentManagerUIs(first: Int, offset: Int = 0, last: Int): ConsentManagerUIsPayload!
+  consentManagerUnpublishedChanges(id: ID!): ConsentManagerUnpublishedChangesPayload!
   consentPartitions(first: Int, offset: Int = 0, last: Int, filterBy: ConsentPartitionFiltersInput): ConsentPartitionsPayload!
   consentSdks(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: ConsentSdkFiltersInput): ConsentSdksPayload!
   consentServices(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentServicesInput): ConsentServicesPayload!
@@ -6155,6 +6179,7 @@ type Mutation {
   updateAction(input: UpdateActionInput!): UpdateActionPayload!
   updateActionItemCollection(input: UpdateActionItemCollectionInput!): UpdateActionItemCollectionPayload!
   updateActionItems(input: UpdateActionItemsInput!): UpdateActionItemsPayload!
+  updateAirgapPrefixModuleOnAirgapBundle(input: UpdateAirgapPrefixModuleOnAirgapBundleInput!): UpdateAirgapPrefixModuleOnAirgapBundlePayload!
   updateAiSetting(input: UpdateAiSettingInput!): UpdateAiSettingPayload!
   updateApiKey(input: UpdateApiKeyInput!): UpdateApiKeyPayload!
   updateAssessmentEmailSet(input: UpdateAssessmentEmailSetInput!): UpdateAssessmentEmailSetPayload!
@@ -6898,6 +6923,7 @@ input AirgapBundleVersionsInput {
   isTest: Boolean!
   cdn: AirgapCdn
   airgapNamespace: String
+  requireCoreModule: Boolean
 }
 
 type AirgapCookieOrDataFlowPreview {
@@ -8346,6 +8372,8 @@ input AuditEventFiltersInput {
   createdAtBefore: Date
   createdAtAfter: Date
   filterMessageProperties: [MessageProperties!]
+  text: String
+  textCodes: [AuditEventCode!]
 }
 
 type AuditEventPreviewRaw {
@@ -10034,6 +10062,17 @@ type ConsentManagerUIsPayload {
   clientMutationId: String
   nodes: [ConsentManagerUI!]!
   totalCount: Int!
+}
+
+type ConsentManagerUnpublishedChangesPayload {
+  clientMutationId: String
+  consentManagerUnpublishedChanges: ConsentManagerUnpublishedChanges!
+}
+
+type ConsentManagerUnpublishedChanges {
+  id: ID!
+  production: Boolean!
+  test: Boolean!
 }
 
 type ConsentPartition {
@@ -22101,6 +22140,11 @@ input UpdateActionItemsRollupInput {
   assigneesUserIds: [ID!]
   resolved: Boolean
   isAggregate: Boolean
+}
+
+type UpdateAirgapPrefixModuleOnAirgapBundlePayload {
+  clientMutationId: String
+  airgapBundleAirgapPrefixModule: AirgapBundleAirgapPrefixModule!
 }
 
 input UpdateAirgapPrefixModuleOnAirgapBundleInput {
