@@ -66,7 +66,7 @@ describe('ToolRegistry', () => {
       .map((tool) => tool.name)
       .sort();
 
-    expect(withCursor).toEqual(['dsr_list', 'preferences_query']);
+    expect(withCursor).toEqual(['admin_list_audit_events', 'dsr_list', 'preferences_query']);
   });
 
   it('ToolRegistry registers all tools with correct count', () => {

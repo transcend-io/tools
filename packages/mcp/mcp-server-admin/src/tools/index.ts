@@ -5,6 +5,7 @@ import { createAdminGetOrganizationTool } from './admin_get_organization.js';
 import { createAdminListActionItemCollectionsTool } from './admin_list_action_item_collections.js';
 import { createAdminListActionItemsTool } from './admin_list_action_items.js';
 import { createAdminListApiKeysTool } from './admin_list_api_keys.js';
+import { createAdminListAuditEventsTool } from './admin_list_audit_events.js';
 import { createAdminListScopesTool } from './admin_list_scopes.js';
 import { createAdminListTeamsTool } from './admin_list_teams.js';
 import { createAdminListUsersTool } from './admin_list_users.js';
@@ -27,5 +28,6 @@ export function getAdminTools(clients: ToolClients): ToolDefinition[] {
     createAdminWriteActionItemCollectionsTool(clients),
     createAdminWriteTeamsTool(clients),
     createAdminTestConnectionTool(clients),
+    createAdminListAuditEventsTool(clients),
   ];
 }

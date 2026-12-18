@@ -25,6 +25,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageAccessControl,
     ScopeName.ViewAllActionItems,
     ScopeName.ManageAllActionItems,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Assessment]: [
     ScopeName.ViewAssessments,

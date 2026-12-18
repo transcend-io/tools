@@ -8299,8 +8299,22 @@ type AttributeVendorResource implements AttributeResourceInterface {
   saaSVendor: SaaSVendorPreview
 }
 
+enum AuditTrailProductScopeId {
+  DATA_INVENTORY
+  CONSENT
+  PREFERENCES
+  DSR_WORKFLOWS
+  PRIVACY_CENTER
+  ASSESSMENTS
+  SOMBRA
+  DEVELOPER_TOOLS
+  ADMINISTRATION
+}
+
 input AuditEventFiltersInput {
   codes: [AuditEventCode!]
+  productScopes: [AuditTrailProductScopeId!]
+  transactionUuids: [String!]
   actorUserIds: [ID!]
   actorApiKeyIds: [ID!]
   isAutomated: Boolean
