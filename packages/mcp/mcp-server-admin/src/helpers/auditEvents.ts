@@ -1,3 +1,10 @@
+import {
+  AUDIT_TRAIL_PRODUCT_SCOPE_ID_BY_GRAPHQL_SCOPE,
+  AuditEventCode,
+  type AuditTrailProductScopeId,
+  type AuditTrailProductScopeIdGraphQL,
+} from '@transcend-io/privacy-types';
+
 import type { AuditEventNode } from '../graphql.js';
 
 /** Per-value character cap for diff values in list mode. */
@@ -12,56 +19,19 @@ export const MAX_AUDIT_RESPONSE_CHARS = 100_000;
 /** Days in the default lookback window when no resource or date filter is set. */
 export const DEFAULT_AUDIT_WINDOW_DAYS = 30;
 
-/** Hyphenated audit trail product scope IDs, as used in the dashboard URL. */
-export const AUDIT_TRAIL_PRODUCT_IDS = [
-  'data-inventory',
-  'consent',
-  'preferences',
-  'dsr-workflows',
-  'privacy-center',
-  'assessments',
-  'sombra',
-  'developer-tools',
-  'administration',
-] as const;
-
-export type AuditTrailProductId = (typeof AUDIT_TRAIL_PRODUCT_IDS)[number];
-
 /**
- * GraphQL `AuditTrailProductScopeId` members from the committed
- * `schema.graphql` snapshot. Defined locally rather than imported from
- * `__generated__` because live staging does not expose the enum yet and
- * the schema-drift check regenerates types from the live schema; the
- * generated import would break that typecheck until the backend filters
- * land. Switch to the generated type once staging carries the enum.
+ * GraphQL product scope value for each slug ID. GraphQL names cannot contain
+ * hyphens, so callers send this inverted map instead of the slug.
  */
-export type AuditTrailProductScopeId =
-  | 'DATA_INVENTORY'
-  | 'CONSENT'
-  | 'PREFERENCES'
-  | 'DSR_WORKFLOWS'
-  | 'PRIVACY_CENTER'
-  | 'ASSESSMENTS'
-  | 'SOMBRA'
-  | 'DEVELOPER_TOOLS'
-  | 'ADMINISTRATION';
-
-/**
- * GraphQL enum members for each product scope ID. GraphQL names cannot
- * contain hyphens, so the schema-graphql snapshot uses screaming-snake
- * members that the backend maps back to the hyphenated scope IDs.
- */
-export const PRODUCT_SCOPE_GRAPHQL_VALUES: Record<AuditTrailProductId, AuditTrailProductScopeId> = {
-  'data-inventory': 'DATA_INVENTORY',
-  consent: 'CONSENT',
-  preferences: 'PREFERENCES',
-  'dsr-workflows': 'DSR_WORKFLOWS',
-  'privacy-center': 'PRIVACY_CENTER',
-  assessments: 'ASSESSMENTS',
-  sombra: 'SOMBRA',
-  'developer-tools': 'DEVELOPER_TOOLS',
-  administration: 'ADMINISTRATION',
-};
+export const AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG: Record<
+  AuditTrailProductScopeId,
+  AuditTrailProductScopeIdGraphQL
+> = Object.fromEntries(
+  Object.entries(AUDIT_TRAIL_PRODUCT_SCOPE_ID_BY_GRAPHQL_SCOPE).map(([graphqlValue, slug]) => [
+    slug,
+    graphqlValue,
+  ]),
+) as Record<AuditTrailProductScopeId, AuditTrailProductScopeIdGraphQL>;
 
 /** One changed top-level field between before and after state. */
 export interface AuditEventChange {
@@ -222,7 +192,7 @@ function readStringField(value: unknown, field: string): string | undefined {
 
 /** Whether an event code is a custom function code change. */
 function isCustomFunctionCodeEvent(code: string): boolean {
-  return code === 'CUSTOM_FUNCTION_CODE' || code === 'CustomFunctionCode';
+  return code === AuditEventCode.CustomFunctionCode;
 }
 
 /** Prepare parsed before and after values for one event. */

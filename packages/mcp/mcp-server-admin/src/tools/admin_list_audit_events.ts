@@ -4,22 +4,17 @@ import {
   z,
   type ToolClients,
 } from '@transcend-io/mcp-server-base';
+import { AuditEventCode, AuditTrailProductScopeId } from '@transcend-io/privacy-types';
+import { getValues } from '@transcend-io/type-utils';
 
-import type { AuditEventCode, AuditEventFiltersInput } from '../__generated__/graphql.js';
+import type { AuditEventFiltersInput } from '../__generated__/graphql.js';
 import type { AdminMixin } from '../graphql.js';
-import { AUDIT_EVENT_CODES, AUDIT_EVENT_CODE_SET } from '../helpers/auditEventCodes.js';
 import {
-  AUDIT_TRAIL_PRODUCT_IDS,
+  AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG,
   buildAuditTrailDashboardUrl,
   defaultAuditWindowStart,
   groupAuditEvents,
-  PRODUCT_SCOPE_GRAPHQL_VALUES,
-  type AuditTrailProductId,
 } from '../helpers/auditEvents.js';
-
-const auditEventCodeString = z.string().refine((value) => AUDIT_EVENT_CODE_SET.has(value), {
-  message: `Unknown audit event code. Valid values include ${AUDIT_EVENT_CODES.slice(0, 5).join(', ')}, and every AuditEventCode in the schema.`,
-});
 
 export const ListAuditEventsSchema = CursorPaginationSchema.extend({
   limit: z.coerce
@@ -29,13 +24,17 @@ export const ListAuditEventsSchema = CursorPaginationSchema.extend({
     .max(100)
     .optional()
     .default(25)
-    .describe('Transactions to return per page (1-100, default 25).'),
+    .describe(
+      'Transactions to return per page (1-100, default 25). The backend paginates by transaction, ' +
+        'so a transaction never splits across pages, but one page can hold many events. ' +
+        'If truncatedResponse is true, lower limit and retry the same page.',
+    ),
   product: z
-    .enum(['all', ...AUDIT_TRAIL_PRODUCT_IDS])
+    .enum(['all', ...getValues(AuditTrailProductScopeId)])
     .optional()
     .describe('Product scope id, or all for every product.'),
   eventTypes: z
-    .array(auditEventCodeString)
+    .array(z.nativeEnum(AuditEventCode))
     .optional()
     .describe('AuditEventCode values to include, e.g. DATA_SILO.'),
   actorUserIds: z.array(z.string()).optional().describe('Only these acting user UUIDs.'),
@@ -121,9 +120,9 @@ export function createAdminListAuditEventsTool(clients: ToolClients) {
         createdAtAfter ?? (hasResourceFilter ? undefined : defaultAuditWindowStart(new Date()));
       const filterBy: AuditEventFiltersInput = {
         ...(product && product !== 'all'
-          ? { productScopes: [PRODUCT_SCOPE_GRAPHQL_VALUES[product as AuditTrailProductId]] }
+          ? { productScopes: [AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG[product]] }
           : {}),
-        ...(eventTypes?.length ? { codes: eventTypes as AuditEventCode[] } : {}),
+        ...(eventTypes?.length ? { codes: eventTypes } : {}),
         ...(actorUserIds?.length ? { actorUserIds } : {}),
         ...(actorApiKeyIds?.length ? { actorApiKeyIds } : {}),
         ...(typeof isAutomated === 'boolean' ? { isAutomated } : {}),
@@ -152,10 +151,18 @@ export function createAdminListAuditEventsTool(clients: ToolClients) {
       return {
         transactions,
         pageInfo: {
-          endCursor: result.pageInfo.endCursor ?? null,
+          // A truncated page dropped transactions past the byte budget. The
+          // backend cursor points past them, so following it would skip them.
+          endCursor: truncatedResponse ? null : (result.pageInfo.endCursor ?? null),
           hasNextPage: result.pageInfo.hasNextPage,
         },
         truncatedResponse,
+        ...(truncatedResponse
+          ? {
+              pageRetryHint:
+                'Lower limit and retry this page from the same cursor to fetch the omitted transactions.',
+            }
+          : {}),
         dashboardUrl: buildAuditTrailDashboardUrl({
           dashboardUrl: clients.dashboardUrl,
           product,
