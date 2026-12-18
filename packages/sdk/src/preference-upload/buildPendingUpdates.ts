@@ -1,19 +1,21 @@
-import {
-  getPreferenceIdentifiersFromRow,
-  getPreferenceMetadataFromRow,
-  getPreferenceUpdatesFromRow,
-  NONE_PREFERENCE_MAP,
-  type ColumnIdentifierMap,
-  type ColumnMetadataMap,
-  type ColumnPurposeMap,
-  type PendingSafePreferenceUpdates,
-  type PendingWithConflictPreferenceUpdates,
-  type PreferenceTopic,
-} from '@transcend-io/preference-upload-core';
 import { MAX_SOURCE_SYSTEM_LENGTH, type PreferenceUpdateItem } from '@transcend-io/privacy-types';
 
 import type { FormattedAttribute } from '../dsr-automation/formatAttributeValues.js';
+import type {
+  ColumnIdentifierMap,
+  ColumnMetadataMap,
+  ColumnPurposeMap,
+  PendingSafePreferenceUpdates,
+  PendingWithConflictPreferenceUpdates,
+} from '../preference-management/codecs.js';
 import type { Purpose } from '../preference-management/fetchAllPurposes.js';
+import {
+  getPreferenceIdentifiersFromRow,
+  NONE_PREFERENCE_MAP,
+} from '../preference-management/getPreferenceIdentifiersFromRow.js';
+import { getPreferenceMetadataFromRow } from '../preference-management/getPreferenceMetadataFromRow.js';
+import { getPreferenceUpdatesFromRow } from '../preference-management/getPreferenceUpdatesFromRow.js';
+import type { PreferenceTopic } from '../preference-management/types.js';
 
 export interface BuildPendingParams {
   /** Safe updates keyed by user/primaryKey */

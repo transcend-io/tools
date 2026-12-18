@@ -1,6 +1,5 @@
+import { buildConsentChunks, type PreferencesQueryFilter } from '@transcend-io/sdk';
 import { describe, it, expect } from 'vitest';
-
-import { buildConsentChunks, type PreferencesQueryFilter } from '../index.js';
 
 const d = (iso: string): Date => new Date(iso);
 
@@ -35,9 +34,9 @@ describe('buildConsentChunks', () => {
 
       expect(chunks).toHaveLength(3);
 
-      expect(tsRange(chunks[0]!)).toEqual(['2025-01-01T10:15:00.000Z', '2025-01-01T12:14:59.999Z']);
-      expect(tsRange(chunks[1]!)).toEqual(['2025-01-01T12:15:00.000Z', '2025-01-01T14:14:59.999Z']);
-      expect(tsRange(chunks[2]!)).toEqual(['2025-01-01T14:15:00.000Z', '2025-01-01T16:14:59.999Z']);
+      expect(tsRange(chunks[0])).toEqual(['2025-01-01T10:15:00.000Z', '2025-01-01T12:14:59.999Z']);
+      expect(tsRange(chunks[1])).toEqual(['2025-01-01T12:15:00.000Z', '2025-01-01T14:14:59.999Z']);
+      expect(tsRange(chunks[2])).toEqual(['2025-01-01T14:15:00.000Z', '2025-01-01T16:14:59.999Z']);
     },
   );
 
@@ -49,9 +48,9 @@ describe('buildConsentChunks', () => {
     // Start snaps to 10:05; end is exclusive 10:20 → inclusive 10:19:59.999
     // With a 5-minute minimum, expect three 5-minute chunks covering [10:05, 10:20)
     expect(chunks).toHaveLength(3);
-    expect(tsRange(chunks[0]!)).toEqual(['2025-01-01T10:05:00.000Z', '2025-01-01T10:09:59.999Z']);
-    expect(tsRange(chunks[1]!)).toEqual(['2025-01-01T10:10:00.000Z', '2025-01-01T10:14:59.999Z']);
-    expect(tsRange(chunks[2]!)).toEqual(['2025-01-01T10:15:00.000Z', '2025-01-01T10:19:59.999Z']);
+    expect(tsRange(chunks[0])).toEqual(['2025-01-01T10:05:00.000Z', '2025-01-01T10:09:59.999Z']);
+    expect(tsRange(chunks[1])).toEqual(['2025-01-01T10:10:00.000Z', '2025-01-01T10:14:59.999Z']);
+    expect(tsRange(chunks[2])).toEqual(['2025-01-01T10:15:00.000Z', '2025-01-01T10:19:59.999Z']);
   });
 
   it('produces system.updated* fields with fixed steps and a short tail (updated mode)', () => {
@@ -63,11 +62,11 @@ describe('buildConsentChunks', () => {
 
     expect(chunks).toHaveLength(5);
 
-    expect(updRange(chunks[0]!)).toEqual(['2025-02-01T01:20:00.000Z', '2025-02-01T02:19:59.999Z']);
-    expect(updRange(chunks[1]!)).toEqual(['2025-02-01T02:20:00.000Z', '2025-02-01T03:19:59.999Z']);
-    expect(updRange(chunks[2]!)).toEqual(['2025-02-01T03:20:00.000Z', '2025-02-01T04:19:59.999Z']);
-    expect(updRange(chunks[3]!)).toEqual(['2025-02-01T04:20:00.000Z', '2025-02-01T05:19:59.999Z']);
-    expect(updRange(chunks[4]!)).toEqual(['2025-02-01T05:20:00.000Z', '2025-02-01T05:23:44.999Z']);
+    expect(updRange(chunks[0])).toEqual(['2025-02-01T01:20:00.000Z', '2025-02-01T02:19:59.999Z']);
+    expect(updRange(chunks[1])).toEqual(['2025-02-01T02:20:00.000Z', '2025-02-01T03:19:59.999Z']);
+    expect(updRange(chunks[2])).toEqual(['2025-02-01T03:20:00.000Z', '2025-02-01T04:19:59.999Z']);
+    expect(updRange(chunks[3])).toEqual(['2025-02-01T04:20:00.000Z', '2025-02-01T05:19:59.999Z']);
+    expect(updRange(chunks[4])).toEqual(['2025-02-01T05:20:00.000Z', '2025-02-01T05:23:44.999Z']);
   });
 
   it('caps the number of chunks by increasing chunk size when maxChunks is small', () => {
@@ -77,7 +76,7 @@ describe('buildConsentChunks', () => {
     const chunks = buildConsentChunks('timestamp', lower, upper, 2);
 
     expect(chunks).toHaveLength(2);
-    expect(tsRange(chunks[0]!)).toEqual(['2025-03-10T00:00:00.000Z', '2025-03-10T04:59:59.999Z']);
-    expect(tsRange(chunks[1]!)).toEqual(['2025-03-10T05:00:00.000Z', '2025-03-10T09:59:59.999Z']);
+    expect(tsRange(chunks[0])).toEqual(['2025-03-10T00:00:00.000Z', '2025-03-10T04:59:59.999Z']);
+    expect(tsRange(chunks[1])).toEqual(['2025-03-10T05:00:00.000Z', '2025-03-10T09:59:59.999Z']);
   });
 });

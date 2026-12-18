@@ -1,6 +1,5 @@
+import { type ColumnMetadataMap, getPreferenceMetadataFromRow } from '@transcend-io/sdk';
 import { describe, it, expect } from 'vitest';
-
-import { type ColumnMetadataMap, getPreferenceMetadataFromRow } from '../index.js';
 
 describe('getPreferenceMetadataFromRow', () => {
   const columnToMetadata: ColumnMetadataMap = {

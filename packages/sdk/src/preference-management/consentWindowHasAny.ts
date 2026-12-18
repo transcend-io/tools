@@ -1,14 +1,10 @@
-import {
-  ConsentPreferenceResponse,
-  type PreferencesQueryFilter,
-  type ChunkMode,
-} from '@transcend-io/preference-upload-core';
 import { decodeCodec } from '@transcend-io/type-utils';
 import type { Logger } from '@transcend-io/utils';
 import type { Got } from 'got';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import { withTransientRetry } from '../api/withTransientRetry.js';
+import { ConsentPreferenceResponse, type PreferencesQueryFilter, type ChunkMode } from './types.js';
 
 /**
  * Probe window: does it contain any records? Uses the given mode.

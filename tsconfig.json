@@ -23,7 +23,6 @@
     { "path": "./packages/mcp/mcp-server-privacy-center" },
     { "path": "./packages/mcp/mcp-server-workflows" },
     { "path": "./packages/privacy-types" },
-    { "path": "./packages/preference-upload-core" },
     { "path": "./packages/pulumi-transcend" },
     { "path": "./packages/sdk" },
     { "path": "./packages/secret-value" },

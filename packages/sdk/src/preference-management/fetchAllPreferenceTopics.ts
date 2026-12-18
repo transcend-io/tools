@@ -1,9 +1,9 @@
-import type { PreferenceTopic } from '@transcend-io/preference-upload-core';
 import type { Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
 import { PREFERENCE_TOPICS } from './gqls/preferenceTopic.js';
+import type { PreferenceTopic } from './types.js';
 
 const PAGE_SIZE = 20;
 

@@ -1,4 +1,4 @@
-import type { ChunkMode, PreferencesQueryFilter } from '@transcend-io/preference-upload-core';
+import type { ChunkMode, PreferencesQueryFilter } from './types.js';
 
 /**
  * Decide which dimension to chunk on: 'timestamp' if timestamps provided, otherwise 'updated'

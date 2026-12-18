@@ -1,9 +1,9 @@
-import { type PreferenceOptionValueInput } from '@transcend-io/preference-upload-core';
 import { mapSeries, type Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 import { chunk, keyBy } from 'lodash-es';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
+import { type PreferenceOptionValueInput } from './codecs.js';
 import {
   fetchAllPreferenceOptionValues,
   type PreferenceOptionValue,

@@ -1,16 +1,13 @@
-import {
-  getComparisonTimeForRecord,
-  type ChunkMode,
-  type PreferencesQueryFilter,
-} from '@transcend-io/preference-upload-core';
 import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import { startOfUtcDay, DAY_MS, type Logger } from '@transcend-io/utils';
 /* eslint-disable max-lines */
 import type { Got } from 'got';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
+import { getComparisonTimeForRecord } from './getComparisonTimeForRecord.js';
 import { iterateConsentPages } from './iterateConsentPages.js';
 import { pickConsentChunkMode } from './pickConsentChunkMode.js';
+import { type ChunkMode, type PreferencesQueryFilter } from './types.js';
 
 /**
  * Get after/before bounds from filter for the given mode

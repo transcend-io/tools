@@ -1,14 +1,14 @@
 import { KnownDefaultPurpose, type UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
-import { type PurposeInput } from '@transcend-io/preference-upload-core';
 import { type Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 import { keyBy } from 'lodash-es';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
+import { type PurposeInput } from './codecs.js';
 import { fetchAllPurposes, type Purpose } from './fetchAllPurposes.js';
 import { CREATE_PURPOSE, UPDATE_PURPOSE } from './gqls/purpose.js';
 
-export type { PurposeInput } from '@transcend-io/preference-upload-core';
+export type { PurposeInput } from './codecs.js';
 
 export interface SyncPurposesResult {
   /** Whether every purpose synced without error */
