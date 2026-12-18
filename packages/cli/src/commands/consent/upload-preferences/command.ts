@@ -49,8 +49,7 @@ export const uploadPreferencesCommand = buildCommand({
       receiptFileDir: {
         kind: 'parsed',
         parse: String,
-        brief:
-          'Directory path where the response receipts should be saved. Defaults to <directory>/../receipts',
+        brief: 'Directory path where the response receipts should be saved. Defaults to ./receipts',
         optional: true,
       },
       schemaFilePath: {
@@ -76,6 +75,21 @@ export const uploadPreferencesCommand = buildCommand({
         brief:
           'Whether to skip uploading of any records where the preference store and file have a hard conflict',
         default: false,
+      },
+      sourceSystem: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'Label stamped as sourceSystem on every purpose entry (max 128 chars). ' +
+          'When not set, the server stamps its default UNKNOWN label.',
+        optional: true,
+      },
+      mergeRecordsOnConflict: {
+        kind: 'boolean',
+        brief:
+          'Whether to merge records when an identifier already belongs to an existing record. ' +
+          'When not set, the server default (true) applies.',
+        optional: true,
       },
       isSilent: {
         kind: 'boolean',

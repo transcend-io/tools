@@ -6,7 +6,21 @@ import { chunk } from 'lodash-es';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import { withTransientRetry } from '../api/withTransientRetry.js';
-import { ConsentPreferenceResponse, type PreferenceUploadProgress } from './types.js';
+import { ConsentPreferenceResponse } from './types.js';
+
+/** Identifier input for preference store query */
+export type PreferenceStoreIdentifier = {
+  /** The value of the identifier */
+  value: string;
+  /** The name of the identifier (for example email). Optional for backward compatibility */
+  name?: string;
+};
+
+function toQueryIdentifiers(
+  group: PreferenceStoreIdentifier[],
+): { value: string; name?: string }[] {
+  return group.map(({ value, name }) => (name ? { value, name } : { value }));
+}
 
 /**
  * Grab the current consent preference values for a list of identifiers.
@@ -24,31 +38,26 @@ export async function getPreferencesForIdentifiers(
   {
     identifiers,
     partitionKey,
-    onProgress,
-    logInterval = 10000,
     skipLogging = false,
+    logInterval = 10000,
     concurrency = 40,
     logger = NOOP_LOGGER,
+    onProgress,
   }: {
     /** The list of identifiers to look up */
-    identifiers: {
-      /** The value of the identifier */
-      value: string;
-      /** The name of the identifier */
-      name: string;
-    }[];
+    identifiers: PreferenceStoreIdentifier[];
     /** The partition key to look up */
     partitionKey: string;
     /** Whether to skip logging */
     skipLogging?: boolean;
-    /** The interval to log upload progress */
+    /** Log every N identifiers fetched when skipLogging is false */
     logInterval?: number;
-    /** Concurrency for fetching identifiers */
+    /** Concurrency for requests (default 40) */
     concurrency?: number;
     /** Logger */
     logger?: Logger;
-    /** Progress callback */
-    onProgress?: (info: PreferenceUploadProgress) => void;
+    /** Optional progress callback (completed count, total identifiers) */
+    onProgress?: (completed: number, total: number) => void;
   },
 ): Promise<PreferenceQueryResponseItem[]> {
   const results: PreferenceQueryResponseItem[] = [];
@@ -57,23 +66,15 @@ export async function getPreferencesForIdentifiers(
   const t0 = new Date().getTime();
 
   let total = 0;
-  onProgress?.({
-    successDelta: 0,
-    successTotal: 0,
-    fileTotal: identifiers.length,
-  });
 
   const maybeLogProgress = (delta: number): void => {
-    onProgress?.({
-      successDelta: delta,
-      successTotal: total,
-      fileTotal: identifiers.length,
-    });
+    total += delta;
+    onProgress?.(total, identifiers.length);
 
     if (skipLogging) return;
     const shouldLog =
       total % logInterval === 0 ||
-      Math.floor((total - identifiers.length) / logInterval) < Math.floor(total / logInterval);
+      Math.floor((total - delta) / logInterval) < Math.floor(total / logInterval);
     if (shouldLog) {
       logger.info(
         `Fetched ${total}/${identifiers.length} user preferences from partition ${partitionKey}`,
@@ -82,15 +83,16 @@ export async function getPreferencesForIdentifiers(
   };
 
   const postGroupWithRetries = async (
-    group: { value: string; name: string }[],
+    group: PreferenceStoreIdentifier[],
   ): Promise<PreferenceQueryResponseItem[]> => {
+    const filterIdentifiers = toQueryIdentifiers(group);
     const rawResult = await withTransientRetry(
       'Preference Query',
       () =>
         sombra
           .post(`v1/preferences/${partitionKey}/query`, {
             json: {
-              filter: { identifiers: group },
+              filter: { identifiers: filterIdentifiers },
               limit: group.length,
             },
           })
@@ -116,11 +118,10 @@ export async function getPreferencesForIdentifiers(
    * - If it fails with "did not pass validation", split into halves and recurse.
    * - If the group is a singleton and still fails validation, skip it.
    */
-  const processGroup = async (group: { value: string; name: string }[]): Promise<void> => {
+  const processGroup = async (group: PreferenceStoreIdentifier[]): Promise<void> => {
     try {
       const nodes = await postGroupWithRetries(group);
       results.push(...nodes);
-      total += group.length;
       maybeLogProgress(group.length);
     } catch (err) {
       const msg = extractErrorMessage(err);
@@ -128,8 +129,8 @@ export async function getPreferencesForIdentifiers(
       if (/did not pass validation/i.test(msg)) {
         if (group.length === 1) {
           const only = group[0]!;
-          logger.warn(`Skipping identifier "${only.value}" (${only.name}): ${msg}`);
-          total += 1;
+          const idLabel = only.name ? `${only.value} (${only.name})` : only.value;
+          logger.warn(`Skipping identifier "${idLabel}": ${msg}`);
           maybeLogProgress(1);
           return;
         }

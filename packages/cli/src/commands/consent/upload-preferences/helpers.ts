@@ -9,6 +9,8 @@ export type TaskCommonOpts = Pick<
   | 'directory'
   | 'transcendUrl'
   | 'skipConflictUpdates'
+  | 'sourceSystem'
+  | 'mergeRecordsOnConflict'
   | 'uploadConcurrency'
   | 'uploadLogInterval'
   | 'maxChunkSize'
@@ -49,6 +51,8 @@ export function buildCommonOpts(
     transcendUrl,
     downloadIdentifierConcurrency,
     skipConflictUpdates,
+    sourceSystem,
+    mergeRecordsOnConflict,
     skipWorkflowTriggers,
     skipExistingRecordCheck,
     isSilent,
@@ -66,12 +70,14 @@ export function buildCommonOpts(
     schemaFile,
     receiptsFolder,
     auth,
-    directory,
+    directory: directory!,
     downloadIdentifierConcurrency,
     sombraAuth,
     partition,
     transcendUrl,
     skipConflictUpdates,
+    sourceSystem,
+    mergeRecordsOnConflict,
     skipWorkflowTriggers,
     skipExistingRecordCheck,
     isSilent,

@@ -9,6 +9,7 @@ import {
   ListToolsRequestSchema,
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { z } from 'zod';
 
 import { getRequestAuth, requestAuthContext } from '../auth-context.js';
@@ -20,7 +21,7 @@ import {
   type ClientCapabilityReport,
 } from '../capabilities/types.js';
 import { SimpleLogger } from '../clients/graphql/base.js';
-import { ErrorCode } from '../errors.js';
+import { describeToolResult, isMcpDebugLogEnabled, logMcpDebugEvent } from '../debug-log.js';
 import { getRequestMcpCaller } from '../mcp-caller-context.js';
 import { mcpSessionContext } from '../mcp-session-context.js';
 import {
@@ -30,7 +31,7 @@ import {
 } from '../oauth/env.js';
 import { ensureLazyOAuthAuth, getLazyOAuthCredentials } from '../oauth/lazy-auth.js';
 import type { PromptDefinition } from '../prompts/types.js';
-import { toolCallContext } from '../tool-call-context.js';
+import { toolCallContext, type ToolCallContext } from '../tool-call-context.js';
 import { ApprovalTokenStore } from '../tools/approval-tokens.js';
 import {
   APPROVAL_TOKEN_ARG,
@@ -44,13 +45,19 @@ import {
 } from '../tools/define-tool-with-capabilities.js';
 import { createErrorResult, createToolResult } from '../tools/helpers.js';
 import { toolInputSchema } from '../tools/input-schema.js';
-import { isVisibleToModel, shouldRegisterTool, type ToolDefinition } from '../tools/types.js';
+import {
+  isAvailableOnTransport,
+  isVisibleToModel,
+  shouldRegisterTool,
+  type ToolDefinition,
+} from '../tools/types.js';
 import {
   buildUiResourceMeta,
   MCP_APP_MIME_TYPE,
   readUiResourceHtml,
   type UiResourceDefinition,
 } from '../tools/ui-resource.js';
+import { McpTransport } from './transport.js';
 
 export interface BuildMcpServerOptions {
   /** Server display name */
@@ -64,7 +71,7 @@ export interface BuildMcpServerOptions {
   /** Optional MCP initialize instructions injected into the client system prompt. */
   instructions?: string;
   /** Required. Controls whether form-less hosts get an approval token (`stdio`) or are refused (`http`). */
-  transport: 'stdio' | 'http';
+  transport: McpTransport;
 }
 
 /**
@@ -75,7 +82,7 @@ export interface BuildMcpServerOptions {
  * is interposing on, leaving elicitation as the only one.
  */
 function resolveConfirmationGate(options: BuildMcpServerOptions): ConfirmationGate {
-  if (options.transport === 'stdio') {
+  if (options.transport === McpTransport.Stdio) {
     return { policy: ConfirmationPolicy.ElicitOrToken, tokens: new ApprovalTokenStore() };
   }
   return { policy: ConfirmationPolicy.ElicitOnly };
@@ -219,7 +226,12 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
   const seenNames = new Set<string>();
 
   const skippedExperimental: string[] = [];
+  const skippedLocalFilesystem: string[] = [];
   for (const tool of options.tools) {
+    if (!isAvailableOnTransport(tool, options.transport)) {
+      skippedLocalFilesystem.push(tool.name);
+      continue;
+    }
     if (!shouldRegisterTool(tool)) {
       skippedExperimental.push(tool.name);
       continue;
@@ -266,6 +278,14 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
       `Skipped ${skippedExperimental.length} experimental tools (set ` +
         `${TRANSCEND_MCP_EXPERIMENTAL_ENV}=1 to load)`,
       { tools: skippedExperimental },
+    );
+  }
+
+  if (skippedLocalFilesystem.length > 0) {
+    logger.info(
+      `Skipped ${skippedLocalFilesystem.length} tools that need a local filesystem ` +
+        `(not available over ${options.transport})`,
+      { tools: skippedLocalFilesystem },
     );
   }
 
@@ -472,6 +492,45 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
     resolveClient();
     logger.info(`Executing tool: ${name}`, { args: Object.keys(args || {}), host: client.host });
 
+    const callContext: ToolCallContext = {
+      toolName: name,
+      correlationId: randomUUID(),
+      requestId: extra.requestId,
+    };
+    const progressToken = extra._meta?.progressToken;
+    const callStartedAt = Date.now();
+    logMcpDebugEvent(
+      'call.received',
+      {
+        host: client.host,
+        client: client.clientInfo?.name,
+        argNames: Object.keys(args || {}),
+        hasProgressToken: progressToken !== undefined,
+      },
+      callContext,
+    );
+    let callFinished = false;
+    const logCallEnd = (data: Record<string, unknown>): void => {
+      callFinished = true;
+      logMcpDebugEvent('call.end', { elapsedMs: Date.now() - callStartedAt, ...data }, callContext);
+    };
+    if (isMcpDebugLogEnabled()) {
+      // Fires when the host cancels, times out, or drops the connection. The SDK also
+      // aborts the signal when the connection closes after a call, which is not news.
+      extra.signal.addEventListener(
+        'abort',
+        () => {
+          if (callFinished) return;
+          logMcpDebugEvent(
+            'call.aborted',
+            { elapsedMs: Date.now() - callStartedAt, reason: String(extra.signal.reason) },
+            callContext,
+          );
+        },
+        { once: true },
+      );
+    }
+
     try {
       const tool = toolsForClient(client).get(name);
       if (!tool) {
@@ -488,9 +547,10 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
           )
           .join('; ');
         const errorResult = createToolResult(false, undefined, `Invalid input: ${issues}`, {
-          code: ErrorCode.VALIDATION_ERROR,
+          code: McpToolErrorCode.ValidationError,
           retryable: false,
         });
+        logCallEnd({ outcome: 'validation_error' });
         return {
           content: [{ type: 'text', text: JSON.stringify(errorResult, null, 2) }],
           isError: true,
@@ -498,23 +558,55 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
       }
 
       const toolRequiresAuth = tool.requireAuth !== false;
-      let oauthCredentials: ReturnType<typeof getLazyOAuthCredentials> = null;
-      if (toolRequiresAuth) {
-        await ensureLazyOAuthAuth(logger);
-        oauthCredentials = getLazyOAuthCredentials();
-      }
 
-      // The id and signal are what let a confirmation form reach whoever made this
-      // call, and be torn down if they give up. See McpSession.request.
+      // The id and signal are what let a sign-in prompt or a confirmation form reach
+      // whoever made this call, and be torn down if they give up. The token and sender
+      // let a long wait tell the host the call is alive. See McpSession.request.
       const session = {
         client,
         server,
-        request: { id: extra.requestId, signal: extra.signal },
+        request: {
+          id: extra.requestId,
+          signal: extra.signal,
+          progressToken,
+          sendNotification: extra.sendNotification,
+        },
       };
 
       const result = await mcpSessionContext.run(session, () =>
-        toolCallContext.run({ toolName: name, correlationId: randomUUID() }, () => {
-          const execute = () => tool.handler(parseResult.data);
+        toolCallContext.run(callContext, async () => {
+          // Inside the session, so a sign-in prompt is bound to this call. Only a stdio
+          // server runs for the person who saved the login. An HTTP server serves other
+          // callers, who must bring their own credentials.
+          let oauthCredentials: ReturnType<typeof getLazyOAuthCredentials> = null;
+          if (toolRequiresAuth && options.transport === McpTransport.Stdio) {
+            const authStartedAt = Date.now();
+            await ensureLazyOAuthAuth(logger);
+            oauthCredentials = getLazyOAuthCredentials();
+            logMcpDebugEvent('auth.ensured', {
+              elapsedMs: Date.now() - authStartedAt,
+              hasCredentials: oauthCredentials !== null,
+            });
+          }
+
+          const handlerStartedAt = Date.now();
+          logMcpDebugEvent('handler.start');
+          const execute = async () => {
+            try {
+              const handlerResult = await tool.handler(parseResult.data);
+              logMcpDebugEvent('handler.end', {
+                elapsedMs: Date.now() - handlerStartedAt,
+                ...describeToolResult(handlerResult),
+              });
+              return handlerResult;
+            } catch (error) {
+              logMcpDebugEvent('handler.error', {
+                elapsedMs: Date.now() - handlerStartedAt,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              throw error;
+            }
+          };
           if (toolRequiresAuth && !getRequestAuth() && oauthCredentials) {
             return requestAuthContext.run(oauthCredentials, execute);
           }
@@ -522,6 +614,7 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
         }),
       );
       logger.debug(`Tool ${name} completed successfully`);
+      logCallEnd({ outcome: 'returned' });
 
       const meta = buildToolMeta(tool);
       return {
@@ -530,6 +623,10 @@ export function buildMcpServer(options: BuildMcpServerOptions): Server {
       };
     } catch (error) {
       logger.error(`Error executing tool ${name}:`, error);
+      logCallEnd({
+        outcome: 'error',
+        error: error instanceof Error ? error.message : String(error),
+      });
       return {
         content: [{ type: 'text', text: JSON.stringify(createErrorResult(error), null, 2) }],
         isError: true,

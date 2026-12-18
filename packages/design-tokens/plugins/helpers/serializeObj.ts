@@ -63,7 +63,7 @@ const IDENTIFIER_RE = /^[A-Za-z_$][\w$]*$/;
  * are emitted bare; everything else (numbers, kebab-case, spaces, etc.)
  * is emitted as a properly-escaped string literal.
  */
-function safeKey(key: string): string {
+export function safeKey(key: string): string {
   if (IDENTIFIER_RE.test(key)) {
     return key;
   }

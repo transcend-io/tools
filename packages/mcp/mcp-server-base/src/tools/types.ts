@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { TranscendGraphQLBase } from '../clients/graphql/base.js';
 import type { TranscendRestClient } from '../clients/rest-client.js';
 import { experimentalToolsEnabled } from '../oauth/env.js';
+import { McpTransport } from '../server/transport.js';
 import { collectMissingDescriptions } from '../validation/describe-audit.js';
 import type { UiResourceDefinition } from './ui-resource.js';
 
@@ -13,6 +14,13 @@ export interface ToolAnnotations {
   destructiveHint: boolean;
   /** Whether repeated calls with same args produce same result */
   idempotentHint: boolean;
+  /**
+   * Whether this tool interacts with an "open world" of external entities beyond
+   * the caller's own Transcend organization data (MCP spec `openWorldHint`), e.g.
+   * emailing data subjects, calling third-party vendors, or scanning customer systems.
+   * `defineTool` fills in `false` when a tool omits it, so `tools/list` always emits it.
+   */
+  openWorldHint?: boolean;
 }
 
 /**
@@ -39,6 +47,11 @@ export interface ToolUiBinding {
 export interface ToolConfirmation {
   /** What the action does and what it costs to get wrong. */
   hint: string;
+  /**
+   * Optional async recap of pending changes, shown above `hint` in the confirmation
+   * form. Failures time out after ~20s and fall back to hint-only text.
+   */
+  describe?: (args: Record<string, unknown>) => Promise<string | undefined>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -87,6 +100,12 @@ export interface ToolDefinition {
    * surfaces that should stay out of the default catalog.
    */
   experimental?: boolean;
+  /**
+   * When true, this tool reads or writes files on the machine running the
+   * server. A shared HTTP server has no user filesystem, so the tool is omitted
+   * unless the transport is `stdio`.
+   */
+  requireLocalFilesystem?: boolean;
 }
 
 export interface ToolClients {
@@ -152,6 +171,12 @@ export function defineTool<T>(config: {
    * surfaces that should stay out of the default catalog.
    */
   experimental?: boolean;
+  /**
+   * When true, this tool reads or writes files on the machine running the
+   * server. A shared HTTP server has no user filesystem, so the tool is omitted
+   * unless the transport is `stdio`.
+   */
+  requireLocalFilesystem?: boolean;
 }): ToolDefinition {
   // Descriptions are the only signal an LLM caller has for what each argument
   // means, so refuse to construct a tool whose input schema has any field
@@ -179,7 +204,13 @@ export function defineTool<T>(config: {
       throw new Error(confirmationViewError(config.name, 'an MCP App view'));
     }
   }
-  return config;
+  return {
+    ...config,
+    annotations: {
+      ...config.annotations,
+      openWorldHint: config.annotations.openWorldHint ?? false,
+    },
+  };
 }
 
 /** Gated tools must use a z.object schema so `approvalToken` can be added. */
@@ -243,4 +274,17 @@ export function shouldRegisterTool(
   tool: ToolDefinition,
 ): boolean {
   return !tool.experimental || experimentalToolsEnabled();
+}
+
+/**
+ * Whether a tool can run on the given transport. Tools that need a local
+ * filesystem are available over `stdio` only.
+ */
+export function isAvailableOnTransport(
+  /** Tool to test */
+  tool: ToolDefinition,
+  /** Transport the server runs on */
+  transport: McpTransport,
+): boolean {
+  return !tool.requireLocalFilesystem || transport === McpTransport.Stdio;
 }

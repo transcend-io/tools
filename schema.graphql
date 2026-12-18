@@ -293,15 +293,6 @@ enum ProcessingPurpose {
   UNSPECIFIED
 }
 
-enum IntegrationQueueType {
-  RequestEnricher
-  RequestDataSilo
-  ProfileDataPoint
-  requestFile
-  plugin
-  lookupProcess
-}
-
 enum RequestAction {
   AUTOMATED_DECISION_MAKING_OPT_OUT
   USE_OF_SENSITIVE_INFORMATION_OPT_OUT
@@ -466,6 +457,18 @@ enum OrderDirection {
   DESC
 }
 
+enum UserOrderField {
+  name
+  createdAt
+  updatedAt
+}
+
+enum AssessmentFormRawOrderField {
+  statusRank
+  submittedAt
+  title
+}
+
 enum SombraHostedMethod {
   MULTI_TENANT
   SINGLE_TENANT
@@ -511,6 +514,7 @@ enum IdentifierType {
   adobeTargetId
   adobeCampaignRecipientId
   transcend
+  transcendVisitorId
 }
 
 enum CompletedRequestStatus {
@@ -659,6 +663,8 @@ enum DatabaseModelName {
   AirgapCookieTeam
   ConsentSiteUser
   ConsentSiteTeam
+  ConsentSitePathUser
+  ConsentSitePathTeam
   AirgapDataFlowUser
   AirgapDataFlowTeam
   AssessmentSectionExternalAssigneeToken
@@ -784,6 +790,7 @@ enum DatabaseModelName {
   CodePackageSoftwareDevelopmentKit
   SoftwareDevelopmentKitUser
   SoftwareDevelopmentKitTeam
+  SombraUser
   ScannedObjectAction
   ScannedObjectAttributeValue
   ScannedObjectPathAttributeValue
@@ -825,7 +832,6 @@ enum DatabaseModelName {
   WorkflowConfigCommunication
   WorkflowConfigEnricher
   WorkflowConfigEnricherDependency
-  WorkflowConfigFileUpload
   WorkflowJobWorkflowJob
   WorkflowConfigAttributeKey
   WorkflowConfigDataSiloAttributeValue
@@ -835,7 +841,10 @@ enum DatabaseModelName {
   WorkflowConfigPurpose
   ConsentSiteAirgapDataFlow
   ConsentSiteAirgapCookie
+  ConsentSitePathAirgapDataFlow
+  ConsentSitePathAirgapCookie
   ConsentSiteAttributeValue
+  ConsentSitePathAttributeValue
   WorkflowPreferenceMappingConfig
   PurposeSubject
   PurposeDataPoint
@@ -890,6 +899,7 @@ enum DatabaseModelName {
   dataSubCategory
   dataCollection
   dataSilo
+  dataSiloVendorCallCount
   DropArtifact
   dropBrokerCredential
   DropRunRequest
@@ -908,6 +918,7 @@ enum DatabaseModelName {
   assessmentSection
   assessmentEmailSet
   assessmentFormTemplate
+  assessmentFormTemplateVersion
   assessmentFormComment
   assessmentFormExternalAssignee
   assessmentSectionExternalAssignee
@@ -935,11 +946,13 @@ enum DatabaseModelName {
   emailSenderAddress
   EmailSenderAddressAttributeValue
   EmailSenderAddressPrivacyCenter
+  retiredEmailRecipient
   enricher
   EnricherDependentEnricher
   FailedLoginAttempt
   userAuthFactor
   userAuthFactorChallenge
+  userDevice
   featureDefinition
   feature
   formItem
@@ -977,6 +990,8 @@ enum DatabaseModelName {
   requestFile
   requestAttachment
   requestDownloadAttempt
+  requestVendorCallCount
+  requestIdentifierUpdate
   saaSCategory
   catalogCategory
   aiFeature
@@ -1015,6 +1030,7 @@ enum DatabaseModelName {
   vendor
   businessEntity
   experience
+  regionReprompt
   consentManagerUi
   shopifyAccessToken
   externalOAuthToken
@@ -1031,7 +1047,6 @@ enum DatabaseModelName {
   consentWorkflowTriggerPurpose
   workflowConfig
   migrateRequestConfigurationsToWorkflowsRun
-  fileUpload
   workflowInstance
   workflowJob
   riskFramework
@@ -1055,7 +1070,11 @@ enum DatabaseModelName {
   preferenceOptionValue
   sensitiveCategory
   dataSiloClassificationStatistic
+  consentQrSession
   consentSite
+  consentSitePath
+  regulationLibraryEntry
+  regulationLibraryEntryCitation
   consentUiVariant
   consentUiVariantVersion
   dataSiloDiscoveryResult
@@ -1142,6 +1161,12 @@ enum ConsentBundleType {
   TEST
 }
 
+enum ConsentUiUserFlow {
+  BANNER
+  MODAL
+  BANNER_AND_MODAL
+}
+
 enum AttributeKeyType {
   MULTI_SELECT
   SINGLE_SELECT
@@ -1162,6 +1187,7 @@ enum AttributeSupportedResourceType {
   auditorSchedule
   businessEntity
   consentSite
+  consentSitePath
   dataSubCategory
   dataPoint
   dataPointLevel
@@ -1216,6 +1242,12 @@ enum DataFlowScope {
   QUERY_PARAM
   REGEX
   CSP
+}
+
+enum DataFlowType {
+  URL
+  QUERY_PARAM
+  REGEX
 }
 
 enum PromptFilePurpose {
@@ -1375,7 +1407,6 @@ enum TranscendProduct {
   ADMINISTRATION
   ASSESSMENTS
   PREFERENCE_MANAGEMENT
-  PROMPT_MANAGER
   WEB_AUDITOR
   SOMBRA
   SILO_DISCOVERY
@@ -1384,6 +1415,12 @@ enum TranscendProduct {
   DATA_LINEAGE
   RULES_AUTOMATION
   POLICY_ENGINE
+}
+
+enum UiVariantStatus {
+  DRAFT
+  ACTIVE
+  PUBLISHED
 }
 
 enum PromptRunProductArea {
@@ -1534,7 +1571,9 @@ enum CommunicationMessage {
   ASSESSMENT_EMAIL
   ROPA_VIEW_INVITE
   INTEGRATION_RECONNECT_REQUIRED
+  DATA_SILO_OWNER_ATTENTION_REQUESTED
   MAESTRO_RULE_TERMINAL_FAILURE
+  NEW_DEVICE_SIGN_IN
 }
 
 enum RetentionScheduleType {
@@ -1636,10 +1675,26 @@ enum OnPremiseSombraCreationMethod {
   DIRECT_CONNECTION
 }
 
+enum CustomFunctionLifecycleState {
+  ACTIVE
+  ARCHIVED
+}
+
 enum CustomFunctionPayloadType {
   DATA_POINT
   REQUEST_ENRICHER
   MAESTRO
+}
+
+enum CustomFunctionType {
+  DSR
+  GENERAL
+}
+
+enum CustomFunctionVersionLifecycleState {
+  ACTIVE
+  DRAFT
+  INACTIVE
 }
 
 enum EmailOutboxStatus {
@@ -1963,6 +2018,26 @@ enum ConsentExpiryBehavior {
 
 enum IABSignal {
   GPP_USP
+  GPP_USCA
+  GPP_USVA
+  GPP_USCO
+  GPP_USUT
+  GPP_USCT
+  GPP_USFL
+  GPP_USMT
+  GPP_USOR
+  GPP_USTX
+  GPP_USDE
+  GPP_USIA
+  GPP_USNE
+  GPP_USNH
+  GPP_USNJ
+  GPP_USTN
+  GPP_USMN
+  GPP_USMD
+  GPP_USIN
+  GPP_USKY
+  GPP_USRI
 }
 
 enum IabAgreement {
@@ -1984,12 +2059,6 @@ enum TrackerOverrideModule {
   VimeoDNT
   WistiaDNT
   YouTubePrivacyEnhancedMode
-}
-
-enum AssessmentFormRawOrderField {
-  statusRank
-  submittedAt
-  title
 }
 
 enum AssessmentQuestionCommentType {
@@ -2127,17 +2196,17 @@ enum AirgapIssueSeverityGQL {
 }
 
 enum AnalyticsDimension {
+  NEW_VALUE
   REGIME
+  PURPOSE
   SIGNAL
   SIGNAL_GPC
   SIGNAL_DNT
   COOKIE
   HOST
   PATH
-  PURPOSE
   PURPOSE_DEFAULT_CONSENT_VALUE
   PURPOSE_CURRENT_CONSENT_VALUE
-  NEW_VALUE
   WAS_ALLOWED
   CONSENT_MANAGER_ID
   ENCOUNTERED_AT
@@ -2152,20 +2221,25 @@ enum AnalyticsDimension {
 
 enum AnalyticsEvent {
   CONSENT_CHANGED
+  SIGNAL_DETECTED
+  SITE_SESSIONS
+  PAGE_VIEWS
   OUTGOING_REQUEST
   COOKIE_MUTATION
   COOKIE_MATCHER_MUTATION
   PATH_MATCHER_REQUEST
   PATH_REQUEST
-  PAGE_VIEWS
-  SITE_SESSIONS
   BOUNCES
   TELEMETRY_REQUESTS
   INITIAL_SITE_SESSION_CONSENT
   REGIME_DETECTED
-  SIGNAL_DETECTED
   INITIAL_SESSION_SIGNAL
   TRACKING_PURPOSE_STATS
+}
+
+enum AuditConsentOption {
+  on
+  off
 }
 
 enum BundleDeployStatus {
@@ -2177,20 +2251,17 @@ enum BundleDeployStatus {
   TEST_ERROR
 }
 
-enum ConsentEvent {
-  CONSENT_CHANGED
+enum ConsentSitePathOrderField {
+  depth
+  lastDiscoveredAt
+  occurrences
+  path
 }
 
 enum ConsentTrackerFilter {
   LIVE
   NEEDS_REVIEW
   ALL
-}
-
-enum ConsentUiUserFlow {
-  BANNER
-  MODAL
-  BANNER_AND_MODAL
 }
 
 enum CookieOrderField {
@@ -2214,12 +2285,6 @@ enum DataFlowOrderField {
   occurrences
   service
   lastDiscoveredAt
-}
-
-enum DataFlowType {
-  URL
-  QUERY_PARAM
-  REGEX
 }
 
 enum DateRange {
@@ -2247,8 +2312,23 @@ enum RegimeEvent {
   REGIME_DETECTED
 }
 
+enum RegionRepromptOrderField {
+  createdAt
+}
+
+enum RegulationConsentModel {
+  OPT_IN
+  OPT_OUT
+}
+
+enum RegulationLibraryEntryOrderField {
+  name
+  jurisdiction
+  effectiveDate
+  updatedAt
+}
+
 enum SignalEvent {
-  SIGNAL_DETECTED
   INITIAL_SESSION_SIGNAL
 }
 
@@ -2267,8 +2347,6 @@ enum TrafficEvent {
   COOKIE_MATCHER_MUTATION
   PATH_MATCHER_REQUEST
   PATH_REQUEST
-  PAGE_VIEWS
-  SITE_SESSIONS
   BOUNCES
   TELEMETRY_REQUESTS
   INITIAL_SITE_SESSION_CONSENT
@@ -2285,12 +2363,6 @@ enum TranscendConsentManagerUI {
   ui
   tcfUi
   uiV2
-}
-
-enum UiVariantStatus {
-  DRAFT
-  ACTIVE
-  PUBLISHED
 }
 
 enum UsageMart {
@@ -2366,6 +2438,36 @@ enum ComplianceReportSnapshotType {
   AUTO_SAVE
   REPROCESS_SAVE
   PROMOTE_SAVE
+}
+
+enum ConditionalFormMatchMode {
+  ALL
+  ANY
+}
+
+enum ConditionalFormOperator {
+  EQUALS
+  NOT_EQUALS
+  IN
+  NOT_IN
+  IS_FILLED
+  IS_EMPTY
+}
+
+enum ConditionalFormValidationErrorCode {
+  EMPTY_FIELDS
+  UNKNOWN_IDENTIFIER
+  DUPLICATE_IDENTIFIER
+  EMPTY_RULE_GROUP
+  INVALID_DEPENDENCY_ORDER
+  INVALID_OPERATOR_VALUES
+  INVALID_SELECT_OPTION_VALUE
+  MISSING_UNIQUE_IDENTIFIER
+}
+
+enum ConditionalFormVisibilityAction {
+  SHOW
+  HIDE
 }
 
 enum ConnectorType {
@@ -2497,6 +2599,17 @@ enum DataSiloErrorRollupQueueModel {
 
 enum DataSiloNullableFilters {
   OWNERS
+}
+
+enum DataSiloProcessingDiagnosisKind {
+  DISCONNECTED
+  NOT_RESPONDING
+  ERRORS
+  ACTION_REQUIRED
+  VENDOR_RATE_LIMITED
+  TRANSCEND_RATE_LIMITED
+  PROCESSING
+  ALL_CLEAR
 }
 
 enum DataSubjectClass {
@@ -2721,6 +2834,33 @@ enum VendorOrderField {
   updatedAt
 }
 
+enum VisualRequestDataSiloStatus {
+  QUEUED
+  WAITING
+  SKIPPED
+  ERROR
+  RESOLVED
+  ACTION_REQUIRED
+  REMOTE_PROCESSING
+  SKIPPED_DUE_TO_EXCEPTION
+  CANCELED_AFTER_REQUEST_CLOSED
+  TRANSCEND_RATE_LIMITED
+  VENDOR_RATE_LIMITED
+  WAITING_ON_DEPENDENCIES
+  WAITING_ON_OWNER_APPROVAL
+  WAITING_ON_OTHER_REQUESTS
+  DATA_SILO_DISCONNECTED
+  DATA_SILO_PAUSED
+  REQUEST_PENDING
+  MANUAL
+}
+
+enum VisualRequestDataSiloStatusSeverity {
+  BLOCKED
+  NEEDS_ATTENTION
+  IN_PROGRESS
+}
+
 enum DropBrokerEnvironment {
   sandbox
   production
@@ -2763,6 +2903,7 @@ enum DsrErrorCode {
   DRAFT_WORKFLOW_CONFIG
   DUPLICATE_OPEN_REQUEST
   OPEN_PARENT_REQUEST
+  IDENTIFIER_NOT_ALLOWED_ON_FORM
 }
 
 enum DsrRequestOutcome {
@@ -3116,6 +3257,11 @@ enum DownloadSinkVariant {
   STREAM_SAVER_BLOB
 }
 
+enum FileNameSource {
+  DATAPOINT
+  UPLOADER
+}
+
 enum LegalHoldOrderField {
   value
   createdAt
@@ -3307,6 +3453,12 @@ enum RequestIdentifierSource {
   DATA_SILO
 }
 
+enum RequestIdentityEnrichmentJobOrderField {
+  STATUS
+  SCHEDULED_AT
+  SOURCE_MODEL_TITLE
+}
+
 enum RequestOrderField {
   createdAt
   updatedAt
@@ -3317,6 +3469,7 @@ enum RequestOrderField {
 }
 
 enum SkipRequestDataSiloStatus {
+  RESOLVED
   SKIPPED
   SKIPPED_DUE_TO_EXCEPTION
 }
@@ -3327,32 +3480,6 @@ enum UpdateRequestDataSiloStatus {
   ACTION_REQUIRED
   SKIPPED
   SKIPPED_DUE_TO_EXCEPTION
-}
-
-enum VisualRequestDataSiloStatus {
-  QUEUED
-  WAITING
-  SKIPPED
-  ERROR
-  RESOLVED
-  ACTION_REQUIRED
-  REMOTE_PROCESSING
-  SKIPPED_DUE_TO_EXCEPTION
-  CANCELED_AFTER_REQUEST_CLOSED
-  TRANSCEND_RATE_LIMITED
-  VENDOR_RATE_LIMITED
-  WAITING_ON_DEPENDENCIES
-  WAITING_ON_OWNER_APPROVAL
-  WAITING_ON_OTHER_REQUESTS
-  DATA_SILO_DISCONNECTED
-  DATA_SILO_PAUSED
-  REQUEST_PENDING
-  MANUAL
-}
-
-enum CollectDataSubjectRegions {
-  DO_NOT_COLLECT
-  COLLECT
 }
 
 enum MissingIdBehavior {
@@ -3426,6 +3553,18 @@ enum WorkflowTrigger {
   REQUEST
 }
 
+enum VendorCallStage {
+  IDENTITY_LOOKUP
+  ENRICHMENT
+  DATAPOINT
+  FILE_DOWNLOAD
+}
+
+enum CollectDataSubjectRegions {
+  DO_NOT_COLLECT
+  COLLECT
+}
+
 enum WorkflowConfigType {
   DSR
   PREFERENCE_MANAGEMENT
@@ -3455,6 +3594,10 @@ enum AssessmentActionType {
   FORM_CHANGES_REQUESTED
   SECTIONS_CHANGES_REQUESTED
   COMMENT_REPLY
+}
+
+enum CommunicationOrderField {
+  createdAt
 }
 
 enum DefaultTemplateType {
@@ -3490,11 +3633,26 @@ enum AuthenticationMethod {
   OAuth
   SharedOAuth
   ProgrammaticAccessToken
+  KeyPair
+  ClientCredentials
   ApiToken
   Minimum
   Full
   Password
   Jwt
+}
+
+enum BacklogQueueType {
+  RequestEnricher
+  RequestDataSilo
+  ProfileDataPoint
+  requestFile
+  plugin
+  lookupProcess
+  enricherWorkflowJob
+  dataSiloWorkflowJob
+  dataPointWorkflowJob
+  profileDataPointWorkflowJob
 }
 
 enum CommonLambdaStatus {
@@ -3511,11 +3669,6 @@ enum ContentClassificationStatus {
   REMOTE_PROCESSING
   NO_SAMPLE_DATA
   CLASSIFIED
-}
-
-enum CustomFunctionLifecycleState {
-  ACTIVE
-  ARCHIVED
 }
 
 enum CustomFunctionRunFailureAttribution {
@@ -3538,17 +3691,6 @@ enum CustomFunctionSource {
 
 enum CustomFunctionStatus {
   CUSTOM_FUNCTION_RETURNED
-}
-
-enum CustomFunctionType {
-  DSR
-  GENERAL
-}
-
-enum CustomFunctionVersionLifecycleState {
-  ACTIVE
-  DRAFT
-  INACTIVE
 }
 
 enum CustomSiloConnectionStrategy {
@@ -3592,6 +3734,11 @@ enum DataPointTypeDisplayName {
   TABLE
   TABLE_ATTRIBUTE
   USER_LIST
+}
+
+enum DataSiloConnectionFlowState {
+  FIRST_CONNECT
+  RECONNECT
 }
 
 enum DataSiloConnectionState {
@@ -3647,6 +3794,13 @@ enum ErasureRedactionMethod {
   AUTO_REDACT_ENTIRE_MESSAGE
 }
 
+enum FieldWriteRestrictionReason {
+  COMPOUND_FIELD
+  COMPUTED_FIELD
+  AUTO_GENERATED
+  READ_ONLY_FOR_INTEGRATION
+}
+
 enum FormType {
   boolean
   group
@@ -3661,6 +3815,20 @@ enum FormType {
   SelectUsers
   SelectTeams
   SelectTemplate
+}
+
+enum IntegrationEnv {
+  DEV
+  PROD
+}
+
+enum IntegrationQueueType {
+  RequestEnricher
+  RequestDataSilo
+  ProfileDataPoint
+  requestFile
+  plugin
+  lookupProcess
 }
 
 enum LookupProcessAlgorithm {
@@ -3801,6 +3969,19 @@ enum SnippetLanguage {
   json
 }
 
+enum SynchronousLambdaMethod {
+  RUN_ENRICHMENT_CHECK
+  GET_ENRICHMENT_METADATA
+  FETCH_AND_TEST
+  REVOKE
+  REMOTE_SEED
+  CREATE_LOOKUP_PROCESS_INPUTS
+}
+
+enum TeradataIdentifierType {
+  teradataAggregator
+}
+
 enum UnstructuredDataSamplingStatus {
   UNSAMPLED
   REFETCH_SAMPLES
@@ -3811,6 +3992,14 @@ enum UnstructuredDataSamplingStatus {
   SAMPLED
   SKIP_SAMPLING
   NOT_SUPPORTED
+}
+
+enum VendorCallOutcome {
+  SUCCESS
+  CLIENT_ERROR
+  RATE_LIMITED
+  SERVER_ERROR
+  NETWORK_ERROR
 }
 
 enum AutomationRulePriority {
@@ -3908,6 +4097,22 @@ enum MaestroWebhookAuthType {
   BASIC_AUTH
 }
 
+enum PrivacyCenterAccessTokenFormat {
+  JWT
+  SHORT
+}
+
+enum PrivacyCenterFooterLayout {
+  DEFAULT
+  GRID
+}
+
+enum PolicyType {
+  PRIVACY_POLICY
+  COOKIE_POLICY
+  CUSTOM
+}
+
 enum AssetFileOrderField {
   createdAt
   updatedAt
@@ -3939,12 +4144,6 @@ enum PageType {
   SALE_OF_INFO
 }
 
-enum PolicyType {
-  PRIVACY_POLICY
-  COOKIE_POLICY
-  CUSTOM
-}
-
 enum PrivacyCenterAssetName {
   logo
   favicon
@@ -3956,11 +4155,6 @@ enum PrivacyCenterAssetName {
 
 enum PrivacyCenterEmailLoginState {
   SALES_OPT_OUT
-}
-
-enum PrivacyCenterFooterLayout {
-  DEFAULT
-  GRID
 }
 
 enum PrivacyCenterHostnameChangeStatus {
@@ -4132,6 +4326,11 @@ enum ConsentManagerOnboardingStatus {
   DONE
 }
 
+enum ConsentPartitionMode {
+  HIERARCHY
+  ISOLATED
+}
+
 enum ConsentUserPreferencesColumnName {
   partitionType
   partitionName
@@ -4167,6 +4366,7 @@ enum CookiesColumnName {
   occurrences
   maxAge
   consentSiteCountLastWeek
+  dataSiloCount
 }
 
 enum CustomFunctionOrderField {
@@ -4223,6 +4423,7 @@ enum DataFlowsColumnName {
   type
   occurrences
   consentSiteCountLastWeek
+  dataSiloCount
 }
 
 enum DataSilosColumnName {
@@ -4325,6 +4526,7 @@ enum FeatureDefinitionName {
   AIRGAP_PREFIX_MODULES
   AGENTIC_ASSIST_TOTAL_USD_COST_LIMIT
   ALLOW_PRIVATE_DOCKER_REGISTRY_ACCESS
+  BROWSER_RECORD_OF_CONSENT
   ASSESSMENTS
   ASSESSMENTS_MAX_FILE_SIZE
   AUDITOR_MONTHLY_USAGE_LIMIT
@@ -4394,6 +4596,7 @@ enum GlobalActionItemOrderField {
 
 enum IntegrationsDataSilosColumnName {
   category
+  connectionMethod
   createdAt
   connectionState
   description
@@ -4431,6 +4634,18 @@ enum OrganizationTier {
   PAID
   PARTNERSHIPS
   INTERNAL
+}
+
+enum PolicyEngineBundleOrderField {
+  CREATED_AT
+  BUNDLE_NAME
+  STATUS
+}
+
+enum PolicyEngineBundleStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
 }
 
 enum PreferenceManagementOnboardingStatus {
@@ -4510,6 +4725,11 @@ enum SensitiveCategoriesColumnName {
   description
 }
 
+enum SombraOfflineReason {
+  TUNNEL_DISCONNECTED
+  TELEMETRY_STALE
+}
+
 enum SombraOrderField {
   hostedMethod
   title
@@ -4582,6 +4802,14 @@ enum TableId {
   MAESTRO_RULES
   ACTION_ITEMS
   CUSTOM_FUNCTION_ACTIVITY
+  REQUEST_DETAIL_IDENTIFIERS
+  REQUEST_DETAIL_PREFLIGHT_JOBS
+  REQUEST_DETAIL_ATTACHMENTS
+  REQUEST_DETAIL_DOWNLOAD_ACTIVITY
+  REQUEST_DETAIL_INTEGRATIONS
+  REQUEST_DETAIL_AUDIT_TRAIL
+  REQUEST_DETAIL_MESSAGES
+  INTEGRATION_AUDIT_TRAIL
 }
 
 enum TeamOrderField {
@@ -4622,12 +4850,6 @@ enum UserLoginMethod {
   LOCAL
   SSO
   ROLE
-}
-
-enum UserOrderField {
-  name
-  createdAt
-  updatedAt
 }
 
 enum VendorsColumnName {
@@ -4708,6 +4930,7 @@ enum AuditEventBaseModelCode {
   SUB_DATA_POINT
   MESSAGE
   PRIVACY_CENTER
+  PRIVACY_CENTER_PUBLISH
   EMAIL_DOMAIN
   EMAIL_SENDER_ADDRESS
   THEME
@@ -4737,6 +4960,7 @@ enum AuditEventBaseModelCode {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
+  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -4853,6 +5077,7 @@ enum AuditEventCode {
   SUB_DATA_POINT_SUBJECT
   MESSAGE
   PRIVACY_CENTER
+  PRIVACY_CENTER_PUBLISH
   PRIVACY_CENTER_EMAIL_SENDER_ADDRESS
   EMAIL_DOMAIN
   EMAIL_SENDER_ADDRESS
@@ -4870,6 +5095,8 @@ enum AuditEventCode {
   UNSTRUCTURED_SUB_DATA_POINT_RECOMMENDATION
   SOMBRA
   SOMBRA_API_KEY
+  SOMBRA_OWNER
+  SOMBRA_VERSION
   ORG_TCF_PURPOSE
   ORG_TCF_SPECIAL_FEATURE
   ORG_TCF_PURPOSE_PURPOSE
@@ -4881,8 +5108,12 @@ enum AuditEventCode {
   CONSENT_SITE_ATTRIBUTE
   CONSENT_SITE_OWNER
   CONSENT_SITE_TEAM
+  CONSENT_SITE_PATH_OWNER
+  CONSENT_SITE_PATH_TEAM
   AIRGAP_BUNDLE_TCF_STACK
   AIRGAP_PARTITION
+  CONSENT_PARTITION_PURGE
+  CONSENT_PARTITION_MODE
   AIRGAP_PREFIX_MODULE
   AIRGAP_PREFIX_MODULE_RELEASE
   AIRGAP_BUNDLE_AIRGAP_PREFIX_MODULE
@@ -4897,6 +5128,7 @@ enum AuditEventCode {
   PREFERENCE_OPTION
   PREFERENCE_TOPIC
   CONSENT_WORKFLOW_TRIGGER
+  REGION_REPROMPT
   PURPOSE_DATA_POINT
   PREFERENCE_TOPIC_OPTION_VALUE_DATA_POINT
   WORKFLOW_PREFERENCE_MAPPING_CONFIG
@@ -4947,6 +5179,8 @@ enum CONSENT_AUDIT_EVENTS {
   AIRGAP_DATA_FLOW_PURPOSE
   AIRGAP_DATA_FLOW_TEAM
   AIRGAP_PARTITION
+  CONSENT_PARTITION_PURGE
+  CONSENT_PARTITION_MODE
   AIRGAP_PREFIX_MODULE
   AIRGAP_PREFIX_MODULE_RELEASE
   AIRGAP_BUNDLE_AIRGAP_PREFIX_MODULE
@@ -4958,9 +5192,12 @@ enum CONSENT_AUDIT_EVENTS {
   CONSENT_SITE_ATTRIBUTE
   CONSENT_SITE_OWNER
   CONSENT_SITE_TEAM
+  CONSENT_SITE_PATH_OWNER
+  CONSENT_SITE_PATH_TEAM
   EXPERIENCE
   EXPERIENCE_PURPOSE
   TRACKING_PURPOSE
+  REGION_REPROMPT
   AIRGAP_BUNDLE_VERSION
   ORG_TCF_PURPOSE
   ORG_TCF_SPECIAL_FEATURE
@@ -5053,9 +5290,9 @@ enum AnalyticsDataSource {
   HISTORICAL_REQUESTS_BY_STATUS
   VISITOR_CHOICES
   CONSENT_SIGNALS
-  CONSENT_SESSIONS_BY_REGIME
-  CONSENT_CHANGES_TIMESERIES
   PRIVACY_SIGNAL_TIMESERIES
+  CONSENT_CHANGES_TIMESERIES
+  CONSENT_SESSIONS_BY_REGIME
   AUDITOR_REQUESTS_BY_PURPOSE
   AUDITOR_COOKIES_BY_PURPOSE
   AUDITOR_REQUESTS_REGULATED_BY_AIRGAP
@@ -5248,6 +5485,35 @@ enum PrivacyCenterIntlMessageType {
   ATTRIBUTE_VALUE_NAME
 }
 
+enum McpPlatformOAuthClientHost {
+  cursor
+  claude
+  chatgpt
+  claudeCode
+  codex
+  docs
+}
+
+enum OAuthClientMcpServer {
+  admin
+  assessment
+  config
+  consent
+  customFunctions
+  discovery
+  dsr
+  inventory
+  policy
+  preferences
+  privacyCenter
+  workflows
+}
+
+enum OAuthConsentAction {
+  allow
+  deny
+}
+
 type Query {
   actionItemRunLocks(input: ActionItemRunLocksInput!): ActionItemRunLocksPayload!
   actionItemSubscriptions(input: QueryActionItemSubscriptionInput!): [ActionItemSubscription!]!
@@ -5258,6 +5524,7 @@ type Query {
   airgapBundleTimeseriesAnalytics(id: ID!, input: AirgapBundleTimeseriesAnalyticsInput!): AirgapBundleTimeseriesAnalyticsResult!
   airgapBundleVersions(first: Int, offset: Int = 0, last: Int, id: ID!, input: AirgapBundleVersionsInput!): AirgapBundleVersionsPayload!
   airgapPrefixModule(input: AirgapPrefixModuleInput!): AirgapPrefixModulePayload!
+  airgapPrefixModules(input: AirgapPrefixModulesInput): AirgapPrefixModulesPayload!
   airgapVersions(input: AirgapVersionsInput!): AirgapVersionsPayload!
   analyticsData(input: AnalyticsInput!): AnalyticsResult!
   apiKey(id: ID!): ApiKey!
@@ -5267,6 +5534,7 @@ type Query {
   assessmentFormCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsTokenPayload!
   assessmentForms(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormFiltersInput, orderBy: [AssessmentFormRawOrder!]): AssessmentFormsPayload!
   assessmentFormTemplates(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormTemplateFiltersInput): AssessmentFormTemplatesPayload!
+  assessmentFormTemplateVersions(input: AssessmentFormTemplateVersionsInput!): AssessmentFormTemplateVersionsPayload!
   assessmentFormToken(input: TokenInput!): AssessmentFormTokenPayload!
   assessmentGroups(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentGroupFiltersInput): AssessmentGroupsPayload!
   assessmentGroupToken(input: TokenInput!): AssessmentGroupTokenPayload!
@@ -5277,6 +5545,7 @@ type Query {
   assessmentSectionComments(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentSectionCommentFiltersInput): AssessmentSectionCommentsPayload!
   assessmentSectionCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentSectionCommentFiltersInput): AssessmentSectionCommentsTokenPayload!
   assetFiles(first: Int, offset: Int = 0, last: Int, orderBy: [AssetFileOrder!]): AssetFilesPayload!
+  associateInboxEmailWithSombra(input: AssociateReplyWithSombraInput!): AssociateReplyWithSombraResponse!
   associateReplyWithSombra(input: AssociateReplyWithSombraInput!): AssociateReplyWithSombraResponse!
   attributeKey(id: ID!): AttributeKey!
   attributeKeys(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AttributeKeysFiltersInput, orderBy: [AttributeKeyOrder!]): AttributeKeysPayload!
@@ -5318,6 +5587,7 @@ type Query {
   consentPartitions(first: Int, offset: Int = 0, last: Int, filterBy: ConsentPartitionFiltersInput): ConsentPartitionsPayload!
   consentSdks(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: ConsentSdkFiltersInput): ConsentSdksPayload!
   consentServices(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentServicesInput): ConsentServicesPayload!
+  consentSitePaths(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentSitePathsInput!, orderBy: [ConsentSitePathOrder!]): ConsentSitePathsPayload!
   consentSites(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentSiteInput): ConsentSitesPayload!
   consentUiMessages(input: ConsentUiMessagesInput!): [ConsentUiMessage!]!
   consentUiScript(input: AirgapBundleInput!): ConsentUiScript!
@@ -5352,13 +5622,14 @@ type Query {
   dataSiloCountsByCountry(input: DataSiloCountsByCountryInput!): DataSilosByCountry!
   dataSiloErrorRollup(first: Int, offset: Int = 0, last: Int, filterBy: DataSiloErrorRollupFilterInput!): DataSiloErrorRollupPayload!
   dataSiloLineage(filterBy: DataSiloLineageFiltersInput): DataSiloLineagePayload!
+  dataSiloProcessingHealth(input: DataSiloProcessingHealthInput!): DataSiloProcessingHealth!
   dataSiloRateLimits(id: ID!): DataSiloRateLimitsPayload!
   dataSiloReduced(input: DataSiloReducedQueryInput!): DataSiloReduced!
   dataSilos(first: Int, offset: Int = 0, last: Int, filterBy: DataSiloFiltersInput, orderBy: [DataSiloBulkPreviewOrder!], useMaster: Boolean, isExportCsv: Boolean): DataSilosPayload!
   dataSiloSucceededTotal(id: ID!): DataSiloSucceededTotal!
   dataSiloSummary(id: ID!): DataSiloSummary!
   dataSubCategories(first: Int, offset: Int = 0, last: Int, filterBy: DataSubCategoryFiltersInput, useMaster: Boolean, isExportCsv: Boolean): DataSubCategoriesPayload!
-  dataSubjectCommunications(first: Int, offset: Int = 0, last: Int, id: ID!): DataSubjectCommunicationsPayload!
+  dataSubjectCommunications(first: Int, offset: Int = 0, last: Int, id: ID!, filterBy: DataSubjectCommunicationFilterInput, orderBy: [CommunicationOrder!]): DataSubjectCommunicationsPayload!
   dataSubjectConsentPreferences(input: ConsentPreferencesInput!, dhEncrypted: String!, lookup: PrivacyCenterLookupInput): DataSubjectConsentPreferencesPayload!
   defaultTemplates: DefaultTemplates!
   discoClassScanConfig(input: DiscoClassScanConfigQueryInput!): DiscoClassScanConfig
@@ -5402,10 +5673,15 @@ type Query {
   orgTcfSpecialPurposes(input: AirgapBundleInput!): OrgTcfSpecialPurposesPayload!
   parentOrganizationTeams(first: Int, offset: Int = 0, last: Int, filterBy: ParentTeamFiltersInput, orderBy: [TeamOrder!]): ParentOrganizationTeamsPayload!
   plugins(first: Int, offset: Int = 0, last: Int, filterBy: PluginsFiltersInput): PluginsPayload!
+  policyEngineBundle(id: ID!): PolicyEngineBundle!
+  policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput, orderBy: [PolicyEngineBundleOrder!]): PolicyEngineBundlesPayload!
+  policyEngineBundleVersion(id: ID!): PolicyEngineBundleVersion!
+  policyEngineBundleVersions(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleVersionsFilterInput!): PolicyEngineBundleVersionsPayload!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
   predictPrivacyPolicyUrl: PredictPrivacyPolicyUrlPayload!
   preference(filterBy: PreferenceFiltersInput!): PreferencePayload!
   preferenceOptionValues(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceOptionValueFilterInput): PreferenceOptionValuesPayload!
+  preferenceStoreOnboardingStatus: PreferenceStoreOnboardingStatus!
   preferenceStoreSetup: PreferenceStoreSetup!
   preferenceTopicOptionValueDataPoints(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceTopicOptionValueDataPointFilterInput): PreferenceTopicOptionValueDataPointsPayload!
   preferenceTopicOptionValues(first: Int, offset: Int = 0, last: Int, filterBy: PreferenceTopicOptionValueFilterInput): PreferenceTopicOptionValuesPayload!
@@ -5437,6 +5713,8 @@ type Query {
   purposes(first: Int, offset: Int = 0, last: Int, filterBy: TrackingPurposeFiltersInput, orderBy: [PurposeOrder!], input: TrackingPurposeInput): PurposesPayload!
   queryConsentPreferences(input: MCDConsentLookupInput!): ConsentPreferenceResponseSombra!
   queryRocUserRecords(input: QueryRocUserRecordsInput!): QueryRocUserRecordsPayload!
+  regionReprompts(filterBy: RegionRepromptFiltersInput, orderBy: [RegionRepromptOrder!]): RegionRepromptsPayload!
+  regulationLibraryEntries(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: RegulationLibraryEntryFiltersInput, orderBy: [RegulationLibraryEntryOrder!]): RegulationLibraryEntriesPayload!
   repositories(first: Int, offset: Int = 0, last: Int, filterBy: RepositoryFiltersInput, orderBy: [RepositoryOrder!]): RepositoriesPayload!
   request(id: ID!): Request!
   requestAttachments(first: Int, last: Int, before: String, after: String, filterBy: RequestAttachmentFiltersInput!, orderBy: [RequestAttachmentOrder!]): RequestAttachmentsPayload!
@@ -5450,7 +5728,7 @@ type Query {
   requestFilesToken(first: Int, offset: Int = 0, last: Int, filterBy: RequestFileTokenFiltersInput!, orderBy: [RequestFileOrder!], input: TokenInput): RequestFilesTokenPayload!
   requestHistory(first: Int, offset: Int = 0, last: Int, dhEncrypted: String, filterBy: RequestHistoryFiltersInput, orderBy: [RequestHistoryOrder!], lookup: PrivacyCenterLookupInput): RequestHistoryPayload!
   requestIdentifiers(first: Int, last: Int, before: String, after: String, offset: Int = 0, useMaster: Boolean, isExportCsv: Boolean, filterBy: RequestIdentifiersFiltersInput, orderBy: [RequestIdentifierOrder!], input: RequestIdentifiersInput!): RequestIdentifiersPayload!
-  requestIdentityEnrichmentJobs(first: Int, offset: Int = 0, last: Int, filterBy: RequestIdentityEnrichmentJobFiltersInput, input: RequestIdentityEnrichmentJobInput!): RequestIdentityEnrichmentJobsPayload!
+  requestIdentityEnrichmentJobs(first: Int, offset: Int = 0, last: Int, filterBy: RequestIdentityEnrichmentJobFiltersInput, orderBy: [RequestIdentityEnrichmentJobOrder!], input: RequestIdentityEnrichmentJobInput!): RequestIdentityEnrichmentJobsPayload!
   requests(first: Int, last: Int, before: String, after: String, offset: Int = 0, filterBy: RequestFiltersInput, orderBy: [RequestOrder!], useMaster: Boolean, isExportCsv: Boolean): RequestsPayload!
   requestsForDataSilo(first: Int, offset: Int = 0, last: Int, filterBy: RequestFiltersForDataSiloInput): RequestsForDataSiloPayload!
   requestsProcessedDisclosureStats(lookup: PrivacyCenterLookupInput, input: RequestsProcessedDisclosureStatsInput): [RequestsProcessedDisclosureStatsByYear!]!
@@ -5470,7 +5748,6 @@ type Query {
   sdks(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: SdkFiltersInput!, orderBy: [SdkOrder!]): SdksPayload!
   searchCatalogs(input: CatalogSearchInput!): SearchCatalogsPayload!
   sensitiveCategories(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: SensitiveCategoriesFiltersInput): SensitiveCategoriesPayload!
-  signupCode(input: SignupCodeInput!): SignupCode!
   siloDiscoveryMetrics: SiloDiscoveryMetrics!
   siloDiscoveryResults(first: Int, offset: Int = 0, last: Int, filterBy: SiloDiscoveryResultFiltersInput, orderBy: [SiloDiscoveryResultOrder!]): SiloDiscoveryResultsPayload!
   slackWorkspaceMetadata: SlackWorkspaceMetadata!
@@ -5498,7 +5775,6 @@ type Query {
   vendors(first: Int, offset: Int = 0, last: Int, filterBy: VendorsFiltersInput, orderBy: [VendorOrder!], useMaster: Boolean, isExportCsv: Boolean): VendorsPayload!
   workflowCommunicationsSettings(input: WorkflowConfigIdInput!): WorkflowCommunicationsSettingsPayload!
   workflowConfig(input: WorkflowConfigInput!): WorkflowConfigPayload!
-  workflowConfigFileUploads(input: WorkflowConfigIdInput!): WorkflowConfigFileUploadsPayload!
   workflowEnrichers(first: Int, offset: Int = 0, last: Int, input: WorkflowEnrichersInput!): WorkflowEnrichersPayload!
   workflowIdentifiers(first: Int, offset: Int = 0, last: Int, input: WorkflowConfigIdInput!): WorkflowIdentifiersPayload!
   workflowMigrationRun(filterBy: WorkflowMigrationRunFiltersInput!): WorkflowMigrationRunPayload!
@@ -5507,6 +5783,8 @@ type Query {
 
 type Mutation {
   actionItemRescans(input: ActionItemRescanInput!): ActionItemRescansPayload!
+  addAirgapPrefixModuleToAirgapBundle(input: AddAirgapPrefixModuleToAirgapBundleInput!): AddAirgapPrefixModuleToAirgapBundlePayload!
+  addConsentServicesToDataInventory(input: AddConsentServicesToDataInventoryInput!): AddConsentServicesToDataInventoryPayload!
   addDataSiloToOpenRequests(input: AddDataSiloToOpenRequestsInput!): AddDataSiloToOpenRequestsPayload!
   addDataSiloToWorkflowConfig(input: WorkflowDataSiloInput!): AddDataSiloToWorkflowConfigPayload!
   addEmailDomain(input: CreateEmailDomainInput!): AddEmailDomainPayload!
@@ -5522,6 +5800,7 @@ type Mutation {
   approveRequests(input: ApproveRequestsInput!): ApproveRequestsPayload!
   approveRequestSecondary(input: CommunicationInput!): ApproveRequestSecondaryPayload!
   archiveCustomFunction(input: ArchiveCustomFunctionInput!): ArchiveCustomFunctionPayload!
+  archivePolicyEngineBundle(id: ID!): ArchivePolicyEngineBundlePayload!
   assignMaestroRuleCustomFunction(input: AssignMaestroRuleCustomFunctionInput!): AssignMaestroRuleCustomFunctionPayload!
   assumeRole(id: ID!, publicKey: String!): AssumeRolePayload!
   batchApproveSqlStatements(input: BatchApproveSqlStatementsInput!, dhEncrypted: String!): BatchApproveSqlStatementsPayload!
@@ -5577,6 +5856,7 @@ type Mutation {
   createDataReport(input: CreateDataReportInput!): CreateDataReportPayload!
   createDataSilos(input: [CreateDataSilosInput!]!): CreateDataSilosPayload!
   createDataSubCategory(input: CreateDataInventorySubCategoryInput!): CreateDataSubCategoryPayload!
+  createDefaultConsentExperiences(input: CreateDefaultConsentExperiencesInput!): CreateDefaultConsentExperiencesPayload!
   createDiscoClassScan(input: CreateDiscoClassScanInput!): CreateDiscoClassScanPayload!
   createEmailSenderAddress(input: CreateEmailSenderAddressInput!): CreateEmailSenderAddressPayload!
   createEnricher(input: EnricherInput!, dhEncrypted: String): CreateEnricherPayload!
@@ -5608,6 +5888,7 @@ type Mutation {
   createPromptPartial(input: CreatePromptPartialInput!): CreatePromptPartialPayload!
   createPullRequest(input: CreatePullRequestInput!): CreatePullRequestPayload!
   createPurpose(input: CreatePurposeInput!): CreatePurposePayload!
+  createRegionReprompt(input: CreateRegionRepromptInput!): CreateRegionRepromptPayload!
   createRepository(input: CreateRepositoryInput!): CreateRepositoryPayload!
   createRiskCategories(input: CreateRiskCategoriesInput!): CreateRiskCategoriesPayload!
   createRiskFrameworks(input: CreateRiskFrameworksInput!): CreateRiskFrameworksPayload!
@@ -5680,6 +5961,7 @@ type Mutation {
   deletePurposeDataPoints(input: DeletePurposeDataPointsInput!): DeletePurposeDataPointsPayload!
   deletePurposeDataPointWorkflowMappings(input: DeletePurposeDataPointWorkflowMappingsInput!): DeletePurposeDataPointWorkflowMappingsPayload!
   deletePurposes(input: DeletePurposesInput!): DeletePurposesPayload!
+  deleteRegionReprompts(input: DeleteRegionRepromptsInput!): DeleteRegionRepromptsPayload!
   deleteRepositories(input: DeleteRepositoriesInput!): DeleteRepositoriesPayload!
   deleteRequestAttachments(input: DeleteRequestAttachmentsInput!): DeleteRequestAttachmentsPayload!
   deleteRequestFile(id: ID!): DeleteRequestFilePayload!
@@ -5704,12 +5986,13 @@ type Mutation {
   downloadAndDecryptEvent(input: DownloadAndDecryptEventInput!, lookup: PrivacyCenterLookupInput): DownloadAndDecryptEventPayload!
   duplicateApiKey(id: ID!): DuplicateApiKeyPayload!
   duplicateMaestroRule(id: ID!): DuplicateMaestroRulePayload!
+  duplicateOauthClient(id: String!): DuplicateOauthClientPayload!
   employeeAppendConsentPreferenceIdentifiers(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeAppendConsentPreferenceIdentifiersPayload!
   employeeDeleteConsentPreferenceIdentifiers(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeDeleteConsentPreferenceIdentifiersPayload!
   employeeDeleteConsentPreferenceRecords(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeDeleteConsentPreferenceRecordsPayload!
   employeeDownloadCEK(id: ID!, dhEncrypted: String!): EmployeeDownloadCekPayload!
   employeeMakeDataSubjectRequest(input: EmployeeRequestInput!, dhEncrypted: String): EmployeeMakeDataSubjectRequestPayload!
-  employeeMakeDataSubjectRequests(input: [EmployeeBulkRequestInput!]!, dhEncrypted: String): EmployeeMakeDataSubjectRequestsPayload!
+  employeeMakeDataSubjectRequests(input: [EmployeeBulkRequestInput!]!, dhEncrypted: String, submittedInputCount: Int): EmployeeMakeDataSubjectRequestsPayload!
   employeeReSignEncryptedCEKContexts(input: ReSignEncryptedCEKContextsInput!, dhEncrypted: String!): EmployeeReSignEncryptedCekContextsPayload!
   employeeUpdateConsentPreferenceIdentifiers(input: EmployeePreferenceIdentifierMutationInput!, dhEncrypted: String!): EmployeeUpdateConsentPreferenceIdentifiersPayload!
   employeeUpdateConsentPreferences(input: UpdateConsentPreferenceInput!, dhEncrypted: String!): EmployeeUpdateConsentPreferencesPayload!
@@ -5749,6 +6032,7 @@ type Mutation {
   migrateRequestConfigurationsToWorkflows(input: MigrateRequestConfigurationsToWorkflowsInput!): MigrateRequestConfigurationsToWorkflowsPayload!
   notifyAdditionalTime(input: AdditionalTimeInput!): NotifyAdditionalTimePayload!
   notifyAdditionalTimes(input: NotifyAdditionalTimesInput!): NotifyAdditionalTimesPayload!
+  notifyDataSiloOwners(input: NotifyDataSiloOwnersInput!): NotifyDataSiloOwnersPayload!
   oauthLink(input: OAuthLinkInput!): OauthLinkPayload!
   oauthRevoke(input: OAuthRevokeInput!): OauthRevokePayload!
   oauthToken(input: OAuthTokenInput!): OauthTokenPayload!
@@ -5766,6 +6050,7 @@ type Mutation {
   redactRequestFiles(input: RedactRequestFilesInput!): RedactRequestFilesPayload!
   refetchSubDataPointSample(input: RefetchSubDataPointSampleInput!): RefetchSubDataPointSamplePayload!
   rejectRequestDataSilos(input: RejectRequestDataSilosInput!): RejectRequestDataSilosPayload!
+  removeAirgapPrefixModulesFromAirgapBundle(input: RemoveAirgapPrefixModulesFromAirgapBundleInput!): RemoveAirgapPrefixModulesFromAirgapBundlePayload!
   removeDataSiloFromWorkflowConfig(input: WorkflowDataSiloInput!): RemoveDataSiloFromWorkflowConfigPayload!
   removeEnrichersFromWorkflowConfig(input: RemoveEnrichersFromWorkflowConfigInput!): RemoveEnrichersFromWorkflowConfigPayload!
   removeFileUploadsFromWorkflowConfig(input: RemoveFileUploadsFromWorkflowConfigInput!): RemoveFileUploadsFromWorkflowConfigPayload!
@@ -5789,17 +6074,21 @@ type Mutation {
   resolveAssessmentFormComments(input: ResolveAssessmentFormCommentsInput!): ResolveAssessmentFormCommentsPayload!
   resolveAssessmentQuestionComments(input: ResolveAssessmentQuestionCommentsInput!): ResolveAssessmentQuestionCommentsPayload!
   resolveAssessmentSectionComments(input: ResolveAssessmentSectionCommentsInput!): ResolveAssessmentSectionCommentsPayload!
+  resolvePrivacyCenterAccessToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): ResolvePrivacyCenterAccessTokenPayload!
   restartSiloObjectClassifications(input: RestartSiloObjectClassificationsInput!): RestartSiloObjectClassificationsPayload!
   restoreCustomFunction(input: RestoreCustomFunctionInput!): RestoreCustomFunctionPayload!
   restoreCustomFunctionVersion(input: RestoreCustomFunctionVersionInput!): RestoreCustomFunctionVersionPayload!
   restoreDataSilos(input: RestoreDataSilosInput!): RestoreDataSilosPayload!
+  restorePolicyEngineBundle(id: ID!): RestorePolicyEngineBundlePayload!
   resumeRequest(id: ID!): ResumeRequestPayload!
   retryDataSiloErrors(id: ID!): RetryDataSiloErrorsPayload!
   retryDataSiloErrorsByMessage(input: RetryDataSiloErrorsByMessageInput!): RetryDataSiloErrorsByMessagePayload!
+  retryDataSiloRateLimitedJobs(id: ID!): RetryDataSiloRateLimitedJobsPayload!
   retryEnricherErrors(id: ID!): RetryEnricherErrorsPayload!
   retryProfileDataPoint(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointPayload!
   retryProfileDataPointSecondary(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointSecondaryPayload!
   retryRequestDataSilo(id: ID!): RetryRequestDataSiloPayload!
+  retryRequestDataSiloErrors(id: ID!): RetryRequestDataSiloErrorsPayload!
   retryRequestEnricher(id: ID!): RetryRequestEnricherPayload!
   revealConsentIdentifierEncryptionKey(dhEncrypted: String!): RevealConsentIdentifierEncryptionKeyPayload!
   revealRootSombraSecret(dhEncrypted: String!): RevealRootSombraSecretPayload!
@@ -5815,9 +6104,9 @@ type Mutation {
   savePaVCompletionStatus(input: MarkBulkRequestsAsCompletedInput!): SavePaVCompletionStatusPayload!
   selectAssessmentQuestionAnswers(input: SelectAssessmentQuestionAnswerInput!): SelectAssessmentQuestionAnswersPayload!
   selectAssessmentQuestionAnswersToken(input: SelectAssessmentQuestionAnswersTokenInput!): SelectAssessmentQuestionAnswersTokenPayload!
-  selfServeSignup(input: SelfServeSignupInput!): SelfServeSignupPayload!
   sendCommunication(input: SendMessageInput!, dhEncrypted: String!): SendCommunicationPayload!
   sendTestEmail(input: SendTestEmailInput!): SendTestEmailPayload!
+  sendTestEmailNotification(input: SendTestEmailNotificationInput!): SendTestEmailNotificationPayload!
   sendTestSlackNotification(input: SendTestSlackNotificationInput!): SendTestSlackNotificationPayload!
   sendTestSlackNotificationToUser: SendTestSlackNotificationToUserPayload!
   sendUserInviteEmail(input: SendUserInviteEmailInput!): SendUserInviteEmailPayload!
@@ -5833,6 +6122,7 @@ type Mutation {
   setWorkflowIdentifierDisabled(input: SetWorkflowIdentifierDisabledInput!): SetWorkflowIdentifierDisabledPayload!
   shareComplianceReport(input: ShareComplianceReportInput!): ShareComplianceReportPayload!
   showTcfVendorInUI(input: ShowTCFVendorInput!): ShowTcfVendorInUiPayload!
+  signOutDevice(input: SignOutDeviceInput!): SignOutDevicePayload!
   skipProfileDataPointsByIdentifierType(input: SkipProfileDataPointsByIdentifierTypeInput!): SkipProfileDataPointsByIdentifierTypePayload!
   skipRequestDataSilos(input: SkipRequestDataSilosInput!): SkipRequestDataSilosPayload!
   skipRequestEnricher(id: ID!): SkipRequestEnricherPayload!
@@ -5858,6 +6148,7 @@ type Mutation {
   unwrapCustomFunction(input: UnwrapCustomFunctionInput!, dhEncrypted: String!): UnwrapCustomFunctionPayload!
   unwrapEmailContents(input: DecryptCommunicationInput!, dhEncrypted: String!): UnwrapEmailContentsPayload!
   unwrapFileSnippets(input: UnwrapFileSnippetFiltersInput!, dhEncrypted: String!): UnwrapFileSnippetsPayload!
+  unwrapIdentifierUpdates(id: ID!, dhEncrypted: String!): UnwrapIdentifierUpdatesPayload!
   unwrapProfileIdentifier(id: ID!, dhEncrypted: String!): UnwrapProfileIdentifierPayload!
   unwrapRequestIdentifier(id: ID!, dhEncrypted: String!): UnwrapRequestIdentifierPayload!
   unwrapSubDataPointSamples(input: UnwrapSubDataPointSamplesFiltersInput!, dhEncrypted: String!): UnwrapSubDataPointSamplesPayload!
@@ -5894,6 +6185,7 @@ type Mutation {
   updateConsentManagerPartition(input: UpdateConsentManagerPartitionInput!): UpdateConsentManagerPartitionPayload!
   updateConsentManagerTheme(input: UpdateConsentManagerThemeInput!): UpdateConsentManagerThemePayload!
   updateConsentManagerToLatestVersion(id: ID!, input: DeployConsentManagerInput!): UpdateConsentManagerToLatestVersionPayload!
+  updateConsentSitePath(input: UpdateConsentSitePathInput!): UpdateConsentSitePathPayload!
   updateConsentUiTheme(input: UpdateConsentUiThemeInput!): UpdateConsentUiThemePayload!
   updateConsentUiVariant(input: UpdateConsentUiVariantInput!): UpdateConsentUiVariantPayload!
   updateCustomFunction(input: UpdateCustomFunctionInput!, dhEncrypted: String): UpdateCustomFunctionPayload!
@@ -5925,6 +6217,7 @@ type Mutation {
   updateOrCreateCookies(input: UpdateOrCreateCookiesInput!): UpdateOrCreateCookiesPayload!
   updateOrCreateDataPoint(input: UpdateOrCreateDataPointInput!, dhEncrypted: String): UpdateOrCreateDataPointPayload!
   updateOrCreateWorkflowDataPoint(input: UpdateOrCreateWorkflowDataPointInput!): UpdateOrCreateWorkflowDataPointPayload!
+  updateOrganizationConsentPartitionSettings(input: UpdateOrganizationConsentPartitionSettingsInput!): UpdateOrganizationConsentPartitionSettingsPayload!
   updateOrganizationInfo(input: UpdateOrganizationInput!): UpdateOrganizationInfoPayload!
   updateOrganizationRequireSsoSettings(input: UpdateOrganizationRequireSsoSettingsInput!): UpdateOrganizationRequireSsoSettingsPayload!
   updateOrgTCFPurposes(input: UpdateOrgTCFPurposesInput!): UpdateOrgTcfPurposesPayload!
@@ -6162,6 +6455,7 @@ type Activity {
   id: ID!
   code: ActivityCode!
   createdAt: Date!
+  overdueTime: ActivityOverdueTime
   request: RequestDetails!
   user: UserPreview
   requestFile: RequestFile
@@ -6177,6 +6471,7 @@ type Activity {
 
 input ActivityFiltersInput {
   requestId: ID
+  requestIds: [ID!]
   dataSiloId: ID
   dataSiloIds: [ID!]
   userIds: [ID!]
@@ -6192,11 +6487,33 @@ input ActivityOrder {
   direction: OrderDirection!
 }
 
+type ActivityOverdueTime {
+  beforeTime: Int!
+  afterTime: Int!
+}
+
+type AddAirgapPrefixModuleToAirgapBundlePayload {
+  clientMutationId: String
+  airgapBundleAirgapPrefixModule: AirgapBundleAirgapPrefixModule!
+}
+
 input AddAirgapPrefixModuleToAirgapBundleInput {
   airgapBundleId: ID!
   airgapPrefixModuleId: ID!
   version: String!
   config: String
+}
+
+type AddConsentServicesToDataInventoryPayload {
+  clientMutationId: String
+  dataSilos: [DataSiloPreview!]!
+  skippedCount: Int!
+}
+
+input AddConsentServicesToDataInventoryInput {
+  airgapBundleId: ID!
+  consentServiceIds: [ID!]
+  catalogIntegrationNames: [String!]
 }
 
 type AddDataSiloToOpenRequestsPayload {
@@ -6249,7 +6566,6 @@ input AddFileUploadsToWorkflowConfigInput {
 }
 
 input AddFileUploadToWorkflowConfigItemInput {
-  internalName: String!
   label: String!
   info: String
   acceptedMimeTypes: [String!]
@@ -6581,6 +6897,7 @@ type AirgapBundleVersionsPayload {
 input AirgapBundleVersionsInput {
   isTest: Boolean!
   cdn: AirgapCdn
+  airgapNamespace: String
 }
 
 type AirgapCookieOrDataFlowPreview {
@@ -6619,6 +6936,15 @@ type AirgapPrefixModuleRelease {
   configSchema: String
 }
 
+type AirgapPrefixModulesPayload {
+  clientMutationId: String
+  airgapPrefixModules: [AirgapPrefixModule!]!
+}
+
+input AirgapPrefixModulesInput {
+  excludeModulesOnBundleId: ID
+}
+
 type AirgapVersion {
   version: String!
   description: String
@@ -6647,6 +6973,7 @@ type AiSetting {
   id: ID!
   isAiEnabled: Boolean!
   isMcpSombraEnabled: Boolean!
+  isMcpSignInEnabled: Boolean!
 }
 
 type AiUsageEvidenceItemPreview {
@@ -6673,17 +7000,17 @@ type AnalyticsDataSeries {
 }
 
 type AnalyticsDimensions {
+  NEW_VALUE: String
   REGIME: String
+  PURPOSE: String
   SIGNAL: String
   SIGNAL_GPC: String
   SIGNAL_DNT: String
   COOKIE: String
   HOST: String
   PATH: String
-  PURPOSE: String
   PURPOSE_DEFAULT_CONSENT_VALUE: String
   PURPOSE_CURRENT_CONSENT_VALUE: String
-  NEW_VALUE: String
   WAS_ALLOWED: String
   CONSENT_MANAGER_ID: String
   ENCOUNTERED_AT: String
@@ -6897,6 +7224,11 @@ type ArchiveCustomFunctionResult {
   blocked: Boolean!
 }
 
+type ArchivePolicyEngineBundlePayload {
+  clientMutationId: String
+  bundle: PolicyEngineBundle!
+}
+
 type AssessmentAnswer implements AssessmentAnswerInterface {
   id: ID!
   index: Int!
@@ -7059,6 +7391,7 @@ type AssessmentFormRaw {
   retentionSchedule: RetentionSchedule
   attributeValues: [AttributeValue!]!
   isTriggerEnabled: Boolean!
+  templateVersionNumber: Int
   triggers: [AssessmentTriggerRaw!]!
   triggeredByForm: AssessmentFormPreview
   triggeredForms: [AssessmentFormPreview!]!
@@ -7124,6 +7457,7 @@ type AssessmentFormTemplateRaw {
   parentId: ID
   isLocked: Boolean!
   isArchived: Boolean!
+  versionNumber: Int!
   createdAt: Date!
   updatedAt: Date!
   sections: [AssessmentSectionRaw!]!
@@ -7138,6 +7472,47 @@ type AssessmentFormTemplatesPayload {
   clientMutationId: String
   nodes: [AssessmentFormTemplateRaw!]!
   totalCount: Int!
+}
+
+type AssessmentFormTemplateVersion {
+  id: ID!
+  versionNumber: Int!
+  title: String!
+  description: String!
+  sections: [AssessmentFormTemplateVersionSection!]!
+  creator: UserPreview
+  createdAt: Date!
+}
+
+type AssessmentFormTemplateVersionAnswerOption {
+  value: String!
+  index: Int!
+}
+
+type AssessmentFormTemplateVersionQuestion {
+  referenceId: String!
+  title: String!
+  description: String!
+  index: Int!
+  type: AssessmentQuestionType!
+  subType: AssessmentQuestionSubType!
+  isRequired: Boolean!
+  answerOptions: [AssessmentFormTemplateVersionAnswerOption!]!
+}
+
+type AssessmentFormTemplateVersionsPayload {
+  clientMutationId: String
+  nodes: [AssessmentFormTemplateVersion!]!
+}
+
+type AssessmentFormTemplateVersionSection {
+  title: String!
+  index: Int!
+  questions: [AssessmentFormTemplateVersionQuestion!]!
+}
+
+input AssessmentFormTemplateVersionsInput {
+  assessmentFormTemplateId: ID!
 }
 
 type AssessmentFormTokenPayload {
@@ -7647,6 +8022,13 @@ type AttributeBusinessEntityResource implements AttributeResourceInterface {
   headquarterSubDivision: String
 }
 
+type AttributeConsentSitePathResource implements AttributeResourceInterface {
+  resourceType: AttributeSupportedResourceType!
+  id: ID!
+  name: String!
+  path: String!
+}
+
 type AttributeConsentSiteResource implements AttributeResourceInterface {
   resourceType: AttributeSupportedResourceType!
   id: ID!
@@ -7816,6 +8198,7 @@ type AttributeSubDataPointResource implements AttributeResourceInterface {
   description: String
   accessRequestVisibilityEnabled: Boolean!
   erasureRequestRedactionEnabled: Boolean!
+  erasureRedactionSupport: ErasureRedactionSupport!
   categories: [DataSubCategory!]!
   pendingCategoryGuesses: [SubDataPointDataSubCategoryGuess!]!
   purposes: [PurposeSubCategory!]!
@@ -7942,6 +8325,7 @@ input AuditEventFiltersInput {
   airgapPartitionIds: [ID!]
   airgapPrefixModuleIds: [ID!]
   airgapPrefixModuleReleaseIds: [ID!]
+  airgapBundleAirgapPrefixModuleIds: [ID!]
   saaSCategoryIds: [ID!]
   riskFrameworkIds: [ID!]
   riskLevelIds: [ID!]
@@ -7950,6 +8334,9 @@ input AuditEventFiltersInput {
   featureIds: [ID!]
   subjectIds: [ID!]
   consentUiVariantIds: [ID!]
+  regionRepromptIds: [ID!]
+  userIds: [ID!]
+  scopeIds: [ID!]
   workflowConfigIds: [ID!]
   maestroRuleIds: [ID!]
   dropRunIds: [ID!]
@@ -8028,6 +8415,7 @@ type AuditEventPreviewRaw {
   subDataPointId: ID
   subjectId: ID
   consentUiVariantId: ID
+  regionRepromptId: ID
   workflowConfigId: ID
   maestroRuleId: ID
   performedByMcp: Boolean
@@ -8659,8 +9047,10 @@ type Catalog implements CatalogPreviewInterface {
   dataPoints: [DefaultDataPoint!]!
   allDataPoints: [DefaultDataPoint!]!
   plaintextInformation: [PlaintextRequirement!]!
-  introMessage: String
-  businessUserOverview: String
+  introMessage: String @deprecated(reason: "Integration docs moved to markdown; always empty. Use introMessageMarkdown")
+  businessUserOverview: String @deprecated(reason: "Integration docs moved to markdown; always empty. Use businessUserOverviewMarkdown")
+  introMessageMarkdown: String
+  businessUserOverviewMarkdown: String
   controllerManualInstructions: String
   tcfVendor: TcfVendorPreview
   saaSVendor: SaaSVendorPreview
@@ -9085,6 +9475,11 @@ type CommunicationMetadata {
   createdAt: Date!
 }
 
+input CommunicationOrder {
+  field: CommunicationOrderField!
+  direction: OrderDirection!
+}
+
 type CommunicationPreferencesPurposeIdentifierPreview {
   id: ID!
   name: String!
@@ -9351,6 +9746,70 @@ input ComponentStylesInput {
   footerLink: String
 }
 
+type ConditionalFormCondition {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormConditionGroup {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormCondition!]!
+}
+
+input ConditionalFormConditionGroupInput {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormConditionInput!]!
+}
+
+input ConditionalFormConditionInput {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormRequiredRule {
+  required: Boolean!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormRequiredRuleInput {
+  required: Boolean!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalFormVisibilityRule {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormVisibilityRuleInput {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalIdentifierFormConfig {
+  fields: [ConditionalIdentifierFormField!]!
+}
+
+input ConditionalIdentifierFormConfigInput {
+  fields: [ConditionalIdentifierFormFieldInput!]!
+}
+
+type ConditionalIdentifierFormField {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRule
+  requiredRules: ConditionalFormRequiredRule
+}
+
+input ConditionalIdentifierFormFieldInput {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRuleInput
+  requiredRules: ConditionalFormRequiredRuleInput
+}
+
 type ConfiguredSombra implements SombraInterface {
   id: ID!
   publicKeyECDH: String
@@ -9375,6 +9834,7 @@ type ConfiguredSombra implements SombraInterface {
   odbcPooling: SombraOdbcPooling
   jobScheduler: SombraJobSchedulerInfo
   dataSilos: [Resource!]!
+  owners: [UserPreview!]!
 }
 
 type ConsentApplication {
@@ -9462,12 +9922,16 @@ type ConsentManager {
   id: ID!
   name: String!
   off: Boolean!
+  versionLocked: Boolean!
+  autoAddServicesToDataInventory: Boolean!
   state: BundleDeployStatus!
   configuration: ConsentManagerBundleConfig!
   bundleURL: String!
+  deploymentId: String
   testBundleURL: String!
   onboardingStatus: ConsentManagerOnboardingStatus!
   lastDeployedAt: Date
+  lastTelemetrySync: Date
   version: String!
   canUpdateVersion: Boolean!
   useDefaultTcfSettings: Boolean
@@ -9503,6 +9967,7 @@ type ConsentManagerBundleConfig {
   consentPrecedence: ConsentPrecedenceOption!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
+  auditConsent: AuditConsentOption
   useDefaultTcfSettings: Boolean
   strategy: TelemetryPartitionStrategy
 }
@@ -9581,6 +10046,35 @@ input ConsentPartitionFiltersInput {
   ids: [ID!]
   name: String
   partition: String
+}
+
+type ConsentPartitionPurge {
+  executionName: String!
+  partition: String!
+  status: String!
+  startAt: Date!
+  scheduledAt: Date!
+  stoppedAt: Date
+  maxConcurrency: Int!
+  requestedByEmail: String!
+  estimatedRows: Float!
+  roundRowsTotal: Float
+  roundRowsDeleted: Float
+  roundRowsFailed: Float
+  errorCode: String
+}
+
+type ConsentPartitionPurgeEstimate {
+  rows: Float!
+  profiles: Float!
+  identifiers: Float!
+  canDeletePartitionDefinition: Boolean!
+  bundleCount: Int!
+  hasRunningPurge: Boolean!
+}
+
+input ConsentPartitionPurgesInput {
+  organizationId: ID!
 }
 
 type ConsentPartitionsPayload {
@@ -9678,6 +10172,7 @@ type ConsentService implements ConsentServicePreviewInterface {
   dataFlowCount: Int!
   cookieCount: Int!
   sdkCount: Int!
+  dataSiloCount: Int!
   showInTcfModal: Boolean!
 }
 
@@ -9711,6 +10206,44 @@ type ConsentSiteHostPreview {
   name: String!
   site: String!
   host: String!
+}
+
+type ConsentSitePath {
+  id: ID!
+  path: String!
+  depth: Int!
+  occurrences: Float!
+  dataFlowCount: Int!
+  cookieCount: Int!
+  exampleUrl: String
+  lastDiscoveredAt: Date!
+  parentId: ID
+  consentSiteId: ID!
+  childCount: Int!
+  topDataFlows: [DataFlow!]!
+  topCookies: [Cookie!]!
+  owners: [UserPreview!]!
+  teams: [TeamPreview!]!
+  inheritedOwners: [UserPreview!]!
+  inheritedTeams: [TeamPreview!]!
+  inheritedFromPath: String
+}
+
+input ConsentSitePathOrder {
+  field: ConsentSitePathOrderField!
+  direction: OrderDirection!
+}
+
+type ConsentSitePathPreview {
+  id: ID!
+  name: String!
+  path: String!
+}
+
+type ConsentSitePathsPayload {
+  clientMutationId: String
+  nodes: [ConsentSitePath!]!
+  totalCount: Int!
 }
 
 type ConsentSitePreview {
@@ -9759,12 +10292,14 @@ type ConsentUiTheme {
 
 type ConsentUiThemeConfig {
   buttonThemes: [ButtonTheme!]!
+  fontUrl: String
   firstLayer: FirstLayerTheme
   secondLayer: SecondLayerTheme
 }
 
 input ConsentUiThemeConfigInput {
   buttonThemes: [ButtonThemeInput!]!
+  fontUrl: String
   firstLayer: FirstLayerThemeInput
   secondLayer: SecondLayerThemeInput
 }
@@ -9897,6 +10432,7 @@ type ConsentWorkflowTriggersPayload {
 }
 
 input ConsentWorkflowTriggersFilterInput {
+  ids: [ID!]
   purposeIds: [ID!]
   trackingTypes: [String!]
   text: String
@@ -9906,6 +10442,7 @@ input ConsentWorkflowTriggersFilterInput {
   isSilent: Boolean
   allowUnauthenticated: Boolean
   workflowConfigId: ID
+  excludedWorkflowConfigTypes: [WorkflowConfigType!]
 }
 
 type ContainerTheme {
@@ -10012,6 +10549,7 @@ type Cookie {
   consentSiteCountAllTime: Int!
   consentSiteCountLastWeek: Int!
   tcfVendorLink: TcfVendorLink
+  dataSiloCount: Int!
   lastChangedBy: UserPreview
   lastChangedByApiKey: ApiKeyPreview
 }
@@ -10047,6 +10585,8 @@ input CookiesFiltersInput {
   attributeValueIds: [ID!]
   consentSiteFilterRangeDays: Int
   consentSiteIds: [ID!]
+  consentSitePathIds: [ID!]
+  includeDescendantPaths: Boolean
   consentSiteHosts: [String!]
   consentSiteSites: [String!]
   service: String
@@ -10340,6 +10880,7 @@ input CreateAssessmentSectionInput {
   title: String!
   assessmentFormTemplateId: ID!
   questions: [AssessmentQuestionInput!]
+  idempotent: Boolean
 }
 
 type CreateAttributeKeyPayload {
@@ -10616,6 +11157,17 @@ type CreateDataSubCategoryPayload {
   dataSubCategory: DataSubCategory!
 }
 
+type CreateDefaultConsentExperiencesPayload {
+  clientMutationId: String
+  themeCreated: Boolean!
+  variantCreated: Boolean!
+  variantRelinked: Boolean!
+}
+
+input CreateDefaultConsentExperiencesInput {
+  airgapBundleId: ID!
+}
+
 type CreateDiscoClassScanPayload {
   clientMutationId: String
   success: Boolean!
@@ -10635,6 +11187,7 @@ type CreatedOauthClient implements OauthClientInterface {
   redirectUris: [String!]!
   expiresAt: Date
   isMcp: Boolean!
+  mcpServer: OAuthClientMcpServer
 }
 
 type CreateEmailSenderAddressPayload {
@@ -10751,6 +11304,7 @@ input CreateOauthClientInput {
   redirectUris: [String!]!
   expiresAt: Date
   isMcp: Boolean
+  mcpServer: OAuthClientMcpServer
 }
 
 type CreateOnPremiseSombraPayload {
@@ -10953,6 +11507,7 @@ type CreatePrivacyCenterAccessTokensPayload {
 
 input CreatePrivacyCenterAccessTokensInput {
   records: [CreatePrivacyCenterAccessTokenInput!]!
+  tokenFormat: PrivacyCenterAccessTokenFormat
 }
 
 type CreateProcessingActivityPayload {
@@ -11050,6 +11605,17 @@ input CreatePurposeInput {
   showInPrivacyCenter: Boolean
   communicationPreferencesIdentifierId: ID
   showDisclosureInCommPreferences: Boolean
+}
+
+type CreateRegionRepromptPayload {
+  clientMutationId: String
+  regionReprompt: RegionReprompt!
+}
+
+input CreateRegionRepromptInput {
+  regions: [RegionInput!]!
+  consentValidAfter: Date!
+  note: String
 }
 
 type CreateRepositoryPayload {
@@ -11539,9 +12105,11 @@ type DataFlow {
   siteTeams: [TeamPreview!]!
   pendingTelemetryMetadataSync: Boolean!
   occurrences: Float!
+  lastKnownOccurrences: Float!
   consentSiteCountAllTime: Int!
   consentSiteCountLastWeek: Int!
   tcfVendorLink: TcfVendorLink
+  dataSiloCount: Int!
   lastChangedBy: UserPreview
   lastChangedByApiKey: ApiKeyPreview
 }
@@ -11606,6 +12174,8 @@ input DataFlowsFiltersInput {
   attributeValueIds: [ID!]
   consentSiteFilterRangeDays: Int
   consentSiteIds: [ID!]
+  consentSitePathIds: [ID!]
+  includeDescendantPaths: Boolean
   consentSiteHosts: [String!]
   consentSiteSites: [String!]
   source: ConsentTrackerSource
@@ -11925,6 +12495,8 @@ input DataPointSubDataPointInput {
   categories: [DataSubCategoryInput!]
   purposes: [PurposeSubCategoryInput!]
   attributes: [AttributeInput!]
+  retentionType: RetentionType
+  retentionPeriod: Int
 }
 
 type DataPointSummary {
@@ -12277,6 +12849,7 @@ input DataSiloFiltersInput {
   text: String
   titles: [String!]
   type: [String!]
+  consentCatalogIntegrationName: String
   actions: [RequestAction!]
   ids: [ID!]
   omitIds: [ID!]
@@ -12374,6 +12947,12 @@ input DataSiloLineageFiltersInput {
   includeUnconnected: Boolean
 }
 
+type DataSiloOwnerNotificationSummary {
+  createdAt: Date!
+  userName: String!
+  recipientCount: Int!
+}
+
 type DataSiloPluginConfiguration {
   defaultEnabled: Boolean
 }
@@ -12410,6 +12989,49 @@ type DataSiloPreview implements DataSiloInterface {
   catalog: Catalog!
   pluginId: ID
   slug: String!
+}
+
+type DataSiloProcessingDiagnosis {
+  kind: DataSiloProcessingDiagnosisKind!
+  severity: VisualRequestDataSiloStatusSeverity!
+  etaHours: Float
+}
+
+type DataSiloProcessingHealth {
+  buckets: [DataSiloProcessingHealthBucket!]!
+  lastApiResponseAt: Date
+  lastCompletedAt: Date
+  completedLast24h: Int!
+  daily: [DataSiloProcessingHealthDailyBucket!]!
+  diagnosis: DataSiloProcessingDiagnosis!
+  lastOwnerNotification: DataSiloOwnerNotificationSummary
+}
+
+type DataSiloProcessingHealthBucket {
+  visualStatus: VisualRequestDataSiloStatus!
+  jobCount: Int!
+  oldestCreatedAt: Date
+  nextScheduledAt: Date
+}
+
+type DataSiloProcessingHealthDailyBucket {
+  date: String!
+  apiResponseCount: Int!
+  completionCount: Int!
+}
+
+input DataSiloProcessingHealthFilterInput {
+  startDate: Date
+  endDate: Date
+  isTest: Boolean
+  dropRunIds: [ID!]
+  attributeValueIds: [ID!]
+  partitionIds: [ID!]
+}
+
+input DataSiloProcessingHealthInput {
+  dataSiloId: ID!
+  filterBy: DataSiloProcessingHealthFilterInput
 }
 
 type DataSiloRateLimitsPayload {
@@ -12532,7 +13154,18 @@ type DataSubject implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
+}
+
+input DataSubjectCommunicationFilterInput {
+  type: [CommunicationMessage!]
+  read: Boolean
+  bounced: Boolean
+  text: String
+  createdAtAfter: Date
+  createdAtBefore: Date
 }
 
 type DataSubjectCommunicationsPayload {
@@ -12574,6 +13207,8 @@ interface DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
 }
 
@@ -12594,6 +13229,8 @@ type DataSubjectInternal implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
   displayOrder: Int!
   attributeValues: [AttributeValue!]!
@@ -12605,6 +13242,7 @@ type DataSubjectInternal implements DataSubjectInterface {
   fulFilledRequestCount: Int!
   closedRequestCount: Int!
   hasRequests: Boolean!
+  hasPublishedWorkflows: Boolean!
   legacyActions: [Action!]!
 }
 
@@ -12643,6 +13281,12 @@ type DecryptedEmailContents {
   subject: DecryptionContext
   template: DecryptionContext!
   attachments: [DecryptedEmailAttachment!]!
+}
+
+type DecryptedIdentifierUpdate {
+  id: ID!
+  identifierName: String!
+  newValue: DecryptionContext!
 }
 
 type DecryptionContext {
@@ -13200,6 +13844,15 @@ input DeletePurposeSubCategoriesInput {
   ids: [ID!]!
 }
 
+type DeleteRegionRepromptsPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input DeleteRegionRepromptsInput {
+  ids: [ID!]!
+}
+
 type DeleteRepositoriesPayload {
   clientMutationId: String
   success: Boolean!
@@ -13339,6 +13992,7 @@ type DeployConsentManagerBundlePayload {
 
 input DeployConsentManagerInput {
   bundleType: ConsentBundleType
+  bundleTypes: [ConsentBundleType!]
 }
 
 type DeployDraftVersionForPrivacyCenterPayload {
@@ -13390,6 +14044,7 @@ input DeprecatedRequestIdentifiersInput {
   adobeTargetId: [DeprecatedRequestIdentifierInput!]
   adobeCampaignRecipientId: [DeprecatedRequestIdentifierInput!]
   transcend: [DeprecatedRequestIdentifierInput!]
+  transcendVisitorId: [DeprecatedRequestIdentifierInput!]
 }
 
 type DescriptionTextTheme {
@@ -13441,6 +14096,7 @@ type DiscoClassScan {
   startedAt: Date!
   completedAt: Date
   error: String
+  failedObjectCount: Int
 }
 
 type DiscoClassScanConfig {
@@ -13471,6 +14127,7 @@ type DiscoClassScanPreview {
   startedAt: Date!
   completedAt: Date
   error: String
+  failedObjectCount: Int
   avgDuration: Float
 }
 
@@ -13575,6 +14232,7 @@ type DownloadFile implements RequestFileInterface {
   id: ID!
   downloadUrl: String!
   fileName: String!
+  fileNameSource: FileNameSource
   authTag: String!
   ignoreAuthTag: Boolean
   iv: String!
@@ -13648,6 +14306,7 @@ type DropBrokerConfig {
   pollingEnabled: Boolean!
   pollIntervalMinutes: Int!
   autoSubmitReportBack: Boolean!
+  optedOutRecordsCreateRequests: Boolean!
   lastAccessAt: Date
   nextAccessDueAt: Date!
   accessCadenceStatus: DropAccessCadenceStatus!
@@ -13898,6 +14557,11 @@ type DuplicateApiKeyPayload {
 type DuplicateMaestroRulePayload {
   clientMutationId: String
   maestroRule: MaestroRule!
+}
+
+type DuplicateOauthClientPayload {
+  clientMutationId: String
+  oauthClient: CreatedOauthClient!
 }
 
 type EmailDomain {
@@ -14254,6 +14918,17 @@ type EnvComparison {
   name: String!
 }
 
+type ErasureRedactionSupport {
+  supported: Boolean!
+  reason: FieldWriteRestrictionReason
+  componentFields: [String!]!
+}
+
+input EstimateConsentPartitionPurgeInput {
+  organizationId: ID!
+  partition: String!
+}
+
 type ExistingDnsRecord {
   type: String!
   value: String!
@@ -14359,7 +15034,6 @@ type FeatureDefinition {
 
 type FeatureForPrivacyCenter {
   id: ID!
-  lastEditor: UserPreview @deprecated(reason: "This is not needed on privacy center")
   definition: FeatureDefinition!
   featureName: FeatureDefinitionName!
   isBetaEnabled: Boolean
@@ -14388,6 +15062,10 @@ type FileSnippetDecryptionContext {
 
 input FilterAirgapBundleAirgapPrefixModulesInput {
   text: String
+  catalog: String
+  name: String
+  version: String
+  config: String
 }
 
 input FilterConsentHostInput {
@@ -14419,6 +15097,14 @@ input FilterConsentSiteInput {
   description: String
   includeNulls: [String!]
   attributeValueIds: [ID!]
+}
+
+input FilterConsentSitePathsInput {
+  consentSiteId: ID!
+  parentId: ID
+  text: String
+  minOccurrences: Float
+  lastDiscoveredAfter: Date
 }
 
 input FireIntegrationsInput {
@@ -14559,6 +15245,7 @@ type FormItem {
   parseNewlines: Boolean
   isMulti: Boolean
   authenticationMethods: [AuthenticationMethod!]
+  oauthHost: Boolean
   jsonSchema: String
   examples: [FormItemJsonExample!]
 }
@@ -14892,6 +15579,12 @@ type IdentifiersPayload {
   clientMutationId: String
   nodes: [Identifier!]!
   totalCount: Int!
+}
+
+type IdentifierUpdate {
+  id: ID!
+  identifierName: String!
+  newValue: String!
 }
 
 type ImportOneTrustAssessmentFormsPayload {
@@ -15595,6 +16288,25 @@ input NotifyAdditionalTimesInput {
   sendEmail: Boolean
 }
 
+type NotifyDataSiloOwnersPayload {
+  clientMutationId: String
+  recipientCount: Int!
+  notifiedAt: Date!
+}
+
+input NotifyDataSiloOwnersInput {
+  dataSiloId: ID!
+  note: String
+  excludeUserIds: [ID!]
+  excludeTeamIds: [ID!]
+  filterBy: DataSiloProcessingHealthFilterInput
+}
+
+type NotifyDataSiloOwnersResponse {
+  recipientCount: Int!
+  notifiedAt: Date!
+}
+
 type OauthClient implements OauthClientInterface {
   id: String!
   listTitle: String!
@@ -15604,6 +16316,7 @@ type OauthClient implements OauthClientInterface {
   redirectUris: [String!]!
   expiresAt: Date
   isMcp: Boolean!
+  mcpServer: OAuthClientMcpServer
 }
 
 input OauthClientFiltersInput {
@@ -15619,6 +16332,7 @@ interface OauthClientInterface {
   redirectUris: [String!]!
   expiresAt: Date
   isMcp: Boolean!
+  mcpServer: OAuthClientMcpServer
 }
 
 type OauthClientsPayload {
@@ -15638,6 +16352,11 @@ input OAuthConnectionStatusInput {
   externalServiceCode: ExternalOauthServiceCode!
 }
 
+type OAuthConsentOrganization {
+  id: ID!
+  name: String!
+}
+
 type OAuthConsentScopePreview {
   scopes: [OAuthConsentScopePreviewEntry!]!
   grantableScopeCount: Int!
@@ -15652,6 +16371,7 @@ type OAuthConsentScopePreviewEntry {
 
 input OAuthConsentScopePreviewInput {
   uid: String!
+  organizationId: ID
 }
 
 type OAuthExternalAccessEntryIds {
@@ -15674,6 +16394,8 @@ type OAuthInteractionDetails {
   requestedScopes: [ScopeName!]!
   organizationId: ID
   organizationName: String
+  isPlatformClient: Boolean
+  selectableOrganizations: [OAuthConsentOrganization!]
   expired: Boolean!
   createdAt: Date
 }
@@ -15832,6 +16554,7 @@ type Organization {
   requireSsoForAllChildren: Boolean!
   effectiveRequireSso: Boolean!
   requireSsoLockedByParent: Boolean!
+  consentPartitionMode: ConsentPartitionMode!
 }
 
 input OrganizationExistsInput {
@@ -15873,11 +16596,11 @@ type OrganizationPreviewForPrivacyCenter {
 }
 
 type OrganizationTCFSpecialPurposes {
-  id: Int
-  name: String
+  id: Int!
+  name: String!
   description: String
   dataRetentionPeriod: Int
-  illustrations: [String!]
+  illustrations: [String!]!
   isApplicable: Boolean!
   vendorsDeclaring: Int!
 }
@@ -16060,6 +16783,61 @@ input PolicyContentInput {
   translations: [MessageTranslationInput!]
 }
 
+type PolicyEngineBundle {
+  id: ID!
+  bundleName: String!
+  description: String
+  isArchived: Boolean!
+  status: PolicyEngineBundleStatus!
+  activeVersion: PolicyEngineBundleVersion
+  latestVersion: PolicyEngineBundleVersion
+}
+
+type PolicyEngineBundleFile {
+  path: String!
+  content: String!
+}
+
+input PolicyEngineBundleFilterInput {
+  text: String
+  status: PolicyEngineBundleStatus
+  showArchived: Boolean
+}
+
+input PolicyEngineBundleOrder {
+  field: PolicyEngineBundleOrderField!
+  direction: OrderDirection!
+}
+
+type PolicyEngineBundlesPayload {
+  clientMutationId: String
+  nodes: [PolicyEngineBundle!]!
+  totalCount: Int!
+}
+
+type PolicyEngineBundleVersion {
+  id: ID!
+  version: String!
+  regoFileCount: Int!
+  description: String
+  createdAt: Date!
+  activatedAt: Date
+  deactivatedAt: Date
+  author: UserPreview
+  apiKey: ApiKeyPreview
+  files: [PolicyEngineBundleFile!]!
+}
+
+type PolicyEngineBundleVersionsPayload {
+  clientMutationId: String
+  nodes: [PolicyEngineBundleVersion!]!
+  totalCount: Int!
+}
+
+input PolicyEngineBundleVersionsFilterInput {
+  bundleId: ID!
+}
+
 input PolicyInput {
   id: ID
   title: String
@@ -16179,6 +16957,10 @@ type PreferenceRaw {
   themePreference: ThemePreference
 }
 
+type PreferenceRecordReference {
+  identifier: PreferenceStoreIdentifierSchema!
+}
+
 type PreferenceSchema {
   topic: String!
   choice: PreferenceChoiceSchema!
@@ -16192,6 +16974,10 @@ input PreferenceStoreIdentifierInput {
 type PreferenceStoreIdentifierSchema {
   value: String!
   name: String!
+}
+
+type PreferenceStoreOnboardingStatus {
+  onboardingStatus: PreferenceManagementOnboardingStatus!
 }
 
 type PreferenceStoreSetup {
@@ -16564,6 +17350,12 @@ type PrivacyCenterWorkflowConfig {
 type PrivacyCenterWorkflowsPayload {
   clientMutationId: String
   nodes: [PrivacyCenterWorkflowConfig!]!
+}
+
+input PrivacyFilterRequestFileRedactionsInput {
+  requestFileIds: [ID!]!
+  searchTerms: [String!]!
+  subjectivePaths: [String!]!
 }
 
 type ProcessingActivitiesPayload {
@@ -17179,6 +17971,7 @@ type QueryRocUserRecordsPayload {
   clientMutationId: String
   nodes: [RocUserRecordSchema!]!
   containsInitialRecord: Boolean!
+  historyMayBeTruncated: Boolean!
 }
 
 input QueryRocUserRecordsInput {
@@ -17343,6 +18136,79 @@ input RegionInput {
   countrySubDivision: String
 }
 
+type RegionReprompt {
+  id: ID!
+  regions: [Region!]!
+  consentValidAfter: Date!
+  note: String
+  createdAt: Date!
+}
+
+input RegionRepromptFiltersInput {
+  createdAtAfter: Date
+  createdAtBefore: Date
+}
+
+input RegionRepromptOrder {
+  field: RegionRepromptOrderField!
+  direction: OrderDirection!
+}
+
+type RegionRepromptsPayload {
+  clientMutationId: String
+  nodes: [RegionReprompt!]!
+  totalCount: Int!
+}
+
+type RegulationCitation {
+  field: String!
+  citation: String!
+  url: String!
+}
+
+type RegulationLibraryEntriesPayload {
+  clientMutationId: String
+  nodes: [RegulationLibraryEntry!]!
+  totalCount: Int!
+}
+
+type RegulationLibraryEntry {
+  id: ID!
+  slug: String!
+  name: String!
+  jurisdiction: String!
+  regimeName: String
+  usedByExperiences: [ExperiencePreview!]
+  regions: [Region!]!
+  effectiveDate: String
+  consentModel: RegulationConsentModel!
+  purposeDefaults: [RegulationPurposeDefault!]!
+  requiresGpc: Boolean!
+  requiresBanner: Boolean!
+  minorsRule: String
+  consentExpiryMonths: Int
+  sourceUrl: String!
+  citations: [RegulationCitation!]!
+  lastReviewedAt: Date
+  updatedAt: Date!
+}
+
+input RegulationLibraryEntryFiltersInput {
+  text: String
+  regions: [RegionInput!]
+  consentModel: RegulationConsentModel
+}
+
+input RegulationLibraryEntryOrder {
+  field: RegulationLibraryEntryOrderField!
+  direction: OrderDirection!
+}
+
+type RegulationPurposeDefault {
+  purpose: String!
+  defaultOptOut: Boolean!
+}
+
 type RejectRequestDataSilosPayload {
   clientMutationId: String
   requestDataSilos: [RequestDataSilo!]!
@@ -17385,6 +18251,16 @@ type ReleaseAirgapPrefixModuleVersionResult {
 input RemoveAirgapPrefixModuleFromAirgapBundleInput {
   airgapBundleId: ID!
   airgapPrefixModuleId: ID!
+}
+
+type RemoveAirgapPrefixModulesFromAirgapBundlePayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input RemoveAirgapPrefixModulesFromAirgapBundleInput {
+  airgapBundleId: ID!
+  airgapPrefixModuleIds: [ID!]!
 }
 
 type RemoveDataSiloFromWorkflowConfigPayload {
@@ -17588,6 +18464,8 @@ type Request implements RequestInterface {
   isTest: Boolean!
   isSilent: Boolean!
   origin: RequestOrigin!
+  consentWorkflowTriggerId: ID
+  preferenceRecordReference: PreferenceRecordReference
   dropRunId: ID
   dropRecordCount: Int!
   link: String!
@@ -17603,6 +18481,7 @@ type Request implements RequestInterface {
   workflowConfig: WorkflowConfig
   workflowInstance: WorkflowInstance
   statusTimestamps: StatusTimestamps
+  identifierUpdates: [IdentifierUpdate!]
 }
 
 type RequestAttachment {
@@ -17627,6 +18506,7 @@ input RequestAttachmentFiltersInput {
   ids: [ID!]
   status: [RequestAttachmentStatus!]
   source: [RequestAttachmentSource!]
+  text: String
 }
 
 input RequestAttachmentOrder {
@@ -17692,6 +18572,8 @@ input RequestDataSiloFiltersInput {
   connectionState: [DataSiloConnectionState!]
   hasFiles: Boolean
   hasProfiles: Boolean
+  isTest: Boolean
+  requestAssignmentOnly: Boolean
 }
 
 input RequestDataSiloInput {
@@ -17849,6 +18731,7 @@ type RequestFile implements RequestFileInterface {
   id: ID!
   downloadUrl: String!
   fileName: String!
+  fileNameSource: FileNameSource
   authTag: String!
   ignoreAuthTag: Boolean
   iv: String!
@@ -17909,6 +18792,7 @@ interface RequestFileInterface {
   id: ID!
   downloadUrl: String!
   fileName: String!
+  fileNameSource: FileNameSource
   authTag: String!
   ignoreAuthTag: Boolean
   iv: String!
@@ -18166,10 +19050,18 @@ type RequestIdentityEnrichmentJob {
 
 input RequestIdentityEnrichmentJobFiltersInput {
   text: String
+  statuses: [String!]
+  scheduledAtAfter: String
+  scheduledAtBefore: String
 }
 
 input RequestIdentityEnrichmentJobInput {
   requestId: ID!
+}
+
+input RequestIdentityEnrichmentJobOrder {
+  field: RequestIdentityEnrichmentJobOrderField!
+  direction: OrderDirection!
 }
 
 type RequestIdentityEnrichmentJobsPayload {
@@ -18322,6 +19214,21 @@ type RequestSteps {
   steps: [Step!]!
 }
 
+type RequestVendorCallSummary {
+  dataSiloId: ID!
+  dataSiloTitle: String!
+  stage: VendorCallStage!
+  action: RequestAction!
+  callCount: Int!
+  successCount: Int!
+  clientErrorCount: Int!
+  rateLimitedCount: Int!
+  serverErrorCount: Int!
+  networkErrorCount: Int!
+  runCount: Int!
+  sharedCallCount: Int!
+}
+
 type RequireSsoLockoutPreviewPayload {
   clientMutationId: String
   nodes: [User!]!
@@ -18351,6 +19258,7 @@ input ResendAssessmentFormNotificationsInput {
 type ResetDataSiloRateLimitsToDefaultPayload {
   clientMutationId: String
   success: Boolean!
+  requeuedCount: Int!
 }
 
 input ResetPasswordInput {
@@ -18417,6 +19325,11 @@ input ResolveAssessmentSectionCommentsInput {
   isResolved: Boolean!
 }
 
+type ResolvePrivacyCenterAccessTokenPayload {
+  clientMutationId: String
+  jwtSession: String!
+}
+
 type Resource {
   id: ID!
   type: ResourceType!
@@ -18464,6 +19377,11 @@ type RestoreDataSilosPayload {
 
 input RestoreDataSilosInput {
   ids: [ID!]!
+}
+
+type RestorePolicyEngineBundlePayload {
+  clientMutationId: String
+  bundle: PolicyEngineBundle!
 }
 
 type ResumeRequestPayload {
@@ -18537,6 +19455,11 @@ input RetryDataSiloErrorsByMessageInput {
   fuzzyErrorMessages: [String!]
 }
 
+type RetryDataSiloRateLimitedJobsPayload {
+  clientMutationId: String
+  retriedCount: Int!
+}
+
 type RetryEnricherErrorsPayload {
   clientMutationId: String
   enricher: Enricher!
@@ -18560,6 +19483,12 @@ type RetryProfileDataPointSecondaryPayload {
 type RetryRequestDataSiloPayload {
   clientMutationId: String
   requestDataSilo: RequestDataSilo!
+}
+
+type RetryRequestDataSiloErrorsPayload {
+  clientMutationId: String
+  requestDataSilo: RequestDataSilo!
+  count: Int!
 }
 
 type RetryRequestEnricherPayload {
@@ -18683,6 +19612,20 @@ type RiskMatrixRow {
   title: String!
 }
 
+type RocCollectionContextSchema {
+  channel: String
+  visitorId: String
+  receiptId: String
+  trigger: String
+  signals: [String!]
+  regimes: [String!]
+  pageUrl: String
+  origin: String
+  receivedAt: String
+  deploymentId: String
+  bannerContext: String
+}
+
 type RocPreferenceSchema {
   topic: String!
   choice: PreferenceChoiceSchema
@@ -18703,6 +19646,7 @@ type RocRawConsentRecordSchema {
   partition: String
   identifiers: [PreferenceStoreIdentifierSchema!]
   metadata: String
+  collection: RocCollectionContextSchema
 }
 
 type RocUserRecordDiffSchema {
@@ -18716,6 +19660,7 @@ type RocUserRecordsPayload {
   nodes: [RocUserRecordSchema!]!
   decryptionContext: DecryptionContext!
   containsInitialRecord: Boolean!
+  historyMayBeTruncated: Boolean!
 }
 
 type RocUserRecordSchema {
@@ -18726,6 +19671,7 @@ type RocUserRecordSchema {
 
 input RocUserRecordsInput {
   partition: String!
+  visitorId: String
   limit: Int
   includeRawRequest: Boolean
 }
@@ -19003,6 +19949,19 @@ type SaaSVendorPreview {
   catalogs: [SaaSVendorAttachedCatalog!]
 }
 
+type SaleOfInfoFormIdentifier {
+  id: ID!
+  name: String!
+  type: IdentifierType!
+  displayTitle: DefinedMessage
+  displayDescription: DefinedMessage
+  validationErrorMessage: DefinedMessage
+  placeholder: String!
+  regex: String!
+  selectOptions: [String!]!
+  isUniqueOnPreferenceStore: Boolean!
+}
+
 type SAMLSchema {
   entryPoint: String!
   cert: String!
@@ -19107,6 +20066,14 @@ input ScannedObjectHierarchyPathFiltersInput {
 input ScanPluginConfigInput {
   type: PluginType!
   configuration: String
+}
+
+input ScheduleConsentPartitionPurgeInput {
+  organizationId: ID!
+  partition: String!
+  startAt: Date
+  maxConcurrency: Int
+  deletePartitionDefinition: Boolean
 }
 
 type SchemaDiscoveryPluginConfigurationSchema {
@@ -19272,6 +20239,12 @@ input SecondLayerThemeInput {
   shrinkToFullWidth: String
 }
 
+type SeededTestDataSubjectRequest {
+  requestId: ID!
+  email: String!
+  type: RequestAction!
+}
+
 input SeedIntegrationProfileInput {
   email: String!
   firstName: String
@@ -19289,6 +20262,14 @@ input SeedIntegrationProfileInput {
 input SeedIntegrationRemotelyInput {
   dataSiloId: ID!
   seedIdentifiers: [SeedIntegrationProfileInput!]
+}
+
+input SeedTestDataSubjectRequestsInput {
+  organizationId: ID!
+  emails: [String!]
+  types: [RequestAction!]!
+  subjectType: String
+  isSilent: Boolean
 }
 
 type SelectableCatalog {
@@ -19345,11 +20326,6 @@ type SelectOption {
   label: DefinedMessage!
 }
 
-type SelfServeSignupPayload {
-  clientMutationId: String
-  user: CurrentUser!
-}
-
 input SelfServeSignupInput {
   name: String!
   email: String!
@@ -19357,7 +20333,7 @@ input SelfServeSignupInput {
   companyWebsite: String!
   uri: String
   domain: String!
-  code: String
+  code: String!
 }
 
 input SendAssessmentActionInput {
@@ -19391,6 +20367,15 @@ input SendTestEmailInput {
   sombraId: ID
   destinationAddress: String!
   useCustomDomain: Boolean
+}
+
+type SendTestEmailNotificationPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input SendTestEmailNotificationInput {
+  emailAddress: String!
 }
 
 type SendTestEmailResponse {
@@ -19486,6 +20471,7 @@ input SetDropBrokerConfigInput {
   pollingEnabled: Boolean
   pollIntervalMinutes: Int
   autoSubmitReportBack: Boolean
+  optedOutRecordsCreateRequests: Boolean
 }
 
 type SetOrgNotificationDestinationAllowListPayload {
@@ -19514,6 +20500,12 @@ input SetResourceAttributesInput {
   attributeKeyId: ID!
   attributeValueIds: [ID!]
   attributeValueNames: [String!]
+}
+
+input SetSombraHostedMethodAsAdminInput {
+  organizationId: ID!
+  sombraId: ID!
+  hostedMethod: SombraHostedMethod!
 }
 
 input SetSyncEndpointInput {
@@ -19567,10 +20559,12 @@ input ShareComplianceReportInput {
 
 type SharedTopLevelTheme {
   buttonThemes: [ButtonTheme!]!
+  fontUrl: String
 }
 
 input SharedTopLevelThemeInput {
   buttonThemes: [ButtonThemeInput!]!
+  fontUrl: String
 }
 
 input ShowTCFVendorInput {
@@ -19649,6 +20643,16 @@ input SignedRequestIdentifiersInput {
   adobeTargetId: [SignedRequestIdentifierInput!]
   adobeCampaignRecipientId: [SignedRequestIdentifierInput!]
   transcend: [SignedRequestIdentifierInput!]
+  transcendVisitorId: [SignedRequestIdentifierInput!]
+}
+
+type SignOutDevicePayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input SignOutDeviceInput {
+  token: String!
 }
 
 type SignupCode {
@@ -19781,6 +20785,10 @@ input SkipRequestDataSilosInput {
   ids: [ID!]
   requestIds: [ID!]
   requestTypes: [RequestAction!]
+  includeHeldByOpenDataPoints: Boolean
+  createdBefore: Date
+  dryRun: Boolean
+  isTest: Boolean
 }
 
 type SkipRequestEnricherPayload {
@@ -19797,6 +20805,7 @@ type SlackUserMetadata {
 type SlackWorkspaceMetadata {
   team: String!
   teamId: String!
+  channels: [SlackWorkspaceMetadataChannel!]!
 }
 
 type SlackWorkspaceMetadataChannel {
@@ -19999,6 +21008,7 @@ input SombraKMSKeyEntryInput {
   canaryValue: String!
   canaryType: SombraKMSCanaryValueType!
   index: Int!
+  id: String
 }
 
 type SombraKMSKeyEntryOutput {
@@ -20160,6 +21170,7 @@ type SubDataPoint {
   description: String
   accessRequestVisibilityEnabled: Boolean!
   erasureRequestRedactionEnabled: Boolean!
+  erasureRedactionSupport: ErasureRedactionSupport!
   categories: [DataSubCategory!]!
   pendingCategoryGuesses: [SubDataPointDataSubCategoryGuess!]!
   purposes: [PurposeSubCategory!]!
@@ -20379,6 +21390,14 @@ input TablesPreferencesInput {
   MAESTRO_RULES: TablePreferencesInput
   ACTION_ITEMS: TablePreferencesInput
   CUSTOM_FUNCTION_ACTIVITY: TablePreferencesInput
+  REQUEST_DETAIL_IDENTIFIERS: TablePreferencesInput
+  REQUEST_DETAIL_ATTACHMENTS: TablePreferencesInput
+  REQUEST_DETAIL_PREFLIGHT_JOBS: TablePreferencesInput
+  REQUEST_DETAIL_DOWNLOAD_ACTIVITY: TablePreferencesInput
+  REQUEST_DETAIL_INTEGRATIONS: TablePreferencesInput
+  REQUEST_DETAIL_AUDIT_TRAIL: TablePreferencesInput
+  REQUEST_DETAIL_MESSAGES: TablePreferencesInput
+  INTEGRATION_AUDIT_TRAIL: TablePreferencesInput
 }
 
 type TCFDataCategory {
@@ -20974,6 +21993,11 @@ type UnwrapFileSnippetsPayload {
   contextSnippetDecryptionContexts: [FileSnippetDecryptionContext!]!
 }
 
+type UnwrapIdentifierUpdatesPayload {
+  clientMutationId: String
+  identifierUpdates: [DecryptedIdentifierUpdate!]!
+}
+
 type UnwrapProfileIdentifierPayload {
   clientMutationId: String
   decryptionContext: DecryptionContext!
@@ -21100,6 +22124,7 @@ type UpdateAiSettingPayload {
 input UpdateAiSettingInput {
   isAiEnabled: Boolean
   isMcpSombraEnabled: Boolean
+  isMcpSignInEnabled: Boolean
 }
 
 type UpdateApiKeyPayload {
@@ -21229,6 +22254,7 @@ input UpdateAssessmentFormTemplateInput {
   isLocked: Boolean
   assessmentEmailSetId: ID
   triggers: [AssessmentTriggerInput!]
+  createNewVersion: Boolean
 }
 
 input UpdateAssessmentFormTemplateRetentionScheduleInput {
@@ -21490,6 +22516,8 @@ input UpdateConsentManagerInput {
   isTranscendHosted: Boolean
   useModules: Boolean
   useIabFramework: Boolean
+  versionLocked: Boolean
+  autoAddServicesToDataInventory: Boolean
   webhookUrl: String
   headers: [CustomHeaderInput!]
   useUiV2: Boolean
@@ -21545,6 +22573,20 @@ input UpdateConsentPreferenceInput {
 type UpdateConsentPreferenceOutput {
   data: [ConsentRecord!]!
   decryptionContext: DecryptionContext!
+}
+
+type UpdateConsentSitePathPayload {
+  clientMutationId: String
+  consentSitePath: ConsentSitePath!
+}
+
+input UpdateConsentSitePathInput {
+  id: ID!
+  airgapBundleId: ID!
+  ownerIds: [ID!]
+  ownerEmails: [String!]
+  teamIds: [ID!]
+  teamNames: [String!]
 }
 
 type UpdateConsentUiThemePayload {
@@ -21766,6 +22808,7 @@ type UpdateDataSiloPluginPayload {
 type UpdateDataSiloRateLimitsPayload {
   clientMutationId: String
   success: Boolean!
+  requeuedCount: Int!
 }
 
 input UpdateDataSiloRateLimitsInput {
@@ -21967,7 +23010,6 @@ input UpdateFeaturesInternalInput {
 
 input UpdateFileUploadOnWorkflowConfigItemInput {
   id: ID!
-  internalName: String
   label: String
   info: String
   acceptedMimeTypes: [String!]
@@ -22038,6 +23080,7 @@ input UpdateLoadOptionsInput {
   id: ID!
   backendSync: BackendSyncOption
   backendSyncEndpoint: String
+  auditConsent: AuditConsentOption
   syncEndpoint: String
   partition: String
   syncGroups: String
@@ -22123,6 +23166,7 @@ input UpdateOauthClientInput {
   redirectUris: [String!]!
   expiresAt: Date
   isMcp: Boolean
+  mcpServer: OAuthClientMcpServer
 }
 
 input UpdateOrCreateCookieInput {
@@ -22196,6 +23240,15 @@ input UpdateOrCreateWorkflowDataPointInput {
   order: Int
   actionId: ID
   selectedIdentifiers: [String!]
+}
+
+type UpdateOrganizationConsentPartitionSettingsPayload {
+  clientMutationId: String
+  organization: Organization!
+}
+
+input UpdateOrganizationConsentPartitionSettingsInput {
+  consentPartitionMode: ConsentPartitionMode
 }
 
 input UpdateOrganizationDomainsInput {
@@ -22583,7 +23636,8 @@ type UpdateRequestFileStatusPayload {
 
 input UpdateRequestFileStatusInput {
   id: ID!
-  status: RequestFileStatus!
+  status: RequestFileStatus
+  redactionPreviewViewed: Boolean
 }
 
 input UpdateRequestInput {
@@ -22766,6 +23820,7 @@ input UpdateSombraInput {
   customerIngress: String
   title: String
   dataSiloIds: [ID!]
+  ownerIds: [ID!]
 }
 
 type UpdateSombraJwtConfigPayload {
@@ -22875,6 +23930,7 @@ input UpdateSubjectInput {
   displayOrder: Int
   actions: [RequestAction!]
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfigInput
   loginInstructions: String
   disabledInstructions: String
   missingPreferenceRecordBehavior: MissingPreferenceRecordBehavior
@@ -23095,6 +24151,7 @@ input UpdateWorkflowConfigInput {
   attributeKeyIds: [ID!]
   internalName: String
   allowLegacyApiSubmission: Boolean
+  confirmations: [WorkflowConfigConfirmationInput!]
 }
 
 type UploadedModuleMetadata {
@@ -23365,6 +24422,7 @@ type WorkflowAction implements ActionInterface {
   formItems: [FormItem!]!
   icon: String
   delay: ActionDelay
+  expiryTimeRegions: [ExpiryTime!]!
   extensionTimeRegions: [ExpiryTime!]!
 }
 
@@ -23379,6 +24437,7 @@ type WorkflowCommunicationsSettingsPayload {
   clientMutationId: String
   nodes: [WorkflowCommunicationSettings!]!
   totalCount: Int!
+  skipDownloadableStep: Boolean!
 }
 
 type WorkflowCompletedStep implements WorkflowCompletedStepInterface {
@@ -23422,6 +24481,7 @@ type WorkflowConfig {
   extensionTime: [ExpiryTime!]
   postCompileStatus: PostCompileStatus
   WorkflowConfigAttributeKeys: [WorkflowConfigAttributeKey!]
+  formItems: [WorkflowConfigFormItem!]
   internalName: String!
   allowLegacyApiSubmission: Boolean!
   unresolvedRequiredIdentifierCount: Int
@@ -23441,6 +24501,11 @@ type WorkflowConfigAttributeKey {
   attributeKey: AttributeKey!
 }
 
+input WorkflowConfigConfirmationInput {
+  id: ID
+  message: String!
+}
+
 type WorkflowConfigDataSilo {
   id: ID!
   workflowConfigId: ID!
@@ -23455,23 +24520,39 @@ type WorkflowConfigDataSiloAttributeValue {
   attributeValue: AttributeValue!
 }
 
-type WorkflowConfigFileUpload {
+type WorkflowConfigFormItem {
   id: ID!
-  internalName: String!
-  label: LocalizedMessage!
-  info: LocalizedMessage
-  acceptedMimeTypes: [String!]!
-  maxFileSize: String
-  maxFiles: Int!
-  isRequired: Boolean!
+  name: String!
   index: Int!
-  createdAt: Date!
-  updatedAt: Date!
-}
-
-type WorkflowConfigFileUploadsPayload {
-  clientMutationId: String
-  nodes: [WorkflowConfigFileUpload!]!
+  label: DefinedMessage!
+  type: FormType!
+  placeholder: DefinedMessage
+  info: DefinedMessage
+  isRequired: Boolean!
+  disabled: Boolean
+  validator: FormRule
+  snippet: SnippetConfig
+  format: FormFormat
+  acceptedMimeTypes: [String!]
+  maxFileSize: String
+  maxFiles: Int
+  minLength: Int
+  multiline: Int
+  autoComplete: FormAutoComplete
+  value: String
+  initialValue: String
+  initialBooleanValue: Boolean
+  dataSubjectIds: [ID!]
+  sendUnencrypted: Boolean
+  isPlaintext: Boolean
+  options: [SelectOption!]
+  mode: ModeOption
+  parseNewlines: Boolean
+  isMulti: Boolean
+  authenticationMethods: [AuthenticationMethod!]
+  oauthHost: Boolean
+  jsonSchema: String
+  examples: [FormItemJsonExample!]
 }
 
 type WorkflowConfigIdentifier {
@@ -23652,6 +24733,7 @@ input WorkflowRequestInput {
   attributes: [AttributeInput!]
   idempotencyKey: String
   workflowConfigId: ID!
+  identifierUpdateNames: [String!]
 }
 
 type WorkflowsResponse {

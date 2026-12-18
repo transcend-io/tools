@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 
+import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import {
   chunkOneCsvFile,
   CHILD_FLAG,
@@ -70,6 +71,8 @@ export interface UploadPreferencesCommandFlags {
   skipWorkflowTriggers: boolean;
   forceTriggerWorkflows: boolean;
   skipConflictUpdates: boolean;
+  sourceSystem?: string;
+  mergeRecordsOnConflict?: boolean;
   isSilent: boolean;
   attributes: string;
   concurrency?: number;
@@ -88,8 +91,9 @@ export interface UploadPreferencesCommandFlags {
  * Parent entrypoint for uploading/checking many preference CSVs in parallel.
  *
  * Flow:
- *  1) Validate inputs, discover CSV files, and auto-chunk oversized files.
+ *  1) Validate inputs and discover CSV files.
  *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate).
+ *  2b) Auto-chunk oversized files.
  *  3) Compute pool size from `--concurrency` or CPU heuristic.
  *  4) Build `common` worker options and task queue (one task per file).
  *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
@@ -114,40 +118,22 @@ export async function uploadPreferences(
     regenerate,
     chunkSizeMB,
     viewerMode,
+    sourceSystem,
   } = flags;
+
+  if (sourceSystem && sourceSystem.length > MAX_SOURCE_SYSTEM_LENGTH) {
+    this.logger.error(
+      colors.red(
+        `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
+      ),
+    );
+    this.process.exit(1);
+    return;
+  }
 
   /* 1) Validate & find inputs */
   let files = collectCsvFilesOrExit(directory, this);
   doneInputValidation(this.process);
-
-  /* 1b) Auto-chunk oversized files. Chunks land next to the original, which stays on disk but is not uploaded. */
-  if (chunkSizeMB > 0) {
-    const chunkThreshold = chunkSizeMB * 1024 * 1024;
-    const oversized = files.filter((f) => {
-      try {
-        return this.fs.statSync(f).size > chunkThreshold;
-      } catch {
-        return false;
-      }
-    });
-    if (oversized.length > 0) {
-      this.logger.info(
-        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
-      );
-      for (const file of oversized) {
-        await chunkOneCsvFile({
-          filePath: file,
-          outputDir: directory,
-          clearOutputDir: false,
-          chunkSizeMB,
-          logger: this.logger,
-          onProgress: () => undefined,
-        });
-      }
-      const chunked = new Set(oversized);
-      files = collectCsvFilesOrExit(directory, this).filter((f) => !chunked.has(f));
-    }
-  }
 
   this.logger.info(
     colors.green(
@@ -189,6 +175,35 @@ export async function uploadPreferences(
     );
     this.process.exit(1);
     return;
+  }
+
+  /* 2b) Auto-chunk oversized files. Chunks land next to the original, which stays on disk but is not uploaded. */
+  if (chunkSizeMB > 0) {
+    const chunkThreshold = chunkSizeMB * 1024 * 1024;
+    const oversized = files.filter((f) => {
+      try {
+        return this.fs.statSync(f).size > chunkThreshold;
+      } catch {
+        return false;
+      }
+    });
+    if (oversized.length > 0) {
+      this.logger.info(
+        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
+      );
+      for (const file of oversized) {
+        await chunkOneCsvFile({
+          filePath: file,
+          outputDir: directory,
+          clearOutputDir: true,
+          chunkSizeMB,
+          logger: this.logger,
+          onProgress: () => undefined,
+        });
+      }
+      const chunked = new Set(oversized);
+      files = collectCsvFilesOrExit(directory, this).filter((f) => !chunked.has(f));
+    }
   }
 
   /* 3) Pool size */

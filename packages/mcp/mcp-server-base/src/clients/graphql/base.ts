@@ -1,10 +1,12 @@
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
 import { type DocumentNode, print } from 'graphql';
 
 import { getRequestAuth } from '../../auth-context.js';
 import { type AuthCredentials, authHeaders } from '../../auth.js';
+import { isMcpDebugLogEnabled, logMcpDebugEvent, mirrorLogToDebugFile } from '../../debug-log.js';
 import { DEFAULT_TRANSCEND_API_URL } from '../../defaults.js';
-import { ToolError, ErrorCode, classifyGraphQLErrors, classifyHttpError } from '../../errors.js';
+import { ToolError, classifyGraphQLErrors, classifyHttpError } from '../../errors.js';
 import {
   MCP_CALLER_HEADER,
   MCP_CLIENT_NAME_HEADER,
@@ -76,6 +78,7 @@ export class SimpleLogger implements Logger {
       logData = data;
     }
 
+    mirrorLogToDebugFile(level, logMessage, logData);
     const line = JSON.stringify({
       level,
       message: logMessage,
@@ -101,6 +104,7 @@ export class SimpleLogger implements Logger {
   error(message: string, data?: unknown): void {
     // Stdio MCP mode: plain-text errors are easier to read in Cursor than JSON blobs.
     if (!SimpleLogger.useStdoutForInfo && data instanceof Error) {
+      mirrorLogToDebugFile('error', formatErrorLogMessage(message, data));
       process.stderr.write(`${formatErrorLogMessage(message, data)}\n`);
       if (process.env.LOG_LEVEL === 'debug' && data.stack) {
         process.stderr.write(`${data.stack}\n`);
@@ -164,6 +168,39 @@ export class TranscendGraphQLBase {
     return getRequestAuth() ?? this.auth;
   }
 
+  /**
+   * Headers for an outbound request: auth for the current call plus the MCP
+   * attribution headers. Re-read on every call because HTTP auth is per-request.
+   *
+   * The result holds live credentials (bearer token or session cookie). Never
+   * log it or put it in a tool result.
+   *
+   * @throws ToolError when no authentication is configured
+   */
+  requestHeaders(): Record<string, string> {
+    const effectiveAuth = this.effectiveAuth();
+    if (!effectiveAuth) {
+      throw new ToolError(
+        McpToolErrorCode.AuthError,
+        'No authentication configured. Provide an API key or session cookie.',
+        false,
+      );
+    }
+
+    const toolCallId = getToolCallIdHeader();
+    const mcpCaller = resolveMcpCallerAttribution();
+    const mcpClientName = resolveMcpClientName();
+    const mcpPackageVersion = resolveMcpPackageVersion();
+    return {
+      ...authHeaders(effectiveAuth),
+      'User-Agent': TRANSCEND_MCP_USER_AGENT,
+      ...(toolCallId && { [TOOLCALL_ID_HEADER]: toolCallId }),
+      ...(mcpCaller && { [MCP_CALLER_HEADER]: mcpCaller }),
+      ...(mcpClientName && { [MCP_CLIENT_NAME_HEADER]: mcpClientName }),
+      ...(mcpPackageVersion && { [MCP_VERSION_HEADER]: mcpPackageVersion }),
+    };
+  }
+
   private async rateLimitWait(): Promise<void> {
     const now = Date.now();
     const elapsed = now - this.lastRequestTime;
@@ -188,6 +225,35 @@ export class TranscendGraphQLBase {
     variables?: TVariables,
     options: RequestOptions = {},
   ): Promise<TResult> {
+    if (!isMcpDebugLogEnabled()) {
+      return this.sendGraphQLRequest(query, variables, options);
+    }
+
+    // Operation name and timing only. Variables can hold customer data.
+    const queryText = typeof query === 'string' ? query : print(query as DocumentNode);
+    const operation = /\b(?:query|mutation)\s+(\w+)/.exec(queryText)?.[1] ?? 'anonymous';
+    const startedAt = Date.now();
+    logMcpDebugEvent('graphql.start', { operation });
+    try {
+      const result = await this.sendGraphQLRequest(query, variables, options);
+      logMcpDebugEvent('graphql.end', { operation, ok: true, elapsedMs: Date.now() - startedAt });
+      return result;
+    } catch (error) {
+      logMcpDebugEvent('graphql.end', {
+        operation,
+        ok: false,
+        elapsedMs: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  private async sendGraphQLRequest<TResult, TVariables = Record<string, unknown>>(
+    query: string | TypedDocumentNode<TResult, TVariables>,
+    variables: TVariables | undefined,
+    options: RequestOptions,
+  ): Promise<TResult> {
     await this.rateLimitWait();
 
     const queryString = typeof query === 'string' ? query : print(query as DocumentNode);
@@ -208,30 +274,12 @@ export class TranscendGraphQLBase {
           attempt,
         });
 
-        const effectiveAuth = this.effectiveAuth();
-        if (!effectiveAuth) {
-          throw new ToolError(
-            ErrorCode.AUTH_ERROR,
-            'No authentication configured. Provide an API key or session cookie.',
-            false,
-          );
-        }
-
-        const toolCallId = getToolCallIdHeader();
-        const mcpCaller = resolveMcpCallerAttribution();
-        const mcpClientName = resolveMcpClientName();
-        const mcpPackageVersion = resolveMcpPackageVersion();
         const response = await fetch(url, {
           method: 'POST',
           headers: {
-            ...authHeaders(effectiveAuth),
+            ...this.requestHeaders(),
             'Content-Type': 'application/json',
             Accept: 'application/json',
-            'User-Agent': TRANSCEND_MCP_USER_AGENT,
-            ...(toolCallId && { [TOOLCALL_ID_HEADER]: toolCallId }),
-            ...(mcpCaller && { [MCP_CALLER_HEADER]: mcpCaller }),
-            ...(mcpClientName && { [MCP_CLIENT_NAME_HEADER]: mcpClientName }),
-            ...(mcpPackageVersion && { [MCP_VERSION_HEADER]: mcpPackageVersion }),
           },
           body: JSON.stringify({ query: queryString, variables: variables ?? {} }),
           signal: controller.signal,
@@ -266,7 +314,7 @@ export class TranscendGraphQLBase {
         }
 
         if (!result.data) {
-          throw new ToolError(ErrorCode.API_ERROR, 'GraphQL response missing data', false);
+          throw new ToolError(McpToolErrorCode.ApiError, 'GraphQL response missing data', false);
         }
 
         return result.data;
@@ -275,7 +323,7 @@ export class TranscendGraphQLBase {
 
         if (error instanceof Error && error.name === 'AbortError') {
           throw new ToolError(
-            ErrorCode.TIMEOUT,
+            McpToolErrorCode.Timeout,
             `GraphQL request timeout after ${timeout}ms`,
             true,
           );

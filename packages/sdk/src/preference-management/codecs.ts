@@ -1,5 +1,6 @@
 import { UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
 import {
+  DefaultConsentOption,
   PreferenceQueryResponseItem,
   PreferenceStoreAuthLevel,
   PreferenceStoreIdentifier,
@@ -110,6 +111,10 @@ export const FileFormatState = t.intersection([
     columnToMetadata: ColumnMetadataMap,
     /** CSV columns that should be ignored during upload */
     columnsToIgnore: t.array(t.string),
+    /** CSV column whose values are the record locale (e.g. en-US) */
+    localeColumn: t.string,
+    /** CSV column whose values are the record birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY) */
+    birthDateColumn: t.string,
   }),
 ]);
 
@@ -351,6 +356,8 @@ export const PurposeInput = t.intersection([
     'auth-level': valuesOf(PreferenceStoreAuthLevel),
     /** Opt-out signals that instantly opt out of this purpose */
     'opt-out-signals': t.array(valuesOf(UserPrivacySignalEnum)),
+    /** Default consent (not pushed; use consent-manager.experiences[].optedOutPurposes) */
+    'default-consent': valuesOf(DefaultConsentOption),
   }),
 ]);
 

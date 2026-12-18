@@ -2,6 +2,7 @@ import fs, { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import { PoolCancelledError, type PoolHooks } from '@transcend-io/utils';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -10,6 +11,7 @@ import {
   TestProcessExitError,
 } from '../../../../lib/tests/helpers/buildContextForTest.js';
 import { ExportManager } from '../artifacts/index.js';
+import { buildCommonOpts } from '../helpers.js';
 import {
   uploadPreferences,
   type UploadPreferencesCommandFlags,
@@ -225,7 +227,12 @@ describe('uploadPreferences', () => {
 
     expect(H.pooling.chunkOneCsvFile).toHaveBeenCalledTimes(1);
     expect(H.pooling.chunkOneCsvFile).toHaveBeenCalledWith(
-      expect.objectContaining({ filePath: big, outputDir: '/abs', chunkSizeMB: 11 }),
+      expect.objectContaining({
+        filePath: big,
+        outputDir: '/abs',
+        chunkSizeMB: 11,
+        clearOutputDir: true,
+      }),
     );
     const queued: string[] = [];
     for (let t = H.lastRunPoolArgs.hooks?.nextTask(); t; t = H.lastRunPoolArgs.hooks?.nextTask()) {
@@ -248,6 +255,34 @@ describe('uploadPreferences', () => {
       partition: 'partition-1',
     });
     expect(H.pooling.runPool).toHaveBeenCalledTimes(1);
+  });
+
+  it('exits before any file work when sourceSystem exceeds the maximum length', async () => {
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await expect(
+      uploadPreferences.call(ctx, {
+        ...baseFlags,
+        sourceSystem: 'x'.repeat(MAX_SOURCE_SYSTEM_LENGTH + 1),
+      }),
+    ).rejects.toThrow(TestProcessExitError);
+
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain(
+      `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
+    );
+    expect(H.collectCsvFilesOrExit).not.toHaveBeenCalled();
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
+  it('buildCommonOpts forwards sourceSystem and mergeRecordsOnConflict into task options', () => {
+    const common = buildCommonOpts(
+      { ...baseFlags, sourceSystem: 'Adobe', mergeRecordsOnConflict: false },
+      schemaFilePath,
+      receiptFileDir,
+    );
+
+    expect(common).toMatchObject({ sourceSystem: 'Adobe', mergeRecordsOnConflict: false });
   });
 
   it('exits with 130 when the pool is cancelled', async () => {

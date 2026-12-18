@@ -1,5 +1,23 @@
 # @transcend-io/design-tokens
 
+## 1.5.0
+
+### Minor Changes
+
+- 5adf4fc: Add a shared 4px primitive spacing token scale (`xs` through `6xl`, `4px` to `64px`) exported as `spacing` in TypeScript/JavaScript, `--spacing-*` CSS custom properties in `tokens.css`, and raw DTCG JSON at `@transcend-io/design-tokens/tokens/primitive/spacing.tokens.json`.
+
+## 1.4.0
+
+### Minor Changes
+
+- 1bb42e6: Update semantic typography tokens to align with the updated type scale, prepending `Manrope` for interface text and `Rubik` for display and metric numbers while keeping `Figtree` and `GT Planar VF` as fallbacks before system fonts. Leave `Fragment Mono` code font families intact and update sizes, weights, line heights, and label letter spacing across `display`, `heading`, `label`, `metric`, and `code.md`.
+
+## 1.3.0
+
+### Minor Changes
+
+- dc352f1: Add the admin-dashboard dark palette. `color.dark` now carries real dark values instead of mirroring light, and `tokens.css` applies them under `[data-theme="dark"]`.
+
 ## 1.2.1
 
 ### Patch Changes

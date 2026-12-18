@@ -1,14 +1,19 @@
 import type { AddressInfo } from 'node:net';
 
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { ClientCapabilities } from '@modelcontextprotocol/sdk/types.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { McpClientCapability } from '../src/capabilities/types.js';
 import { MCP_SESSION_ID_HEADER } from '../src/http-header-names.js';
+import { getMcpSession, type McpSession } from '../src/mcp-session-context.js';
 import * as lazyAuth from '../src/oauth/lazy-auth.js';
 import { buildMcpServer } from '../src/server/build-server.js';
 import type { TransportConfig } from '../src/server/parse-args.js';
 import { runMcpHttp, type McpHttpServer } from '../src/server/run-http.js';
+import { McpTransport } from '../src/server/transport.js';
+import { toolCallContext } from '../src/tool-call-context.js';
 import { defineToolWithCapabilities } from '../src/tools/define-tool-with-capabilities.js';
 import { defineTool, type ToolDefinition } from '../src/tools/types.js';
 import {
@@ -30,7 +35,7 @@ const MCP_APP_CAPABILITIES: ClientCapabilities = {
 
 function testConfig(port: number): TransportConfig {
   return {
-    transport: 'http',
+    transport: McpTransport.Http,
     port,
     host: '127.0.0.1',
     mcpPath: '/mcp',
@@ -207,7 +212,7 @@ describe('buildMcpServer per-tool requireAuth', () => {
             name: 'build-server-test',
             version: '0.0.1',
             tools: [publicTool, protectedTool],
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),
@@ -239,10 +244,66 @@ describe('buildMcpServer per-tool requireAuth', () => {
     expect(ensureLazyOAuthAuthSpy).not.toHaveBeenCalled();
   });
 
-  it('runs lazy OAuth for tools that require auth', async () => {
+  it('never signs in or loads a saved login over HTTP', async () => {
     const sessionId = await initSession(baseUrl);
     await callTool(baseUrl, sessionId, 'protected_echo', 3);
-    expect(ensureLazyOAuthAuthSpy).toHaveBeenCalledTimes(1);
+    expect(ensureLazyOAuthAuthSpy).not.toHaveBeenCalled();
+  });
+
+  /** A stdio-mode server and a client linked to it in memory. */
+  async function connectStdioServer(): Promise<{
+    client: Client;
+    close: () => Promise<void>;
+  }> {
+    const server = buildMcpServer({
+      name: 'build-server-test',
+      version: '0.0.1',
+      tools: [publicTool, protectedTool],
+      transport: McpTransport.Stdio,
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'build-server-test-client', version: '0.1.0' });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+    return {
+      client,
+      close: async () => {
+        await client.close();
+        await server.close();
+      },
+    };
+  }
+
+  it('runs lazy OAuth over stdio for tools that require auth', async () => {
+    const { client, close } = await connectStdioServer();
+    try {
+      await client.callTool({ name: 'public_echo', arguments: {} });
+      expect(ensureLazyOAuthAuthSpy).not.toHaveBeenCalled();
+
+      await client.callTool({ name: 'protected_echo', arguments: {} });
+      expect(ensureLazyOAuthAuthSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      await close();
+    }
+  });
+
+  it('runs lazy OAuth inside the call, so a sign-in prompt reaches the caller', async () => {
+    let session: McpSession | undefined;
+    let toolName: string | undefined;
+    ensureLazyOAuthAuthSpy.mockImplementation(async () => {
+      session = getMcpSession();
+      toolName = toolCallContext.getStore()?.toolName;
+    });
+
+    const { client, close } = await connectStdioServer();
+    try {
+      await client.callTool({ name: 'protected_echo', arguments: {} });
+    } finally {
+      await close();
+    }
+
+    expect(session?.request?.id).toBeDefined();
+    expect(session?.request?.signal).toBeInstanceOf(AbortSignal);
+    expect(toolName).toBe('protected_echo');
   });
 });
 
@@ -261,7 +322,7 @@ describe('buildMcpServer instructions', () => {
             version: '0.0.1',
             tools: [publicTool],
             instructions: 'Call docs_list before API tools.',
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),
@@ -323,7 +384,7 @@ describe('buildMcpServer requireSombra ListTools meta', () => {
             name: 'require-sombra-test',
             version: '0.0.1',
             tools: [publicTool, sombraTool],
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),
@@ -427,7 +488,7 @@ describe('buildMcpServer without UI resources', () => {
             name: 'no-ui-test',
             version: '0.0.1',
             tools: [publicTool],
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),
@@ -501,7 +562,7 @@ describe('buildMcpServer prompts', () => {
                 ],
               },
             ],
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),
@@ -571,7 +632,7 @@ describe('buildMcpServer MCP Apps', () => {
             name: 'ui-test',
             version: '0.0.1',
             tools: [publicTool, capabilityAwareTool()],
-            transport: 'http',
+            transport: McpTransport.Http,
           }),
       },
       testConfig(0),

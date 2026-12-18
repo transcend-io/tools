@@ -1,18 +1,27 @@
 import path from 'node:path';
 
-import { buildTranscendGraphQLClient } from '@transcend-io/sdk';
+import {
+  buildTranscendGraphQLClient,
+  fetchConsentManagerId,
+  mergeTranscendInputs,
+  parseTranscendYaml,
+  previewPush,
+  renderPushPlan,
+  syncConfigurationToTranscend,
+  TranscendInput,
+  type PushPlan,
+  type TranscendPullResource,
+} from '@transcend-io/sdk';
 import { mapSeries } from '@transcend-io/utils';
+import cliProgress from 'cli-progress';
 import colors from 'colors';
 
-import { TranscendInput } from '../../../codecs.js';
 import { ADMIN_DASH_INTEGRATIONS } from '../../../constants.js';
 import type { LocalContext } from '../../../context.js';
 import { validateTranscendAuth, filterFileNames } from '../../../lib/api-keys/index.js';
 import { doneInputValidation } from '../../../lib/cli/done-input-validation.js';
-import { syncConfigurationToTranscend } from '../../../lib/graphql/index.js';
 import { parseVariablesFromString } from '../../../lib/helpers/parseVariablesFromString.js';
-import { mergeTranscendInputs } from '../../../lib/mergeTranscendInputs.js';
-import { parseTranscendYaml } from '../../../lib/readTranscendYaml.js';
+import { filterToResources } from './helpers.js';
 
 /**
  * Sync configuration to Transcend
@@ -57,6 +66,7 @@ async function syncConfiguration({
       classifyService,
       deleteExtraAttributeValues,
       logger,
+      progressReporter: new cliProgress.SingleBar({}, cliProgress.Presets.shades_classic),
     });
     if (!result.success) {
       result.errors.forEach(({ resource, item, message }) => {
@@ -72,6 +82,72 @@ async function syncConfiguration({
   }
 }
 
+/**
+ * Work out what a push would change by pulling the current state of the organization
+ * and comparing it with the file. Nothing is written.
+ *
+ * @param options - Options
+ * @returns The plan
+ */
+async function previewConfiguration({
+  transcendUrl,
+  auth,
+  pageSize,
+  contents,
+  deleteExtraAttributeValues,
+}: {
+  /** Transcend YAML */
+  contents: TranscendInput;
+  /** Transcend URL */
+  transcendUrl: string;
+  /** API key */
+  auth: string;
+  /** Page size */
+  pageSize: number;
+  /** Delete attribute values missing from the file */
+  deleteExtraAttributeValues: boolean;
+}): Promise<PushPlan> {
+  const client = buildTranscendGraphQLClient(transcendUrl, auth);
+  return previewPush(client, contents, { pageSize, deleteExtraAttributeValues });
+}
+
+/**
+ * Stop unless the organization behind the API key has the expected consent manager bundle id.
+ * This protects CI from pushing a file with the API key of the wrong organization.
+ *
+ * @param options - Options
+ * @throws When the id differs, or the organization has no consent manager
+ */
+async function assertExpectedBundleId({
+  transcendUrl,
+  auth,
+  expectBundleId,
+}: {
+  /** Transcend URL */
+  transcendUrl: string;
+  /** API key */
+  auth: string;
+  /** The bundle id the organization must have */
+  expectBundleId: string;
+}): Promise<void> {
+  const client = buildTranscendGraphQLClient(transcendUrl, auth);
+  let actual: string;
+  try {
+    actual = await fetchConsentManagerId(client);
+  } catch (err) {
+    throw new Error(
+      `Could not read the consent manager bundle id for this API key, so --expectBundleId=${expectBundleId} cannot be checked. ` +
+        `The organization may have no consent manager. Nothing was pushed. Details: ${err.message}`,
+    );
+  }
+  if (actual !== expectBundleId) {
+    throw new Error(
+      `The consent manager bundle id of this organization is ${actual}, but --expectBundleId expects ${expectBundleId}. ` +
+        'The API key may belong to a different organization. Nothing was pushed.',
+    );
+  }
+}
+
 export interface PushCommandFlags {
   auth: string;
   file: string;
@@ -81,6 +157,10 @@ export interface PushCommandFlags {
   publishToPrivacyCenter: boolean;
   classifyService: boolean;
   deleteExtraAttributeValues: boolean;
+  dryRun: boolean;
+  json: boolean;
+  expectBundleId?: string;
+  resources?: TranscendPullResource[];
 }
 
 export async function push(
@@ -94,12 +174,25 @@ export async function push(
     publishToPrivacyCenter,
     classifyService,
     deleteExtraAttributeValues,
+    dryRun,
+    json,
+    expectBundleId,
+    resources,
   }: PushCommandFlags,
 ): Promise<void> {
   doneInputValidation(this.process);
 
   // Parse authentication as API key or path to list of API keys
   const apiKeyOrList = await validateTranscendAuth(auth, this);
+
+  if (expectBundleId !== undefined && typeof apiKeyOrList !== 'string') {
+    throw new Error(
+      '--expectBundleId cannot be used with a list of API keys, because one bundle id cannot match many organizations. Push to one organization at a time.',
+    );
+  }
+  if (resources && resources.length === 0) {
+    throw new Error('--resources needs at least one resource name.');
+  }
 
   const vars = parseVariablesFromString(variables);
 
@@ -128,7 +221,7 @@ export async function push(
         ),
       );
       this.process.exit(1);
-    } else {
+    } else if (!json) {
       this.logger.info(colors.magenta(`Reading file "${filePath}"...`));
     }
 
@@ -139,7 +232,9 @@ export async function push(
         vars,
         filePath,
       );
-      this.logger.info(colors.green(`Successfully read in "${filePath}"`));
+      if (!json) {
+        this.logger.info(colors.green(`Successfully read in "${filePath}"`));
+      }
       return {
         content: newContents,
         name: filePath.split('/').pop()!.replace('.yml', ''),
@@ -158,7 +253,40 @@ export async function push(
   if (typeof apiKeyOrList === 'string') {
     // if passed multiple inputs, merge them together
     const [base, ...rest] = transcendInputs.map(({ content }) => content);
-    const contents = mergeTranscendInputs(base, ...rest);
+    let contents = mergeTranscendInputs(base, ...rest);
+    if (resources) {
+      contents = filterToResources(contents, resources);
+    }
+
+    if (expectBundleId !== undefined) {
+      await assertExpectedBundleId({
+        transcendUrl,
+        auth: apiKeyOrList,
+        expectBundleId,
+      });
+    }
+
+    // preview only: show what would change and stop
+    if (dryRun) {
+      try {
+        const plan = await previewConfiguration({
+          transcendUrl,
+          auth: apiKeyOrList,
+          contents,
+          pageSize,
+          deleteExtraAttributeValues,
+        });
+        if (json) {
+          this.process.stdout.write(`${JSON.stringify({ dryRun: true, targets: [{ plan }] })}\n`);
+        } else {
+          this.logger.info(renderPushPlan(plan, { title: 'Push preview (nothing was changed)' }));
+        }
+      } catch (err) {
+        this.logger.error(colors.red(`Failed to preview the push: ${err.message}`));
+        this.process.exit(1);
+      }
+      return;
+    }
 
     // sync the configuration
     const success = await syncConfiguration({
@@ -194,14 +322,22 @@ export async function push(
     }
 
     const encounteredErrors: string[] = [];
+    const previews: {
+      /** Organization the plan is for */
+      organization: string;
+      /** What push would do */
+      plan: PushPlan;
+    }[] = [];
     await mapSeries(apiKeyOrList, async (apiKey, ind) => {
       const prefix = `[${ind + 1}/${apiKeyOrList.length}][${apiKey.organizationName}] `;
-      this.logger.info(
-        colors.magenta(`~~~\n\n${prefix}Attempting to push configuration...\n\n~~~`),
-      );
+      if (!dryRun) {
+        this.logger.info(
+          colors.magenta(`~~~\n\n${prefix}Attempting to push configuration...\n\n~~~`),
+        );
+      }
 
       // use the merged contents if 1 yml passed, else use the contents that map to that organization
-      const useContents =
+      let useContents =
         transcendInputs.length === 1
           ? transcendInputs[0].content
           : transcendInputs.find((input) => input.name === apiKey.organizationName)?.content;
@@ -214,6 +350,40 @@ export async function push(
           ),
         );
         encounteredErrors.push(apiKey.organizationName);
+        return;
+      }
+
+      if (resources) {
+        try {
+          useContents = filterToResources(useContents, resources);
+        } catch (err) {
+          this.logger.error(colors.red(`${prefix}${err.message}`));
+          encounteredErrors.push(apiKey.organizationName);
+          return;
+        }
+      }
+
+      if (dryRun) {
+        try {
+          const plan = await previewConfiguration({
+            transcendUrl,
+            auth: apiKey.apiKey,
+            contents: useContents,
+            pageSize,
+            deleteExtraAttributeValues,
+          });
+          previews.push({ organization: apiKey.organizationName, plan });
+          if (!json) {
+            this.logger.info(
+              renderPushPlan(plan, {
+                title: `${prefix}Push preview (nothing was changed)`,
+              }),
+            );
+          }
+        } catch (err) {
+          this.logger.error(colors.red(`${prefix}Failed to preview the push: ${err.message}`));
+          encounteredErrors.push(apiKey.organizationName);
+        }
         return;
       }
 
@@ -236,6 +406,10 @@ export async function push(
       }
     });
 
+    if (json && dryRun) {
+      this.process.stdout.write(`${JSON.stringify({ dryRun: true, targets: previews })}\n`);
+    }
+
     if (encounteredErrors.length > 0) {
       this.logger.info(
         colors.red(
@@ -246,6 +420,10 @@ export async function push(
       );
 
       this.process.exit(1);
+    }
+
+    if (dryRun) {
+      return;
     }
   }
 

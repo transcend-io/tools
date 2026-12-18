@@ -1,9 +1,7 @@
 /* eslint-disable no-multi-str -- Break long strings into multiple lines. This syntax is required for the TS compiler to check against MarkdownLink */
 
 import { TRANSCEND_SCOPES, type ScopeName } from '@transcend-io/privacy-types';
-
-import { TR_YML_RESOURCE_TO_FIELD_NAME } from '../../constants.js';
-import { TranscendPullResource } from '../../enums.js';
+import { TR_YML_RESOURCE_TO_FIELD_NAME, TranscendPullResource } from '@transcend-io/sdk';
 
 /** A markdown link */
 type MarkdownLink = `[${string}](https://${string})`;
@@ -93,6 +91,13 @@ const RESOURCE_DOCUMENTATION: Record<
     description: 'Consent Manager Cookie definitions.',
     markdownLinks: [
       '[Consent Management -> Cookies](https://app.transcend.io/consent-manager/cookies/approved)',
+    ],
+  },
+  [TranscendPullResource.ConsentSites]: {
+    description:
+      'Consent Manager Site definitions (hosts that Airgap discovers), with owners and teams.',
+    markdownLinks: [
+      '[Consent Management -> Domains](https://app.transcend.io/consent-manager/domains)',
     ],
   },
   [TranscendPullResource.ConsentManager]: {
@@ -205,6 +210,11 @@ const RESOURCE_DOCUMENTATION: Record<
     markdownLinks: [
       '[Workflows -> DSR Workflows](https://app.transcend.io/privacy-requests/workflows)',
     ],
+  },
+  [TranscendPullResource.WebAuditorTests]: {
+    description:
+      'Web Auditor test definitions: URL scans with pass or fail assertions. Tests with a schedule block sync to Web Auditor schedules.',
+    markdownLinks: ['[Web Auditor](https://app.transcend.io/auditor)'],
   },
 };
 

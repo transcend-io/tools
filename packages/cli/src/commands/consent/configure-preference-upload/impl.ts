@@ -11,18 +11,16 @@ import {
   parsePreferenceIdentifiersFromCsv,
   parsePreferenceFileFormatFromCsv,
   parsePreferenceAndPurposeValuesFromCsv,
-} from '../../../lib/preference-management/index.js';
+} from '../../../lib/preference-management/file-format/index.js';
 import { readCsv } from '../../../lib/requests/index.js';
 import { computeSchemaFile } from '../upload-preferences/artifacts/index.js';
 import { buildSyntheticRows, scanCsvFiles } from './helpers.js';
 
 export interface ConfigurePreferenceUploadFlags {
   auth: string;
-  sombraAuth?: string;
   transcendUrl: string;
   directory: string;
   schemaFilePath?: string;
-  partition: string;
 }
 
 /**
@@ -75,7 +73,7 @@ export async function configurePreferenceUpload(
   const schemaState = new PersistedState(schemaFile, FileFormatState, initial);
 
   // 4) Interactive: select identifier columns
-  this.logger.info(colors.green('\n[Step 1/6] Identifier column selection...'));
+  this.logger.info(colors.green('\n[Step 1/7] Identifier column selection...'));
   const existingIdentifierCols = Object.keys(schemaState.getValue('columnToIdentifier'));
   let identifierColumns: string[];
   if (existingIdentifierCols.length > 0) {
@@ -121,7 +119,7 @@ export async function configurePreferenceUpload(
 
   // 5) Map identifier columns to org identifier names
   this.logger.info(
-    colors.green(`\n[Step 2/6] Identifier name mapping (validating sample: ${files[0]})...`),
+    colors.green(`\n[Step 2/7] Identifier name mapping (validating sample: ${files[0]})...`),
   );
   const sampleRows = readCsv(files[0], t.record(t.string, t.string));
   await parsePreferenceIdentifiersFromCsv(sampleRows, {
@@ -134,7 +132,7 @@ export async function configurePreferenceUpload(
   const identifierCols = Object.keys(schemaState.getValue('columnToIdentifier'));
 
   // 6) Select timestamp column (only needs column names, not full rows)
-  this.logger.info(colors.green('\n[Step 3/6] Timestamp column selection...'));
+  this.logger.info(colors.green('\n[Step 3/7] Timestamp column selection...'));
   const timestampChoices = headers.filter((h) => !identifierCols.includes(h));
   await parsePreferenceFileFormatFromCsv(
     [
@@ -146,7 +144,7 @@ export async function configurePreferenceUpload(
   );
 
   // 7) Select which remaining columns map to purposes/preferences
-  this.logger.info(colors.green('\n[Step 4/6] Purpose/preference column selection...'));
+  this.logger.info(colors.green('\n[Step 4/7] Purpose/preference column selection...'));
   const timestampCol = schemaState.getValue('timestampColumn');
   const mappedSoFar = [...identifierCols, ...(timestampCol ? [timestampCol] : [])];
   const remainingColumns = headers.filter((h) => !mappedSoFar.includes(h));
@@ -163,10 +161,55 @@ export async function configurePreferenceUpload(
     },
   ]);
 
-  const nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+  let nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+
+  // 7b) Optionally map one column to the record locale and one to the birth date
+  this.logger.info(
+    colors.green('\n[Step 5/7] Locale and birth date column selection (optional)...'),
+  );
+  const NO_COLUMN_CHOICE = '(none)';
+  const selectOptionalColumn = async (
+    message: string,
+    choices: string[],
+  ): Promise<string | undefined> => {
+    if (choices.length === 0) return undefined;
+    const { col } = await inquirer.prompt<{ col: string }>([
+      {
+        name: 'col',
+        type: 'list',
+        message,
+        choices: [NO_COLUMN_CHOICE, ...choices],
+      },
+    ]);
+    return col === NO_COLUMN_CHOICE ? undefined : col;
+  };
+
+  const localeColumn = await selectOptionalColumn(
+    'Select the column that holds the record locale (e.g. en-US)',
+    nonPurposeColumns,
+  );
+  if (localeColumn) {
+    schemaState.setValue(localeColumn, 'localeColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== localeColumn);
+  } else {
+    // Clear any value saved by a previous configure run so uploads do not
+    // keep reading a column the user just deselected.
+    schemaState.setValue(undefined, 'localeColumn');
+  }
+
+  const birthDateColumn = await selectOptionalColumn(
+    'Select the column that holds the birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY)',
+    nonPurposeColumns,
+  );
+  if (birthDateColumn) {
+    schemaState.setValue(birthDateColumn, 'birthDateColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== birthDateColumn);
+  } else {
+    schemaState.setValue(undefined, 'birthDateColumn');
+  }
 
   // 8) Build synthetic rows driven ONLY by purpose column unique values
-  this.logger.info(colors.green('\n[Step 5/6] Mapping purpose values...'));
+  this.logger.info(colors.green('\n[Step 6/7] Mapping purpose values...'));
   const syntheticRows = buildSyntheticRows(headers, uniqueValuesByColumn, purposeColumns);
   this.logger.info(
     colors.green(
@@ -184,7 +227,7 @@ export async function configurePreferenceUpload(
   });
 
   // 10) Metadata: select which remaining columns to INCLUDE as metadata
-  this.logger.info(colors.green('\n[Step 6/6] Metadata column selection...'));
+  this.logger.info(colors.green('\n[Step 7/7] Metadata column selection...'));
   if (nonPurposeColumns.length > 0) {
     this.logger.info(
       colors.magenta('\nRemaining unmapped columns:\n' + `  ${nonPurposeColumns.join(', ')}\n`),
@@ -235,6 +278,8 @@ export async function configurePreferenceUpload(
     ...ignoredCols,
     ...metadataCols,
     ...(timestampCol ? [timestampCol] : []),
+    ...(localeColumn ? [localeColumn] : []),
+    ...(birthDateColumn ? [birthDateColumn] : []),
   ]);
   const unmapped = headers.filter((h) => !allMapped.has(h));
   if (unmapped.length > 0) {
@@ -253,6 +298,8 @@ export async function configurePreferenceUpload(
     colors.green(
       `  Identifiers: ${identifierCols.join(', ')}\n` +
         `  Timestamp: ${timestampCol || '(none)'}\n` +
+        `  Locale column: ${localeColumn || '(none)'}\n` +
+        `  Birth date column: ${birthDateColumn || '(none)'}\n` +
         `  Purpose columns: ${purposeCols.join(', ')}\n` +
         `  Metadata: ${metadataCols.join(', ') || '(none)'}\n` +
         `  Ignored: ${ignoredCols.join(', ') || '(none)'}`,

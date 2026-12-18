@@ -2,6 +2,15 @@
  * Transcend MCP Server - Shared Type Definitions
  */
 
+import {
+  AssessmentFormStatus,
+  ConsentTrackerSource,
+  ConsentTrackerStatus,
+  DataFlowScope,
+  type RequestStatus,
+  type RetentionType,
+} from '@transcend-io/privacy-types';
+
 // Common Types
 export interface PaginationInfo {
   hasNextPage: boolean;
@@ -49,24 +58,6 @@ export type RequestType =
   | 'BUSINESS_PURPOSE'
   | 'PLACE_ON_LEGAL_HOLD'
   | 'REMOVE_FROM_LEGAL_HOLD';
-
-export type RequestStatus =
-  | 'REQUEST_MADE'
-  | 'FAILED_VERIFICATION'
-  | 'ENRICHING'
-  | 'ON_HOLD'
-  | 'WAITING'
-  | 'COMPILING'
-  | 'APPROVING'
-  | 'DELAYED'
-  | 'COMPLETED'
-  | 'DOWNLOADABLE'
-  | 'VIEW_CATEGORIES'
-  | 'CANCELED'
-  | 'SECONDARY'
-  | 'SECONDARY_COMPLETED'
-  | 'SECONDARY_APPROVING'
-  | 'REVOKED';
 
 export interface Subject {
   id: string;
@@ -585,10 +576,6 @@ export interface DataFlow {
   createdAt: string;
 }
 
-export type ConsentTrackerStatus = 'LIVE' | 'NEEDS_REVIEW';
-export type ConsentTrackerSource = 'MANUAL' | 'SCAN' | 'TELEMETRY';
-export type DataFlowScope = 'HOST' | 'PATH' | 'QUERY_PARAM' | 'REGEX' | 'CSP';
-
 export interface CookieService {
   id: string;
   title: string;
@@ -743,6 +730,8 @@ export interface DataSubject {
   title?: string;
   /** Whether the subject type is active */
   active?: boolean;
+  /** Display description from transcend.yml `description` */
+  description?: string;
 }
 
 export interface DataSiloDetails extends DataSilo {
@@ -898,6 +887,10 @@ export interface SubDataPoint {
   purposes?: DataPurpose[];
   /** Whether the field is visible in access requests */
   accessRequestVisibilityEnabled?: boolean;
+  /** Retention schedule type for this field */
+  retentionType?: RetentionType;
+  /** Retention period in days when retention type is a stated period */
+  retentionPeriod?: number;
 }
 
 export interface DataCategory {
@@ -972,6 +965,8 @@ export interface Identifier {
   isVerifiedAtIngest?: boolean;
   selectOptions?: string[];
   prompt?: string;
+  /** Human-readable description shown in the privacy center */
+  displayDescription?: string;
 }
 
 export interface DataPointSubDataPointInput {
@@ -993,6 +988,10 @@ export interface DataPointSubDataPointInput {
     /** Subcategory name */
     name: string;
   }[];
+  /** Retention schedule type */
+  retentionType?: RetentionType;
+  /** Retention period in days for stated period types */
+  retentionPeriod?: number;
 }
 
 export interface DataPointUpdateOrCreateInput {
@@ -1282,14 +1281,6 @@ export interface PendingRequestItem {
 }
 
 // Assessment Types
-export type AssessmentFormStatus =
-  | 'DRAFT'
-  | 'SHARED'
-  | 'IN_PROGRESS'
-  | 'IN_REVIEW'
-  | 'CHANGES_REQUESTED'
-  | 'REJECTED'
-  | 'APPROVED';
 
 /** @deprecated Use AssessmentFormStatus */
 export type AssessmentStatus = AssessmentFormStatus;

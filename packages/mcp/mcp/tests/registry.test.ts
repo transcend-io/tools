@@ -6,6 +6,7 @@ import {
   type AuthCredentials,
   type ToolClients,
 } from '@transcend-io/mcp-server-base';
+import { getConfigTools } from '@transcend-io/mcp-server-config';
 import { getConsentTools } from '@transcend-io/mcp-server-consent';
 import { getCustomFunctionsTools } from '@transcend-io/mcp-server-custom-functions';
 import { getDiscoveryTools } from '@transcend-io/mcp-server-discovery';
@@ -13,10 +14,13 @@ import { getDocsTools } from '@transcend-io/mcp-server-docs';
 import { getDSRTools } from '@transcend-io/mcp-server-dsr';
 import { getInventoryTools } from '@transcend-io/mcp-server-inventory';
 import { getPreferenceTools } from '@transcend-io/mcp-server-preferences';
+import { getPrivacyCenterTools } from '@transcend-io/mcp-server-privacy-center';
 import { getWorkflowTools } from '@transcend-io/mcp-server-workflows';
+import { TranscendMcpServer } from '@transcend-io/sdk';
 import { describe, it, expect, vi } from 'vitest';
 
 import { TranscendGraphQLClient } from '../src/graphql-client.js';
+import type { McpServerAllowlist } from '../src/mcp-server-allowlist.js';
 import { ToolRegistry } from '../src/registry.js';
 import { EXPECTED_UMBRELLA_TOOL_COUNT } from './umbrella-tool-count.js';
 
@@ -40,7 +44,9 @@ const allTools = [
   ...getDocsTools(mockClients),
   ...getAssessmentTools(mockClients),
   ...getWorkflowTools(mockClients),
+  ...getPrivacyCenterTools(mockClients),
   ...getAdminTools(mockClients),
+  ...getConfigTools(mockClients),
 ];
 
 describe('ToolRegistry', () => {
@@ -118,6 +124,30 @@ describe('ToolRegistry', () => {
     });
 
     expect(registry.getTool('nonexistent_tool')).toBeUndefined();
+  });
+
+  it('registers only allowlisted domains', () => {
+    const allowlist: McpServerAllowlist = new Set([
+      TranscendMcpServer.Config,
+      TranscendMcpServer.Consent,
+    ]);
+    const rest = new TranscendRestClient(TEST_AUTH, 'http://localhost:0');
+    const graphql = new TranscendGraphQLClient(TEST_AUTH, 'http://localhost:0');
+    const registry = new ToolRegistry(
+      {
+        rest,
+        graphql,
+        dashboardUrl: 'https://app.transcend.io',
+        transcendApiUrl: 'http://localhost:0',
+        auth: TEST_AUTH,
+      },
+      allowlist,
+    );
+
+    expect(registry.getTool('config_pull')).toBeDefined();
+    expect(registry.getTool('consent_write_sites')).toBeDefined();
+    expect(registry.getTool('docs_list')).toBeUndefined();
+    expect(registry.getTool('dsr_list')).toBeUndefined();
   });
 
   it('executeTool throws for unknown tools', async () => {

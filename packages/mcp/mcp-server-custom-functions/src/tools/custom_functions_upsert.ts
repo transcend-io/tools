@@ -1,12 +1,11 @@
 import {
   createToolResult,
   defineTool,
-  ErrorCode,
   ToolError,
   z,
   type ToolClients,
 } from '@transcend-io/mcp-server-base';
-import { CustomFunctionType } from '@transcend-io/privacy-types';
+import { McpToolErrorCode, CustomFunctionType } from '@transcend-io/privacy-types';
 
 import type { CustomFunctionSummary, CustomFunctionsMixin } from '../graphql.js';
 import {
@@ -294,7 +293,12 @@ export function createCustomFunctionsUpsertTool(clients: ToolClients) {
         'creates a data silo. Check name, type, code, allowedHosts, and environmentVariables ' +
         'before agreeing.',
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     zodSchema: CustomFunctionsUpsertSchema,
     handler: async ({
       id,
@@ -329,7 +333,7 @@ export function createCustomFunctionsUpsertTool(clients: ToolClients) {
         })
       ) {
         throw new ToolError(
-          ErrorCode.VALIDATION_ERROR,
+          McpToolErrorCode.ValidationError,
           'Nothing to update. Pass name, description, code, environmentVariables, allowedHosts, ' +
             'or other version fields.',
           false,
@@ -342,7 +346,7 @@ export function createCustomFunctionsUpsertTool(clients: ToolClients) {
         storedSummary = await graphql.getCustomFunctionSummary(id);
         if (inputType && inputType !== storedSummary.type) {
           throw new ToolError(
-            ErrorCode.VALIDATION_ERROR,
+            McpToolErrorCode.ValidationError,
             `type cannot be changed after create (stored type is ${storedSummary.type}).`,
             false,
             { storedType: storedSummary.type },
@@ -431,7 +435,7 @@ export function createCustomFunctionsUpsertTool(clients: ToolClients) {
           priorEnvKeys = envEntries.map((entry) => entry.key);
           const flipError = secretToPlainFlipError(envEntries, environmentVariables);
           if (flipError) {
-            throw new ToolError(ErrorCode.VALIDATION_ERROR, flipError, false, {
+            throw new ToolError(McpToolErrorCode.ValidationError, flipError, false, {
               recovery: 'dashboard',
             });
           }

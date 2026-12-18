@@ -1,5 +1,88 @@
 # @transcend-io/airgap.js-types
 
+## 14.10.1
+
+### Patch Changes
+
+- 93bafd0: `BannerContext.property` now accepts `'react-native-ui'` in addition to `'web'` and `'mobile'`, so consent collected by the React Native UI validates instead of counting as invalid.
+
+## 14.10.0
+
+### Minor Changes
+
+- 4ff2a8d: Add `ConsentCollectionInput` and an optional `collection` block on `ConsentPreferencesBody` for facts about how consent was collected. Banner context now goes in `collection.bannerContext` instead of `consent.metadata.tcmp.bannerContext`, so it is archived with the record of consent and never stored on the preference record.
+
+  Migration:
+  - Send banner context as `collection.bannerContext` on the sync body. `metadata.tcmp.bannerContext` is no longer part of the type.
+  - `ConsentPreferencesBody` is now an intersection codec. Code that read `ConsentPreferencesBody.props` should use `ConsentPreferencesBody.types[0].props`.
+
+## 14.9.0
+
+### Minor Changes
+
+- 5be3ffd: Add `airgap.getVisitorId()` to the `AirgapAPI` type. It returns the anonymous visitor ID, or `null` when the `auditConsent` load option is off.
+
+## 14.8.1
+
+### Patch Changes
+
+- c1511e5: `BannerContext` now accepts the `{ dropped: true, bytes }` overrides marker that Consent UI v2 sends when overrides exceed 2 KB, so those records of consent are no longer rejected. Add the `BannerContextClientOverrides` codec.
+
+## 14.8.0
+
+### Minor Changes
+
+- 2a3ffe2: Add the `BannerContext` and `BannerContextOverridesDropped` codecs so consent clients and the record of consent write path share one banner context shape, and accept `metadata.tcmp.bannerContext` on consent details. Add `StoredBannerContext` for reading stored records of consent, where `overrides` may be the dropped marker.
+
+## 14.7.0
+
+### Minor Changes
+
+- 3307855: Replace the dedicated `consent-sync-error` event with a general `error` event. Listeners read `detail.type` from the new `AirgapError` enum (`AirgapError.Sync` for failed consent writes). Migrate with `airgap.addEventListener('error', ({ detail }) => { if (detail.type !== 'sync') return; ... })`.
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+## 14.6.0
+
+### Minor Changes
+
+- ebf33a8: Add types for the new `consent-sync-error` airgap.js event. airgap.js will fire it when it cannot save consent to your sync endpoint. `airgap.addEventListener('consent-sync-error', ...)` gives a typed `detail` with the failure reason, HTTP status, the consent that failed to save, the attempt number, and whether retries are exhausted.
+
+## 14.5.0
+
+### Minor Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+
+### Patch Changes
+
+- Updated dependencies [6bd42eb]
+  - @transcend-io/internationalization@4.3.0
+
+## 14.4.0
+
+### Minor Changes
+
+- 08e77a6: Move the consent-manager transcend.yml codec into privacy-types; it imports view state, browser language, and consent expiry enums from airgap.js-types. Drop the runtime privacy-types dependency from airgap.js-types (Region.country is typed as string). SDK and airgap.js-types import paths are unchanged.
+
+## 14.3.0
+
+### Minor Changes
+
+- 1f2072c: Align airgap.js-types with main ag-types for policy-update events and pending-event block() serialization. Add UserOrderField, AssessmentFormRawOrderField, and OPAExplainMode to privacy-types and consume them in admin and assessment MCP tools and policy CLI explain flags.
+
+### Patch Changes
+
+- Updated dependencies [1f2072c]
+  - @transcend-io/privacy-types@7.3.0
+
+## 14.2.51
+
+### Patch Changes
+
+- Updated dependencies [fb660b4]
+- Updated dependencies [7f568ab]
+  - @transcend-io/privacy-types@7.0.0
+
 ## 14.2.50
 
 ### Patch Changes

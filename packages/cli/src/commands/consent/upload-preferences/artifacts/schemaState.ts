@@ -18,6 +18,10 @@ export interface PreferenceSchemaInterface {
   getColumnToMetadata(): ColumnMetadataMap | undefined;
   /** CSV columns to ignore during upload */
   getColumnsToIgnore(): string[];
+  /** Name of the column used as record locale, if any */
+  getLocaleColumn(): string | undefined;
+  /** Name of the column used as record birth date, if any */
+  getBirthDateColumn(): string | undefined;
   /** The underlying persisted schema file */
   state: PersistedState<typeof FileFormatState>;
 }
@@ -63,6 +67,8 @@ export async function makeSchemaState(filepath: string): Promise<PreferenceSchem
       getColumnToIdentifier: (): ColumnIdentifierMap => state.getValue('columnToIdentifier'),
       getColumnToMetadata: (): ColumnMetadataMap | undefined => state.getValue('columnToMetadata'),
       getColumnsToIgnore: (): string[] => state.getValue('columnsToIgnore') ?? [],
+      getLocaleColumn: (): string | undefined => state.getValue('localeColumn'),
+      getBirthDateColumn: (): string | undefined => state.getValue('birthDateColumn'),
     };
   } catch (err) {
     throw new Error(

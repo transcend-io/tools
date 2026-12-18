@@ -1,5 +1,4 @@
 import {
-  ErrorCode,
   ToolError,
   TranscendGraphQLBase,
   type BusinessEntity,
@@ -30,7 +29,11 @@ import {
   type VendorUpdateInput,
   type VendorWriteInput,
 } from '@transcend-io/mcp-server-base';
-import { DefaultPurposeSubCategoryType } from '@transcend-io/privacy-types';
+import {
+  DefaultPurposeSubCategoryType,
+  McpToolErrorCode,
+  type RetentionType,
+} from '@transcend-io/privacy-types';
 
 import { graphql } from './__generated__/gql.js';
 
@@ -85,6 +88,7 @@ function mapDataSubject(node: {
   type: string;
   active?: boolean | null;
   title?: { defaultMessage: string } | string | null;
+  displayDescription?: { defaultMessage: string } | null;
 }): DataSubject {
   const title =
     typeof node.title === 'string' ? node.title : (node.title?.defaultMessage ?? undefined);
@@ -93,6 +97,7 @@ function mapDataSubject(node: {
     type: node.type,
     title,
     active: node.active ?? undefined,
+    description: node.displayDescription?.defaultMessage ?? undefined,
   };
 }
 
@@ -417,6 +422,7 @@ export class InventoryMixin extends TranscendGraphQLBase {
             id
             title
             type
+            description
             isLive
             outerType
             createdAt
@@ -610,7 +616,7 @@ export class InventoryMixin extends TranscendGraphQLBase {
       } catch (error) {
         const updateError = error instanceof Error ? error.message : String(error);
         throw new ToolError(
-          ErrorCode.API_ERROR,
+          McpToolErrorCode.ApiError,
           `Data silo created but metadata update failed. Retry with dataSiloId "${dataSilo.id}" instead of integrationName.`,
           false,
           {
@@ -815,6 +821,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
               purpose
               description
             }
+            retentionType
+            retentionPeriod
           }
           totalCount
         }
@@ -825,6 +833,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
       name: string;
       description: string | null;
       accessRequestVisibilityEnabled: boolean;
+      retentionType: string | null;
+      retentionPeriod: number | null;
       categories: { id: string; name: string | null; category: string }[];
       purposes: {
         id: string;
@@ -842,6 +852,8 @@ export class InventoryMixin extends TranscendGraphQLBase {
         accessRequestVisibilityEnabled: node.accessRequestVisibilityEnabled,
         categories: node.categories.map(mapDataCategory),
         purposes: node.purposes.map(mapDataPurpose),
+        ...(node.retentionType ? { retentionType: node.retentionType as RetentionType } : {}),
+        ...(node.retentionPeriod != null ? { retentionPeriod: node.retentionPeriod } : {}),
       }),
     });
   }
@@ -887,6 +899,9 @@ export class InventoryMixin extends TranscendGraphQLBase {
           title {
             defaultMessage
           }
+          displayDescription {
+            defaultMessage
+          }
         }
       }
     `;
@@ -895,6 +910,7 @@ export class InventoryMixin extends TranscendGraphQLBase {
       type: string;
       active: boolean;
       title: { defaultMessage: string } | null;
+      displayDescription: { defaultMessage: string } | null;
     };
     const data = await this.makeRequest<{ internalSubjects: RawSubject[] }>(query);
     const nodes = data.internalSubjects.map(mapDataSubject);
@@ -1032,12 +1048,30 @@ export class InventoryMixin extends TranscendGraphQLBase {
             name
             type
             isRequiredInForm
+            displayDescription {
+              defaultMessage
+            }
           }
           totalCount
         }
       }
     `;
-    return this.listConnection<Identifier>(query, 'identifiers', options);
+    type RawIdentifier = {
+      id: string;
+      name: string;
+      type: string;
+      isRequiredInForm: boolean;
+      displayDescription: { defaultMessage: string } | null;
+    };
+    return this.listConnection<RawIdentifier, Identifier>(query, 'identifiers', options, {
+      mapNode: (node) => ({
+        id: node.id,
+        name: node.name,
+        type: node.type,
+        isRequiredInForm: node.isRequiredInForm,
+        displayDescription: node.displayDescription?.defaultMessage ?? undefined,
+      }),
+    });
   }
 
   async listDataCategories(

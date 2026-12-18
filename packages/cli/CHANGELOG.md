@@ -1,5 +1,353 @@
 # @transcend-io/cli
 
+## 13.13.0
+
+### Minor Changes
+
+- 089e0ed: Extend `transcend inventory pull --merge`: preserve `<<parameters...>>` tokens in the existing file and schema-check the merged result before writing, union pulled `consentSites` hosts into `consent-manager.domains` (ports stripped), and add `--overlayFile` to carry `teams`, `owners`, and `attributes` from a second file onto rows with the same identity in any section that has one. Empty overlay label lists count as unset. This supports scheduled pulls that rebase an open bot pull request branch.
+
+## 13.12.1
+
+### Patch Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+- Updated dependencies [2073282]
+- Updated dependencies [029c013]
+  - @transcend-io/sdk@4.7.0
+  - @transcend-io/privacy-types@7.12.0
+
+## 13.12.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
+### Patch Changes
+
+- Updated dependencies [85ec645]
+  - @transcend-io/sdk@4.5.0
+  - @transcend-io/privacy-types@7.11.0
+
+## 13.11.1
+
+### Patch Changes
+
+- 4e1fc33: Preference uploads can now stamp a `sourceSystem` label on every purpose (`--sourceSystem`), set `options.mergeRecordsOnConflict` (`--mergeRecordsOnConflict`), and map CSV columns to the record `locale` and `birthDate` during `configure-preference-upload`.
+- Updated dependencies [4e1fc33]
+  - @transcend-io/sdk@4.4.1
+
+## 13.11.0
+
+### Minor Changes
+
+- 41539eb: Add `transcend inventory merge` to combine transcend.yml files with conflict detection, and `--merge` on `inventory pull` to sync pulled sections into an existing file.
+- 674e2bb: Opt-in directory-based preference uploads with worker pool, schema config, and chunked CSV handling. Single-file `--file` uploads keep the legacy interactive mapper.
+
+  ## Behavior changes for existing `--directory` users
+
+  If you already upload with `--directory` and change nothing, your commands keep working, but review these differences:
+  - **No schema yet, no pool:** when no `configure-preference-upload` config exists and `--regenerate` is not passed, each file falls back to the legacy per-file interactive upload with a deprecation warning, instead of exiting. Once a config exists (or with `--regenerate`), directory runs use the worker pool.
+  - **`--concurrency` changed meaning:** it previously set the number of in-process uploads (default 10). It now sets the number of worker processes (default: your CPU core count), and each process runs up to `--uploadConcurrency` uploads at once (default 25). An unchanged command can therefore send substantially more API traffic and hit rate limits sooner. Lower `--concurrency` or `--uploadConcurrency` to stay near your previous traffic.
+  - **Auto-chunking is on by default:** pool runs split CSVs larger than `--chunkSizeMB` (default 11 MB) into `<name>_chunk_*.csv` files written next to your originals. Originals stay on disk and are not uploaded. Pass `--chunkSizeMB 0` to disable chunking.
+
+  Receipts stay where they were: the default receipts folder remains `./receipts` unless you pass `--receiptFileDir`.
+
+  ## Migrating
+  1. Run `transcend consent configure-preference-upload` once to create the schema config, or pass `--regenerate` on the upload command, so directory runs use the worker pool instead of the legacy fallback.
+  2. Check your `--concurrency` and `--uploadConcurrency` values against the new meaning above.
+  3. Confirm `--receiptFileDir` (default `./receipts`), and pass `--chunkSizeMB 0` if you don't want chunk files written into your input directory.
+
+### Patch Changes
+
+- Updated dependencies [72ce8d3]
+  - @transcend-io/sdk@4.4.0
+
+## 13.10.2
+
+### Patch Changes
+
+- 95b6a7d: Adds internal preference-upload worker pool modules and upload plan helpers for upcoming directory upload wiring (no new CLI commands in this release). Preference batch uploads also retry 503 responses in place, honor rate-limit retry delay, and fail the whole batch on 401/403 instead of splitting into single-record requests.
+- Updated dependencies [95b6a7d]
+  - @transcend-io/sdk@4.3.3
+
+## 13.10.1
+
+### Patch Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+
+## 13.10.0
+
+### Minor Changes
+
+- 388b31b: Add `transcend consent configure-preference-upload` to interactively build a reusable FileFormatState column-mapping config for preference CSV uploads.
+
+## 13.9.6
+
+### Patch Changes
+
+- a1cc1ff: No user-facing CLI behavior yet; adds internal preference-upload CSV parsers for persisted file-format column mappings.
+- Updated dependencies [93bafd0]
+  - @transcend-io/airgap.js-types@14.10.1
+
+## 13.9.5
+
+### Patch Changes
+
+- 48a5ca5: Fix `transcend custom-functions check` on Deno 2.9. The Exports check now reads Deno 2.9 documentation output, so it no longer reports a missing default export. The Lint check now allows inline `npm:` and `jsr:` imports, which Custom Functions need because import maps are not deployed.
+
+## 13.9.4
+
+### Patch Changes
+
+- 113b781: Internal groundwork for multi-identifier preference uploads. No change to existing commands.
+
+## 13.9.3
+
+### Patch Changes
+
+- af24ab6: Add preference upload helpers to the SDK. `uploadChunkWithSplit` uploads preference batches with retries and split fallback. `buildPendingUpdates` turns mapped CSV rows into Preference Store updates. The `PreferenceUploadProgress` type and `NONE_PREFERENCE_MAP` constant are now exported too.
+- Updated dependencies [2a3ffe2]
+- Updated dependencies [af24ab6]
+  - @transcend-io/airgap.js-types@14.8.0
+  - @transcend-io/sdk@4.1.0
+
+## 13.9.2
+
+### Patch Changes
+
+- 09e43c6: `transcend inventory push` now syncs preflight checks that reference a data silo (`data-silo-title`) after data silos. A Custom Function or database preflight check can now be pushed in the same file as the data silo it uses.
+- Updated dependencies [4191609]
+- Updated dependencies [09e43c6]
+  - @transcend-io/privacy-types@7.9.0
+  - @transcend-io/sdk@4.0.1
+
+## 13.9.1
+
+### Patch Changes
+
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+
+## 13.9.0
+
+### Minor Changes
+
+- aa5e8bb: Add `transcend consent rollback` to roll Consent Manager bundles back to a prior airgap.js version. The SDK adds `rollbackConsentManager` and rollback lookup helpers.
+
+### Patch Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [aa5e8bb]
+- Updated dependencies [6bd42eb]
+  - @transcend-io/airgap.js-types@14.5.0
+  - @transcend-io/privacy-types@7.4.1
+  - @transcend-io/sdk@3.8.0
+  - @transcend-io/internationalization@4.3.0
+
+## 13.8.0
+
+### Minor Changes
+
+- c1dd80d: Add `--expectBundleId` and `--resources` to `transcend inventory push`. `--expectBundleId` stops the push, before the preview, when the consent manager bundle id of the organization differs or the organization has no consent manager. `--resources` pushes only the named top-level sections of the file, using the same names as `inventory pull --resources`.
+
+### Patch Changes
+
+- Updated dependencies [08e77a6]
+  - @transcend-io/privacy-types@7.4.0
+  - @transcend-io/airgap.js-types@14.4.0
+  - @transcend-io/sdk@3.7.1
+
+## 13.7.1
+
+### Patch Changes
+
+- 02fac5a: Clarified that `inventory push` respects `consent-manager.version` in `transcend.yml` and does not upgrade airgap.js; that upgrade is `consent update-consent-manager` only.
+
+## 13.7.0
+
+### Minor Changes
+
+- e65594d: Add `transcend inventory check` to validate a transcend.yml offline, with opt-in consent site and tracker rules.
+
+### Patch Changes
+
+- Updated dependencies [e65594d]
+  - @transcend-io/sdk@3.7.0
+
+## 13.6.0
+
+### Minor Changes
+
+- 39efde0: Add `transcend consent deploy` to deploy the Consent Manager bundle without changing the airgap.js version. Optional `--wait` polls deploy state until completion. The SDK adds `fetchConsentManagerDeployState` and `waitForConsentManagerDeploy`.
+- f252621: Add `transcend consent preview-deploy` to show pending consent manager deploy changes before you deploy.
+- 3833044: Add `isJunk` to `data-flows` and `cookies` and `includeInMetadata` to `consent-sites` in transcend.yml push and pull.
+
+### Patch Changes
+
+- 31d0dfa: Document consent as code in the `inventory push` and `consent update-consent-manager` readmes, and add a consent-as-code example. Fix CLI example YAML (`consent-manager-domains.yml`, `preflights.yml`, `us-state-consent-experience.yml`) so they decode, and add a test that every example decodes.
+- Updated dependencies [39efde0]
+- Updated dependencies [f132514]
+- Updated dependencies [3833044]
+  - @transcend-io/sdk@3.6.0
+
+## 13.5.0
+
+### Minor Changes
+
+- 9b34876: Support consent manager deployment webhook URL and headers in transcend.yml inventory push and pull.
+- 63e5999: Support consent manager `reportOnly` in transcend.yml inventory push and pull.
+
+### Patch Changes
+
+- Updated dependencies [9b34876]
+- Updated dependencies [63e5999]
+  - @transcend-io/sdk@3.5.0
+
+## 13.4.3
+
+### Patch Changes
+
+- 1f2072c: Align airgap.js-types with main ag-types for policy-update events and pending-event block() serialization. Add UserOrderField, AssessmentFormRawOrderField, and OPAExplainMode to privacy-types and consume them in admin and assessment MCP tools and policy CLI explain flags.
+- Updated dependencies [1f2072c]
+  - @transcend-io/airgap.js-types@14.3.0
+  - @transcend-io/privacy-types@7.3.0
+
+## 13.4.2
+
+### Patch Changes
+
+- d80abc6: Link the Policy Engine documentation from the bundled Policy Engine agent skill.
+- Updated dependencies [87ce10b]
+  - @transcend-io/privacy-types@7.2.0
+
+## 13.4.1
+
+### Patch Changes
+
+- f70a436: Config push and consent deploy now show a short summary of pending changes in the human confirmation prompt. New read-only tools `config_preview_push` and `consent_preview_deploy` return full diffs for agents to show in chat before running the gated tools.
+- 3214d5b: Pushing selected `transcend.yml` sections is safer when keys are minted with only section scopes.
+  - Data silo, preflight, and processing-activity pushes now include the view scope needed to resolve referenced data subjects. Missing subjects are no longer auto-created unless the push includes a `data-subjects` section.
+  - SDK helpers throw errors instead of calling `process.exit`, so servers and MCP hosts are not killed on validation failures.
+  - Data category sync reports per-item errors and no longer crashes the batch when one create fails.
+  - Data silo batch updates retry per silo when a chunk fails, so one bad silo does not block the rest.
+
+  If you push data silos that reference new data subject types without a `data-subjects` section, add those subjects to the yaml first.
+
+- ef4a7ba: Org config copy now pulls and pushes DSR workflow associations: linked data silos, preflight checks, and intake identifiers in `transcend.yml`.
+- Updated dependencies [2ec345c]
+- Updated dependencies [23bdda1]
+- Updated dependencies [f4c51c9]
+- Updated dependencies [5110643]
+- Updated dependencies [f70a436]
+- Updated dependencies [460eb96]
+- Updated dependencies [353a73d]
+- Updated dependencies [6eb83b5]
+- Updated dependencies [8bd784e]
+- Updated dependencies [faada80]
+- Updated dependencies [3214d5b]
+- Updated dependencies [ef4a7ba]
+  - @transcend-io/sdk@3.4.0
+  - @transcend-io/privacy-types@7.1.2
+
+## 13.4.0
+
+### Minor Changes
+
+- 530f513: Preview changes before you apply them. `transcend inventory push --dryRun` lists what a push would create, update, or delete, including changes you did not write in the file, and changes nothing. `transcend inventory pull --dryRun` shows how the file would change without writing it. Add `--json` to push for machine-readable output.
+- 1b190bd: `transcend pull` now writes the Airgap prefix modules attached to your consent manager bundle to `consent-manager.prefixModules` in `transcend.yml`. Each entry has the module name, catalog, version, and a string-to-string config map. This field is pull only: `transcend push` ignores it.
+
+  `@transcend-io/privacy-types` exports shared prefix module catalog and config types.
+
+### Patch Changes
+
+- f7b3d3a: `transcend inventory pull` now writes data silo business entities as `businessEntityTitles`, so pushing a pulled file keeps those links.
+
+  The SDK adds `planPush` and `renderPushPlan` to compare a `transcend.yml` with your organization and list what a push would create, update, or delete.
+
+- Updated dependencies [286ddd2]
+- Updated dependencies [f7b3d3a]
+- Updated dependencies [530f513]
+- Updated dependencies [1b190bd]
+  - @transcend-io/privacy-types@7.1.0
+  - @transcend-io/sdk@3.2.0
+
+## 13.3.0
+
+### Minor Changes
+
+- 18ddf25: Add a `consent-sites` section to `transcend.yml`. You can now manage the hosts that Airgap discovers, including their description, owners, teams, and attributes, with `transcend inventory pull --resources consentSites` and `transcend inventory push`. The existing `consent-manager.domains` list is unchanged. Pulling needs the View Consent Manager scope and pushing needs Manage Consent Manager.
+
+### Patch Changes
+
+- Updated dependencies [18ddf25]
+  - @transcend-io/sdk@3.1.0
+
+## 13.2.1
+
+### Patch Changes
+
+- 7f568ab: Remove `PROMPT_MANAGER` from `TranscendProduct` and reassign prompt-related API scopes to Data Inventory and Structured/Unstructured Discovery product lines. Regenerate `transcend.yml` JSON schemas.
+- Updated dependencies [fb660b4]
+- Updated dependencies [7f568ab]
+  - @transcend-io/privacy-types@7.0.0
+  - @transcend-io/airgap.js-types@14.2.51
+  - @transcend-io/sdk@3.0.1
+
+## 13.2.0
+
+### Minor Changes
+
+- d3584ee: Move the `transcend.yml` pull, sync and codec logic into `@transcend-io/sdk`. Import codecs and sync helpers from the main SDK entry point. Pull and sync no longer print by default. Pass a `logger` (and a `progressReporter` for sync) to get output. Moved log messages no longer use ANSI colors.
+
+### Patch Changes
+
+- 08b28b8: Fix `transcend.yml` push and pull for organization-to-organization copies.
+  - Data subject `active` now applies through `updateSubject`. The removed `toggleSubject` mutation caused every `active` push to fail.
+  - `syncConfigurationToTranscend` records every failure in `SyncResult.errors` with its resource and item, and uses the injected logger.
+  - Enricher `description` is now pulled, and a push no longer clears it when the input omits it.
+  - `createTemplate` now sends the required `type` and `product` fields.
+
+- 3fb7e15: Fix two GraphQL documents that no longer match the schema.
+  - `approveRequest` in the CLI now declares `ApproveRequestInput`. `CommunicationInput` is rejected by the current schema.
+  - The assessments query no longer selects the removed `AttributePromptRunResource` and `AttributePromptGroupResource` types.
+
+- Updated dependencies [08b28b8]
+- Updated dependencies [f99575b]
+- Updated dependencies [1bb32a0]
+- Updated dependencies [d3584ee]
+- Updated dependencies [3fb7e15]
+  - @transcend-io/sdk@3.0.0
+
+## 13.1.1
+
+### Patch Changes
+
+- 5bd03e2: Share the Privacy Center access token format from privacy-types.
+- Updated dependencies [5bd03e2]
+  - @transcend-io/privacy-types@6.8.0
+  - @transcend-io/sdk@2.2.1
+
+## 13.1.0
+
+### Minor Changes
+
+- 62eb047: Add a SHORT token format for preference access links.
+
+### Patch Changes
+
+- Updated dependencies [2e995fd]
+- Updated dependencies [62eb047]
+  - @transcend-io/type-utils@3.3.0
+  - @transcend-io/sdk@2.2.0
+
 ## 13.0.8
 
 ### Patch Changes

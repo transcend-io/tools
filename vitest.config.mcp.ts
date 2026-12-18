@@ -44,4 +44,12 @@ function mcpAppViewLoader(): Plugin {
  */
 export default mergeConfig(sharedConfig as ViteUserConfig, {
   plugins: [mcpAppViewLoader()],
+  test: {
+    env: {
+      // Keeps the suite out of the developer's keychain and home directory.
+      TRANSCEND_MCP_CREDENTIAL_STORE: 'memory',
+      // A test that forgets to inject `openBrowser` would otherwise open real tabs.
+      TRANSCEND_MCP_NO_BROWSER: '1',
+    },
+  },
 });

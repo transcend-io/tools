@@ -139,7 +139,6 @@
                   "ADMINISTRATION",
                   "ASSESSMENTS",
                   "PREFERENCE_MANAGEMENT",
-                  "PROMPT_MANAGER",
                   "WEB_AUDITOR",
                   "SOMBRA",
                   "SILO_DISCOVERY",
@@ -334,19 +333,42 @@
     "templates": {
       "type": "array",
       "items": {
-        "type": "object",
-        "required": ["title"],
-        "properties": {
-          "title": {
-            "type": "string"
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["EMAIL", "TEXT"]
+              },
+              "product": {
+                "type": "string",
+                "enum": ["DSR", "ASSESSMENT", "ROPA"]
+              }
+            }
           }
-        }
+        ]
       }
     },
     "preflights": {
       "type": "array",
       "items": {
-        "$ref": "#/definitions/intersection-e113c8"
+        "$ref": "#/definitions/intersection-1skanjm"
       },
       "description": "Preflight check definitions (identity enrichment, fraud checks, etc.) run before privacy request workflows."
     },
@@ -663,6 +685,10 @@
               "active": {
                 "type": "boolean"
               },
+              "subjectClass": {
+                "type": "string",
+                "enum": ["END_USER", "EMPLOYEE", "BUSINESS_CONTACT", "OTHER"]
+              },
               "title": {
                 "type": "string"
               },
@@ -699,6 +725,57 @@
           {
             "type": "object",
             "properties": {
+              "title": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "fileFormItems": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": ["internalName", "label", "isRequired", "index"],
+                      "properties": {
+                        "internalName": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "isRequired": {
+                          "type": "boolean"
+                        },
+                        "index": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "info": {
+                          "type": "string"
+                        },
+                        "acceptedMimeTypes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "maxFileSize": {
+                          "type": "string"
+                        },
+                        "maxFiles": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
               "skipSecondaryIfNoFiles": {
                 "type": "boolean"
               },
@@ -789,6 +866,15 @@
               },
               "isUniqueOnPreferenceStore": {
                 "type": "boolean"
+              },
+              "sqlPriority": {
+                "type": "number"
+              },
+              "sql-variable": {
+                "type": "string"
+              },
+              "sql-lookup-variable": {
+                "type": "string"
               }
             }
           }
@@ -1113,6 +1199,19 @@
                                   "erasure-request-redaction-enabled": {
                                     "type": "boolean"
                                   },
+                                  "retention-type": {
+                                    "type": "string",
+                                    "enum": [
+                                      "STATED_PERIOD",
+                                      "LIMITED",
+                                      "INDEFINITE",
+                                      "OTHER",
+                                      "UNSPECIFIED"
+                                    ]
+                                  },
+                                  "retention-period": {
+                                    "type": "number"
+                                  },
                                   "attributes": {
                                     "type": "array",
                                     "items": {
@@ -1187,6 +1286,82 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "vendor-title": {
+                "type": "string"
+              },
+              "contactName": {
+                "type": "string"
+              },
+              "contactEmail": {
+                "type": "string"
+              },
+              "websiteUrl": {
+                "type": "string"
+              },
+              "notes": {
+                "type": "string"
+              },
+              "dataRetentionNote": {
+                "type": "string"
+              },
+              "dsrProcessingDocumentation": {
+                "type": "string"
+              },
+              "dataProcessingAgreementLink": {
+                "type": "string"
+              },
+              "dataProcessingAgreementStatus": {
+                "type": "string",
+                "enum": ["ONLINE_DPA", "CUSTOM_DPA", "REQUIRES_UPDATE", "NOT_REQUIRED", "MISSING"]
+              },
+              "notifyWebhookUrl": {
+                "type": "string"
+              },
+              "isPausedForDsrs": {
+                "type": "boolean"
+              },
+              "skipSecondaryIfNoFiles": {
+                "type": "boolean"
+              },
+              "allowDsrProcessingStartTime": {
+                "type": "string"
+              },
+              "allowDsrProcessingEndTime": {
+                "type": "string"
+              },
+              "customSiloConnectionStrategy": {
+                "type": "string",
+                "enum": ["WEBHOOK", "CUSTOM_FUNCTION"]
+              },
+              "recommendedForConsent": {
+                "type": "string",
+                "enum": [
+                  "REGULATED",
+                  "PARTIALLY_REGULATED",
+                  "DETECTED",
+                  "PENDING_REGULATION",
+                  "VERY_LIKELY",
+                  "POSSIBLE",
+                  "NOT_RECOMMENDED",
+                  "UNDETERMINED"
+                ]
+              },
+              "recommendedForPrivacy": {
+                "type": "string",
+                "enum": [
+                  "CONNECTED",
+                  "PENDING_CONNECTION",
+                  "VERY_LIKELY",
+                  "LIKELY",
+                  "POSSIBLE",
+                  "NOT_RECOMMENDED",
+                  "UNDETERMINED"
+                ]
+              },
+              "hasPersonalData": {
+                "type": "string",
+                "enum": ["YES", "LIKELY", "UNLIKELY", "NO", "UNSPECIFIED"]
               }
             }
           }
@@ -1228,6 +1403,9 @@
               "status": {
                 "type": "string",
                 "enum": ["LIVE", "NEEDS_REVIEW"]
+              },
+              "isJunk": {
+                "type": "boolean"
               },
               "owners": {
                 "type": "array",
@@ -1287,6 +1465,9 @@
                 "type": "string",
                 "enum": ["LIVE", "NEEDS_REVIEW"]
               },
+              "isJunk": {
+                "type": "boolean"
+              },
               "owners": {
                 "type": "array",
                 "items": {
@@ -1303,6 +1484,263 @@
                 "type": "array",
                 "items": {
                   "$ref": "#/definitions/interface-1qdwyzz"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "consent-sites": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["host"],
+            "properties": {
+              "host": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "site": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "includeInMetadata": {
+                "type": "boolean"
+              },
+              "owners": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "teams": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "attributes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/interface-1qdwyzz"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "web-auditor-tests": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": ["title", "url"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "region": {
+                "type": "string",
+                "enum": ["California", "Ireland"]
+              },
+              "device-type": {
+                "type": "string"
+              },
+              "color-scheme": {
+                "type": "string",
+                "enum": ["light", "dark"]
+              },
+              "use-gpc": {
+                "type": "boolean"
+              },
+              "browser-steps": {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": ["action", "element"],
+                      "properties": {
+                        "action": {
+                          "const": "click"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "element", "text"],
+                      "properties": {
+                        "action": {
+                          "const": "type"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "element"],
+                      "properties": {
+                        "action": {
+                          "const": "hover"
+                        },
+                        "element": {
+                          "$ref": "#/definitions/union-1adpo1m"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "type"],
+                      "properties": {
+                        "action": {
+                          "const": "key"
+                        },
+                        "type": {
+                          "anyOf": [
+                            {
+                              "const": "Up"
+                            },
+                            {
+                              "const": "Down"
+                            },
+                            {
+                              "const": "Enter"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "url"],
+                      "properties": {
+                        "action": {
+                          "const": "navigate"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "x", "y"],
+                      "properties": {
+                        "action": {
+                          "const": "scroll"
+                        },
+                        "x": {
+                          "type": "number"
+                        },
+                        "y": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action"],
+                      "properties": {
+                        "action": {
+                          "const": "scrollRandomly"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": ["action", "duration"],
+                      "properties": {
+                        "action": {
+                          "const": "sleep"
+                        },
+                        "duration": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "schedule": {
+                "allOf": [
+                  {
+                    "type": "object",
+                    "required": ["frequency-days"],
+                    "properties": {
+                      "frequency-days": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "start-at": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ]
+              },
+              "assertions": {
+                "type": "object",
+                "properties": {
+                  "max-severity": {
+                    "type": "string",
+                    "enum": ["Informational", "Low", "Medium", "High", "Critical"]
+                  },
+                  "forbidden-finding-classes": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "AirgapNotFound",
+                        "UnexpectedCookieStored",
+                        "UnexpectedDataFlow",
+                        "UnregulatedCookieStored",
+                        "UnregulatedNetworkRequestMade",
+                        "CookieMisclassified",
+                        "DataFlowMisclassified",
+                        "FacebookLDU",
+                        "GoogleRDP",
+                        "MicrosoftAdvertising",
+                        "PinterestAds",
+                        "TikTokPixel",
+                        "TwitterAds",
+                        "Other"
+                      ]
+                    }
+                  },
+                  "max-failed-findings": {
+                    "type": "number"
+                  }
                 }
               }
             }
@@ -1353,6 +1791,10 @@
         "signedIabAgreement": {
           "type": "string",
           "enum": ["yes", "no", "unknown"]
+        },
+        "auditAnonymousConsent": {
+          "type": "string",
+          "enum": ["on", "off"]
         },
         "experiences": {
           "type": "array",
@@ -2309,6 +2751,52 @@
               }
             }
           }
+        },
+        "prefixModules": {
+          "type": "array",
+          "items": {
+            "allOf": [
+              {
+                "type": "object",
+                "required": ["name", "catalog", "version"],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "catalog": {
+                    "type": "string",
+                    "enum": ["transcend", "organization"]
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "config": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "webhookUrl": {
+          "type": "string"
+        },
+        "webhookHeaders": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/intersection-xgvhyu"
+          }
+        },
+        "reportOnly": {
+          "type": "boolean"
         }
       }
     },
@@ -2368,6 +2856,44 @@
         },
         "transformAccessReportJsonToCsv": {
           "type": "boolean"
+        },
+        "emailPrefix": {
+          "type": "string"
+        },
+        "showCookieMaxAge": {
+          "type": "boolean"
+        },
+        "allowTrackingTechnologiesSiteFilter": {
+          "type": "boolean"
+        },
+        "allowPartitionChange": {
+          "type": "boolean"
+        },
+        "showPartition": {
+          "type": "boolean"
+        },
+        "assets": {
+          "type": "object",
+          "properties": {
+            "logo": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "favicon": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "logoOnSolid": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "logoOnFooter": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "hero": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            },
+            "widgetBg": {
+              "$ref": "#/definitions/partial-1x6tpke"
+            }
+          }
         },
         "home": {
           "type": "string"
@@ -2608,6 +3134,9 @@
                 "type": "string"
               },
               "description": {
+                "type": "string"
+              },
+              "type": {
                 "type": "string"
               },
               "defaultMessage": {
@@ -3394,13 +3923,13 @@
               "resources": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/definitions/interface-b6iz1o"
+                  "$ref": "#/definitions/interface-v17bie"
                 }
               },
               "rows": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/definitions/interface-b6iz1o"
+                  "$ref": "#/definitions/interface-v17bie"
                 }
               },
               "retention-schedule": {
@@ -3825,6 +4354,24 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "data-silo-titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "preflight-titles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "input-identifiers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -3854,7 +4401,7 @@
         }
       }
     },
-    "intersection-e113c8": {
+    "intersection-1skanjm": {
       "allOf": [
         {
           "type": "object",
@@ -3944,6 +4491,15 @@
               "items": {
                 "$ref": "#/definitions/RequestAction"
               }
+            },
+            "data-silo-title": {
+              "type": "string"
+            },
+            "sql-query": {
+              "type": "string"
+            },
+            "database-name": {
+              "type": "string"
             }
           }
         }
@@ -9412,6 +9968,7 @@
         "auditorSchedule",
         "businessEntity",
         "consentSite",
+        "consentSitePath",
         "dataSubCategory",
         "dataPoint",
         "dataPointLevel",
@@ -9507,6 +10064,82 @@
           "type": "object",
           "properties": {
             "name": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "union-1adpo1m": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["buttonName"],
+          "properties": {
+            "buttonName": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["linkName"],
+          "properties": {
+            "linkName": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["randomLink"],
+          "properties": {
+            "randomLink": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["label"],
+          "properties": {
+            "label": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["placeholder"],
+          "properties": {
+            "placeholder": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["altText"],
+          "properties": {
+            "altText": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["selector"],
+          "properties": {
+            "selector": {
               "type": "string"
             }
           }
@@ -9723,6 +10356,20 @@
         "eu-ES",
         "gl-ES"
       ]
+    },
+    "partial-1x6tpke": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "src": {
+          "type": "string"
+        },
+        "alt": {
+          "type": "string"
+        }
+      }
     },
     "intersection-zb9v3p": {
       "allOf": [
@@ -10129,7 +10776,7 @@
         }
       }
     },
-    "interface-b6iz1o": {
+    "interface-v17bie": {
       "type": "object",
       "required": ["title", "type"],
       "properties": {
