@@ -1,5 +1,6 @@
 import { defineTool, z, type ToolClients } from '@transcend-io/mcp-server-base';
 
+import type { AuditEventFiltersInput } from '../__generated__/graphql.js';
 import type { AdminMixin } from '../graphql.js';
 import {
   buildAuditTrailDashboardUrl,
@@ -16,6 +17,20 @@ export const GetAuditTransactionSchema = z.object({
 });
 
 export type GetAuditTransactionInput = z.infer<typeof GetAuditTransactionSchema>;
+
+/**
+ * `AuditEventFiltersInput` plus the `transactionUuids` field from the
+ * committed `schema.graphql` snapshot. Live staging does not expose the
+ * field yet, and the schema-drift check regenerates types from the live
+ * schema; a plain `{ transactionUuids }` literal then has no properties
+ * in common with the generated input type and fails that typecheck.
+ * Intersecting locally keeps both schema versions typechecking. Drop
+ * the intersection once staging carries `transactionUuids`.
+ */
+type TransactionUuidFilter = AuditEventFiltersInput & {
+  /** Transaction UUIDs to fetch, sent as the `transactionUuids` filter */
+  transactionUuids: string[];
+};
 
 export function createAdminGetAuditTransactionTool(clients: ToolClients) {
   const graphql = clients.graphql as AdminMixin;
@@ -36,7 +51,7 @@ export function createAdminGetAuditTransactionTool(clients: ToolClients) {
     requireSombra: false,
     zodSchema: GetAuditTransactionSchema,
     handler: async ({ transactionUuid }) => {
-      const filterBy = { transactionUuids: [transactionUuid] };
+      const filterBy: TransactionUuidFilter = { transactionUuids: [transactionUuid] };
       const dashboardUrl = buildAuditTrailDashboardUrl({
         dashboardUrl: clients.dashboardUrl,
         filterBy,
