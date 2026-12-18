@@ -163,6 +163,19 @@ describe('uploadPreferences', () => {
     expect(H.pooling.runPool).not.toHaveBeenCalled();
   });
 
+  it('exits 0 before touching the filesystem in validate-only mode', async () => {
+    const ctx = buildContextForTest({
+      env: { DEVELOPMENT_MODE_VALIDATE_ONLY: 'true' },
+      fs: buildFs({}),
+    });
+
+    await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
+
+    expect(ctx.exit).toHaveBeenCalledWith(0);
+    expect(H.collectCsvFilesOrExit).not.toHaveBeenCalled();
+    expect(H.pooling.runPool).not.toHaveBeenCalled();
+  });
+
   it('queues one task per file and wires the shared pooling UI', async () => {
     const ctx = buildContextForTest({ fs: buildFs({ existing: [schemaFilePath] }) });
 

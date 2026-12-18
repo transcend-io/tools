@@ -131,9 +131,10 @@ export async function uploadPreferences(
     return;
   }
 
+  doneInputValidation(this.process);
+
   /* 1) Validate & find inputs */
   let files = collectCsvFilesOrExit(directory, this);
-  doneInputValidation(this.process);
 
   this.logger.info(
     colors.green(
