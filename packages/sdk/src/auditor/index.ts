@@ -17,3 +17,4 @@ export {
   type AuditorAssertionEvaluation,
   type EvaluatableAuditorFinding,
 } from './evaluateAuditorAssertions.js';
+export { runWebAuditorTest, type WebAuditorTestRunResult } from './runWebAuditorTest.js';
