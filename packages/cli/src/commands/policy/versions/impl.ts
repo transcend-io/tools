@@ -91,13 +91,17 @@ export async function versions(
 
       const rows = body.nodes.map((version) => [
         version.id,
+        String(version.versionNumber),
         version.version,
         version.createdAt,
         version.activatedAt ?? EMPTY_CELL,
         version.deactivatedAt ?? EMPTY_CELL,
       ]);
 
-      let table = renderTable(['id', 'version', 'createdAt', 'activatedAt', 'deactivatedAt'], rows);
+      let table = renderTable(
+        ['id', 'versionNumber', 'version', 'createdAt', 'activatedAt', 'deactivatedAt'],
+        rows,
+      );
       if (body.pageInfo.endCursor) {
         table += `\n\nafter: ${body.pageInfo.endCursor}`;
       }

@@ -5,8 +5,10 @@ import path from 'node:path';
 export interface BuildPolicyBundleFormDataOptions {
   /** Absolute path to the bundle tarball */
   bundlePath: string;
-  /** Version label */
-  version: string;
+  /**
+   * Version label. When omitted, the server assigns the next `vN` label.
+   */
+  version?: string;
   /** Optional description */
   description?: string;
   /** Bundle name (only for create) */
@@ -27,7 +29,9 @@ export function buildPolicyBundleFormData(options: BuildPolicyBundleFormDataOpti
     new Blob([bundleBytes], { type: 'application/gzip' }),
     path.basename(options.bundlePath),
   );
-  form.append('version', options.version);
+  if (options.version) {
+    form.append('version', options.version);
+  }
   if (options.description) {
     form.append('description', options.description);
   }

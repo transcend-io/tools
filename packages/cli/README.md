@@ -5023,7 +5023,7 @@ FLAGS
       --remote-bundle-name  Remote Policy Engine bundle name (not the local folder or --name root)
       --auth                The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Manage Policy"
      [--transcend-url]      URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcend-url may be omitted if it is exported. [default = https://api.transcend.io]
-     [--version]            Version label (defaults to {bundleName}-yyyy-mm-dd-hh-mm-ss)
+     [--version]            Version label (defaults to the next server-assigned vN)
      [--description]        Optional description for the uploaded version
      [--json]               Print the raw JSON API response                                                                                                                                                                     [default = false]
      [--yes]                Skip the "create new bundle" confirmation (for CI/non-interactive use)                                                                                                                              [default = false]

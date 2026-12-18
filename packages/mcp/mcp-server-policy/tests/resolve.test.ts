@@ -114,6 +114,7 @@ describe('policyCliOperations', () => {
     const detail = {
       versionId: 'version-id',
       version: 'v1',
+      versionNumber: 1,
       bundleName: 'main',
       uploadedAt: '2026-06-24T00:00:00.000Z',
       activatedAt: null,
