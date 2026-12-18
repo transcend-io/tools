@@ -2,4 +2,4 @@
 '@transcend-io/cli': minor
 ---
 
-Add `transcend inventory pull-consent-sites`. It pulls only `consentSites` into an existing `transcend.yml`, keeps repo labels, unions hosts into `consent-manager.domains`, preserves `<<parameters...>>` tokens, and schema-checks the result before writing. An optional `--overlayFile` carries `teams`, `owners`, and `attributes` forward for hosts still in the file, for scheduled pulls that rebase an open bot pull request.
+Extend `transcend inventory pull --merge`: preserve `<<parameters...>>` tokens in the existing file and schema-check the merged result before writing, union pulled `consentSites` hosts into `consent-manager.domains` (ports stripped), and add `--overlayFile` to carry consent-site `teams`, `owners`, and `attributes` from a second file onto hosts still in the file. Empty overlay `teams` and `owners` lists count as unset. This supports scheduled consent-site pulls that rebase an open bot pull request branch.

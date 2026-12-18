@@ -189,6 +189,16 @@ const examples = buildExamples<PullCommandFlags>(
         resources: ['all'],
       },
     },
+    {
+      description:
+        'Merge new consent sites into the existing file, carrying labels from an open pull request branch',
+      flags: {
+        auth: '$TRANSCEND_API_KEY',
+        resources: [TranscendPullResource.ConsentSites],
+        merge: true,
+        overlayFile: './bot-branch.yml',
+      },
+    },
   ],
 );
 
@@ -219,4 +229,8 @@ ${buildExampleCommand<PullCommandFlags>(['inventory', 'pull'], {
 })}
 \`\`\`
 
-Note: This command will overwrite the existing transcend.yml file that you have locally.`;
+Note: This command will overwrite the existing transcend.yml file that you have locally, unless \`--merge\` is set.
+
+With \`--merge\`, the pull merges into the existing file instead of replacing it. Sections that were not pulled keep their values, repo rows keep their labels, \`<<parameters...>>\` tokens in the file are preserved verbatim, and the merged file is schema-checked before writing. When \`consentSites\` is pulled with \`--merge\`, every site host is also unioned into \`consent-manager.domains\` with its port stripped.
+
+\`--overlayFile\` (with \`--merge\`) carries \`teams\`, \`owners\`, and \`attributes\` from a second transcend.yml onto consent-site rows with the same host. Empty \`teams\` and \`owners\` lists in the overlay count as unset and change nothing. Overlay hosts that are no longer in the file are ignored.`;

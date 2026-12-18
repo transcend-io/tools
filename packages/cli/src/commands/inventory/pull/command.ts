@@ -97,8 +97,15 @@ export const pullCommand = buildCommand({
       merge: {
         kind: 'boolean',
         brief:
-          'Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies.',
+          'Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies. `<<parameters...>>` tokens in the existing file are preserved and the merged result is schema-checked before writing. Pulling consentSites also unions site hosts into consent-manager.domains (ports stripped).',
         default: false,
+      },
+      overlayFile: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'With --merge, carry consent-site teams, owners, and attributes from this second transcend.yml onto rows with the same host. Empty teams and owners lists in the overlay count as unset and change nothing.',
+        optional: true,
       },
     },
   },
@@ -111,6 +118,8 @@ The API key needs various scopes depending on the resources being pulled (see th
 This command can be helpful if you are looking to:
 
 - Copy your data into another instance
-- Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.`,
+- Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.
+
+With \`--merge\`, \`<<parameters...>>\` tokens in the existing file are preserved verbatim and the merged file is schema-checked before writing. When \`consentSites\` is among the pulled resources, every site host is unioned into \`consent-manager.domains\` (ports stripped). \`--overlayFile\` carries \`teams\`, \`owners\`, and \`attributes\` from a second file onto consent-site rows with the same host, for scheduled pulls that rebase an open pull request branch.`,
   },
 });
