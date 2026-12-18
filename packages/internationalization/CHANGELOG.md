@@ -1,5 +1,23 @@
 # @transcend-io/internationalization
 
+## 4.3.0
+
+### Minor Changes
+
+- 6bd42eb: Publish `IsoCountryCode` and `TCF_VENDOR_LIST_TRANSLATION_LOCALES` (IAB allowlist intersected with consent-manager locales) from `@transcend-io/internationalization` so downstream type packages can share them without layering violations.
+
+## 4.2.0
+
+### Minor Changes
+
+- 88087f0: Add function to identify if a locale is read right to left
+
+## 4.1.1
+
+### Patch Changes
+
+- 9b1c5f3: Remove the redundant `@transcend-io/internationalization` entry from the pnpm workspace `catalog`. The package now lives in this monorepo and is consumed via the `workspace:*` protocol, so the catalog version range was unused and only caused Renovate to open no-op version-bump PRs (e.g. #137).
+
 ## 4.1.0
 
 ### Minor Changes

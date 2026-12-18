@@ -1,8 +1,13 @@
+import { UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
 import {
+  DefaultConsentOption,
   PreferenceQueryResponseItem,
+  PreferenceStoreAuthLevel,
   PreferenceStoreIdentifier,
+  PreferenceTopicType,
   PreferenceUpdateItem,
 } from '@transcend-io/privacy-types';
+import { valuesOf } from '@transcend-io/type-utils';
 import * as t from 'io-ts';
 
 export const PurposeRowMapping = t.type({
@@ -87,25 +92,74 @@ export const ColumnMetadataMap = t.record(t.string, MetadataMapping);
 /** Override type */
 export type ColumnMetadataMap = t.TypeOf<typeof ColumnMetadataMap>;
 
-export const FileFormatState = t.intersection([
+export const FileMetadataState = t.intersection([
   t.type({
     /**
      * Definition of how to map each column in the CSV to
      * the relevant purpose and preference definitions in transcend
      */
-    columnToPurposeName: ColumnPurposeMap,
+    columnToPurposeName: t.record(t.string, PurposeRowMapping),
     /** Last time the file was last parsed at */
     lastFetchedAt: t.string,
-    /** The column name that maps to the identifier */
+    /**
+     * Mapping of userId to the rows in the file that need to be uploaded
+     * These uploads are overwriting non-existent preferences and are safe
+     */
+    pendingSafeUpdates: t.record(t.string, t.record(t.string, t.string)),
+    /**
+     * Mapping of userId to the rows in the file that need to be uploaded
+     * these records have conflicts with existing consent preferences
+     */
+    pendingConflictUpdates: t.record(
+      t.string,
+      t.type({
+        record: PreferenceQueryResponseItem,
+        row: t.record(t.string, t.string),
+      }),
+    ),
+    /**
+     * Mapping of userId to the rows in the file that can be skipped because
+     * their preferences are already in the store
+     */
+    skippedUpdates: t.record(t.string, t.record(t.string, t.string)),
+  }),
+  t.partial({
+    /** Determine which column name in file maps to consent record identifier to upload on  */
+    identifierColumn: t.string,
+    /** Determine which column name in file maps to the timestamp  */
+    timestampColum: t.string,
+  }),
+]);
+
+/** Override type */
+export type FileMetadataState = t.TypeOf<typeof FileMetadataState>;
+
+/**
+ * Schema-only state for a preference CSV file format.
+ *
+ * Unlike FileMetadataState this does NOT embed upload receipts — it only
+ * describes how columns map to identifiers, purposes, timestamps, and metadata.
+ */
+export const FileFormatState = t.intersection([
+  t.type({
+    /** Maps each CSV column to its purpose/preference definition in Transcend */
+    columnToPurposeName: ColumnPurposeMap,
+    /** ISO 8601 timestamp of when this config was last generated or refreshed */
+    lastFetchedAt: t.string,
+    /** Maps each CSV column to the identifier it represents (e.g. email, userId) */
     columnToIdentifier: ColumnIdentifierMap,
   }),
   t.partial({
-    /** Determine which column name in file maps to the timestamp  */
+    /** CSV column whose values contain the consent timestamp */
     timestampColumn: t.string,
-    /** Mapping of CSV column names to metadata keys */
+    /** Maps CSV columns to metadata keys stored alongside the preference record */
     columnToMetadata: ColumnMetadataMap,
-    /** CSV columns that should be ignored during upload */
+    /** CSV columns that should be skipped during upload */
     columnsToIgnore: t.array(t.string),
+    /** CSV column whose values are the record locale (e.g. en-US) */
+    localeColumn: t.string,
+    /** CSV column whose values are the record birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY) */
+    birthDateColumn: t.string,
   }),
 ]);
 
@@ -202,20 +256,51 @@ export const SkippedPreferenceUpdates = t.record(t.string, t.record(t.string, t.
 /** Override type */
 export type SkippedPreferenceUpdates = t.TypeOf<typeof SkippedPreferenceUpdates>;
 
+/** Persist this data between runs of the script */
+export const PreferenceState = t.type({
+  /**
+   * Store a cache of previous files read in
+   */
+  fileMetadata: t.record(t.string, FileMetadataState),
+  /**
+   * The set of successful uploads to Transcend
+   * Mapping from userId to the upload metadata
+   */
+  failingUpdates: t.record(
+    t.string,
+    t.type({
+      /** Time upload ran at */
+      uploadedAt: t.string,
+      /** Attempts to upload that resulted in an error */
+      error: t.string,
+      /** The update body */
+      update: PreferenceUpdateItem,
+    }),
+  ),
+  /**
+   * The set of pending uploads to Transcend
+   * Mapping from userId to the upload metadata
+   */
+  pendingUpdates: t.record(t.string, PreferenceUpdateItem),
+});
+
+/** Override type */
+export type PreferenceState = t.TypeOf<typeof PreferenceState>;
+
 export const RequestUploadReceipts = t.type({
-  /** Last time the file was last parsed at */
+  /** ISO 8601 timestamp of when the receipt file was last written */
   lastFetchedAt: t.string,
-  /** Safe updates (no conflict with existing preferences) keyed by primaryKey */
+  /** Updates that can be applied without conflicting with existing preferences */
   pendingSafeUpdates: PendingSafePreferenceUpdates,
-  /** Conflict updates (existing preferences differ) keyed by primaryKey */
+  /** Updates that conflict with existing preference values and need review */
   pendingConflictUpdates: PendingWithConflictPreferenceUpdates,
-  /** Skipped rows (already in store or duplicates) keyed by primaryKey */
+  /** Rows skipped because their preferences already match the store */
   skippedUpdates: SkippedPreferenceUpdates,
-  /** Failed uploads keyed by primaryKey */
+  /** Updates that were attempted but failed with an API error */
   failingUpdates: FailingPreferenceUpdates,
-  /** Pending uploads at time of last cache write; shrinks as processed */
+  /** Updates still queued to be sent to the API */
   pendingUpdates: PreferenceUpdateMap,
-  /** Successfully processed uploads keyed by primaryKey */
+  /** Updates that have been successfully written to the preference store */
   successfulUpdates: PreferenceUpdateMap,
 });
 
@@ -281,3 +366,76 @@ export const DeletePreferenceRecordCliCsvRow = t.type({
 
 /** Override type */
 export type DeletePreferenceRecordCliCsvRow = t.TypeOf<typeof DeletePreferenceRecordCliCsvRow>;
+
+/** Preference option value input for sync */
+export const PreferenceOptionValueInput = t.type({
+  /** Title of option value */
+  title: t.string,
+  /** API slug */
+  slug: t.string,
+});
+
+/** Override type */
+export type PreferenceOptionValueInput = t.TypeOf<typeof PreferenceOptionValueInput>;
+
+/** Preference topic input for sync */
+export const PreferenceTopicSyncInput = t.intersection([
+  t.type({
+    /** Purpose slug (trackingType) this topic belongs to */
+    'tracking-type': t.string,
+    /** The type of the preference topic */
+    type: valuesOf(PreferenceTopicType),
+    /** The title of the preference topic */
+    title: t.string,
+    /** The description of the preference topic */
+    description: t.string,
+    /** API slug for the preference topic */
+    slug: t.string,
+  }),
+  t.partial({
+    /** Default configuration value */
+    'default-configuration': t.string,
+    /** Whether the preference topic is shown in the privacy center */
+    'show-in-privacy-center': t.boolean,
+    /** The option values when the type is single or multi select */
+    options: t.array(PreferenceOptionValueInput),
+  }),
+]);
+
+/** Override type */
+export type PreferenceTopicSyncInput = t.TypeOf<typeof PreferenceTopicSyncInput>;
+
+/** Consent purpose input for sync */
+export const PurposeInput = t.intersection([
+  t.type({
+    /** Purpose slug (immutable key used to match existing purposes) */
+    trackingType: t.string,
+    /** Display name of the purpose */
+    name: t.string,
+  }),
+  t.partial({
+    /** Title shown in Consent Management and Privacy Center UIs */
+    title: t.string,
+    /** Description of the purpose */
+    description: t.string,
+    /** Whether the purpose is active */
+    'is-active': t.boolean,
+    /** Whether the purpose is configurable */
+    configurable: t.boolean,
+    /** Display order of the purpose in the privacy center */
+    'display-order': t.number,
+    /** Whether the purpose is shown in the privacy center */
+    'show-in-privacy-center': t.boolean,
+    /** Whether the purpose is shown in the consent manager */
+    'show-in-consent-manager': t.boolean,
+    /** Authentication level required for the purpose */
+    'auth-level': valuesOf(PreferenceStoreAuthLevel),
+    /** Opt-out signals that instantly opt out of this purpose */
+    'opt-out-signals': t.array(valuesOf(UserPrivacySignalEnum)),
+    /** Default consent (not pushed; use consent-manager.experiences[].optedOutPurposes) */
+    'default-consent': valuesOf(DefaultConsentOption),
+  }),
+]);
+
+/** Override type */
+export type PurposeInput = t.TypeOf<typeof PurposeInput>;

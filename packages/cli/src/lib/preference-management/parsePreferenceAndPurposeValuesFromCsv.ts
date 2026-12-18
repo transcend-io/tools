@@ -1,6 +1,5 @@
-import type { PersistedState } from '@transcend-io/persisted-state';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { FileFormatState, type PreferenceTopic } from '@transcend-io/sdk';
+import { FileMetadataState, type PreferenceTopic } from '@transcend-io/sdk';
 import { mapSeries, splitCsvToList } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';
@@ -8,58 +7,23 @@ import { uniq, difference } from 'lodash-es';
 
 import { logger } from '../../logger.js';
 
-/** Values that clearly mean "no preference recorded" and should map to null. */
-const NULL_VALUES = new Set(['', 'undefined', 'null', 'none', 'n/a', 'na']);
-
-const FALSY_VALUES = new Set([
-  'false',
-  '0',
-  'no',
-  'n',
-  'off',
-  'opt-out',
-  'optout',
-  'opt_out',
-  'unsubscribed',
-]);
-
-/**
- * Check whether a raw CSV value represents "no data" and should map to null.
- *
- * @param value - raw CSV cell value
- * @returns true when the value should be treated as null (no preference)
- */
-function looksNull(value: string): boolean {
-  return NULL_VALUES.has(value.trim().toLowerCase());
-}
-
-/**
- * Infer a sensible Y/n default for a purpose/preference value prompt.
- *
- * @param value - raw CSV cell value
- * @returns true when the value looks like "opted-in"
- */
-function looksOptedIn(value: string): boolean {
-  return !FALSY_VALUES.has(value.trim().toLowerCase()) && !looksNull(value);
-}
+/* eslint-disable no-param-reassign */
 
 /**
  * Parse out the purpose.enabled and preference values from a CSV file
  *
  * @param preferences - List of preferences
- * @param schemaState - The schema state to use for parsing the file
+ * @param currentState - The current file metadata state for parsing this list
  * @param options - Options
  * @returns The updated file metadata state
  */
 export async function parsePreferenceAndPurposeValuesFromCsv(
   preferences: Record<string, string>[],
-  schemaState: PersistedState<typeof FileFormatState>,
+  currentState: FileMetadataState,
   {
     purposeSlugs,
     preferenceTopics,
     forceTriggerWorkflows,
-    columnsToIgnore,
-    nonInteractive = false,
   }: {
     /** The purpose slugs that are allowed to be updated */
     purposeSlugs: string[];
@@ -67,26 +31,19 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
     preferenceTopics: PreferenceTopic[];
     /** Force workflow triggers */
     forceTriggerWorkflows: boolean;
-    /** Columns to ignore in the CSV file */
-    columnsToIgnore: string[];
-    /** When true, throw instead of prompting (for worker processes) */
-    nonInteractive?: boolean;
   },
-): Promise<PersistedState<typeof FileFormatState>> {
+): Promise<FileMetadataState> {
   // Determine columns to map
   const columnNames = uniq(preferences.map((x) => Object.keys(x)).flat());
 
   // Determine the columns that could potentially be used for identifier
-  const timestampCol = schemaState.getValue('timestampColumn');
   const otherColumns = difference(columnNames, [
-    ...Object.keys(schemaState.getValue('columnToIdentifier')),
-    ...(timestampCol ? [timestampCol] : []),
-    ...columnsToIgnore,
-    ...Object.keys(schemaState.getValue('columnToMetadata') ?? {}),
+    ...(currentState.identifierColumn ? [currentState.identifierColumn] : []),
+    ...(currentState.timestampColum ? [currentState.timestampColum] : []),
   ]);
   if (otherColumns.length === 0) {
     if (forceTriggerWorkflows) {
-      return schemaState;
+      return currentState;
     }
     throw new Error('No other columns to process');
   }
@@ -99,24 +56,16 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
 
   // Ensure all columns are accounted for
   await mapSeries(otherColumns, async (col) => {
-    // Determine the unique values to map in this column (including empty strings)
-    const uniqueValues = uniq(preferences.map((x) => x[col] ?? ''));
+    // Determine the unique values to map in this column
+    const uniqueValues = uniq(preferences.map((x) => x[col]));
 
     // Map the column to a purpose
-    const currentPurposeMapping = schemaState.getValue('columnToPurposeName');
-    let purposeMapping = currentPurposeMapping[col];
+    let purposeMapping = currentState.columnToPurposeName[col];
     if (purposeMapping) {
       logger.info(
         colors.magenta(`Column "${col}" is associated with purpose "${purposeMapping.purpose}"`),
       );
     } else {
-      if (nonInteractive) {
-        throw new Error(
-          `Column "${col}" has no purpose mapping in the config. ` +
-            "Run 'transcend consent configure-preference-upload' to update the config.",
-        );
-      }
-
       const { purposeName } = await inquirer.prompt<{
         /** purpose name */
         purposeName: string;
@@ -147,44 +96,20 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
         );
         return;
       }
-
-      if (looksNull(value)) {
-        logger.info(
-          colors.magenta(
-            `Value "${value || '(empty)'}" for column "${col}" → null (no preference)`,
-          ),
-        );
-        purposeMapping.valueMapping[value] = null as unknown as boolean;
-        return;
-      }
-
-      if (nonInteractive) {
-        throw new Error(
-          `Value "${value}" for column "${col}" has no mapping in the config. ` +
-            "Run 'transcend consent configure-preference-upload' to update the config.",
-        );
-      }
-
       // if preference is null, this column is just for the purpose
       if (purposeMapping.preference === null) {
         const { purposeValue } = await inquirer.prompt<{
-          /** The mapped purpose value chosen by the user */
-          purposeValue: string;
+          /** purpose value */
+          purposeValue: boolean;
         }>([
           {
             name: 'purposeValue',
-            message: `Map value "${value}" for purpose "${purposeMapping.purpose}"`,
-            type: 'list',
-            choices: [
-              { name: 'true  (opted in)', value: 'true' },
-              { name: 'false (opted out)', value: 'false' },
-              { name: 'null  (skip / no preference)', value: 'null' },
-            ],
-            default: looksOptedIn(value) ? 'true' : 'false',
+            message: `Choose the purpose value for value "${value}" associated with purpose "${purposeMapping.purpose}"`,
+            type: 'confirm',
+            default: value !== 'false',
           },
         ]);
-        purposeMapping.valueMapping[value] =
-          purposeValue === 'null' ? (null as unknown as boolean) : purposeValue === 'true';
+        purposeMapping.valueMapping[value] = purposeValue;
       }
 
       // if preference is not null, this column is for a specific preference
@@ -198,47 +123,37 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
 
         if (preferenceTopic.type === PreferenceTopicType.Boolean) {
           const { preferenceValue } = await inquirer.prompt<{
-            /** The mapped boolean preference value chosen by the user */
-            preferenceValue: string;
+            /** purpose value */
+            preferenceValue: boolean;
           }>([
             {
               name: 'preferenceValue',
-              message: `Map value "${value}" for preference "${preferenceTopic.slug}" (${purposeMapping.purpose})`,
-              type: 'list',
-              choices: [
-                { name: 'true  (opted in)', value: 'true' },
-                { name: 'false (opted out)', value: 'false' },
-                { name: 'null  (skip / no preference)', value: 'null' },
-              ],
-              default: looksOptedIn(value) ? 'true' : 'false',
+              message:
+                // eslint-disable-next-line max-len
+                `Choose the preference value for "${preferenceTopic.slug}" value "${value}" associated with purpose "${purposeMapping.purpose}"`,
+              type: 'confirm',
+              default: value !== 'false',
             },
           ]);
-          purposeMapping.valueMapping[value] =
-            preferenceValue === 'null' ? (null as unknown as boolean) : preferenceValue === 'true';
+          purposeMapping.valueMapping[value] = preferenceValue;
           return;
         }
 
         if (preferenceTopic.type === PreferenceTopicType.Select) {
-          const choices = [
-            ...preferenceOptions.map((o) => ({ name: o, value: o })),
-            { name: '(null — skip / no preference)', value: '__null__' },
-          ];
           const { preferenceValue } = await inquirer.prompt<{
-            /** The mapped select preference value chosen by the user */
-            preferenceValue: string;
+            /** purpose value */
+            preferenceValue: boolean;
           }>([
             {
               name: 'preferenceValue',
-              message: `Map value "${value}" for preference "${preferenceTopic.slug}" (${purposeMapping.purpose})`,
+              // eslint-disable-next-line max-len
+              message: `Choose the preference value for "${preferenceTopic.slug}" value "${value}" associated with purpose "${purposeMapping.purpose}"`,
               type: 'list',
-              choices,
+              choices: preferenceOptions,
               default: preferenceOptions.find((x) => x === value),
             },
           ]);
-          purposeMapping.valueMapping[value] =
-            preferenceValue === '__null__'
-              ? (null as unknown as boolean)
-              : (preferenceValue as unknown as boolean);
+          purposeMapping.valueMapping[value] = preferenceValue;
           return;
         }
 
@@ -250,29 +165,20 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
             if (purposeMapping.valueMapping[parsedValue] !== undefined) {
               return;
             }
-            const msChoices = [
-              ...preferenceOptions.map((o) => ({ name: o, value: o })),
-              {
-                name: '(null — skip / no preference)',
-                value: '__null__',
-              },
-            ];
             const { preferenceValue } = await inquirer.prompt<{
-              /** The mapped multi-select preference value chosen by the user */
-              preferenceValue: string;
+              /** purpose value */
+              preferenceValue: boolean;
             }>([
               {
                 name: 'preferenceValue',
-                message: `Map token "${parsedValue}" for preference "${preferenceTopic.slug}" (${purposeMapping.purpose})`,
+                // eslint-disable-next-line max-len
+                message: `Choose the preference value for "${preferenceTopic.slug}" value "${parsedValue}" associated with purpose "${purposeMapping.purpose}"`,
                 type: 'list',
-                choices: msChoices,
+                choices: preferenceOptions,
                 default: preferenceOptions.find((x) => x === parsedValue),
               },
             ]);
-            purposeMapping.valueMapping[parsedValue] =
-              preferenceValue === '__null__'
-                ? (null as unknown as boolean)
-                : (preferenceValue as unknown as boolean);
+            purposeMapping.valueMapping[parsedValue] = preferenceValue;
           });
           return;
         }
@@ -280,9 +186,10 @@ export async function parsePreferenceAndPurposeValuesFromCsv(
         throw new Error(`Unknown preference topic type: ${preferenceTopic.type}`);
       }
     });
-    currentPurposeMapping[col] = purposeMapping;
-    schemaState.setValue(currentPurposeMapping, 'columnToPurposeName');
+
+    currentState.columnToPurposeName[col] = purposeMapping;
   });
 
-  return schemaState;
+  return currentState;
 }
+/* eslint-enable no-param-reassign */

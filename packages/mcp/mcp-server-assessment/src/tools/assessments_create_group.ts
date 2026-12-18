@@ -5,9 +5,9 @@ import { buildAssessmentGroupUrl } from '../helpers/buildAssessmentLinks.js';
 
 export const CreateGroupSchema = z.object({
   title: z.string().describe('Title of the assessment group'),
-  template_id: z.string().describe('ID of the assessment template to link this group to'),
+  templateId: z.string().describe('ID of the assessment template to link this group to'),
   description: z.string().optional().describe('Description of the assessment group (optional)'),
-  reviewer_ids: z
+  reviewerIds: z
     .array(z.string())
     .optional()
     .describe('IDs of users assigned to review new assessments in this group (optional)'),
@@ -20,18 +20,23 @@ export function createAssessmentsCreateGroupTool(clients: ToolClients) {
   return defineTool({
     name: 'assessments_create_group',
     description:
-      'Create a new assessment group linked to a template. Assessment groups are containers for assessments. The response includes a `groupUrl` field with the canonical admin-dashboard link to the group — surface that to the user verbatim.',
+      'Create a new assessment group linked to a template. Assessment groups are containers for ' +
+      'assessments. Surface the returned `groupUrl` verbatim.',
     category: 'Assessments',
     readOnly: false,
-    confirmationHint: 'Creates a new assessment group',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     zodSchema: CreateGroupSchema,
-    handler: async ({ title, template_id, description, reviewer_ids }) => {
+    handler: async ({ title, templateId, description, reviewerIds }) => {
       const result = await graphql.createAssessmentGroup({
         title,
-        assessmentFormTemplateId: template_id,
+        assessmentFormTemplateId: templateId,
         description,
-        reviewerIds: reviewer_ids,
+        reviewerIds,
       });
 
       const groupUrl = buildAssessmentGroupUrl(dashboardUrl, result.id);

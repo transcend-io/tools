@@ -14,6 +14,7 @@ type PackageDefinition = {
   name: string;
   private?: boolean;
   version?: string;
+  dependencies?: Record<string, string>;
 };
 
 type RepositoryDefinition = {
@@ -236,6 +237,237 @@ Update privacy types.
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
   });
+
+  it('ignores committed generated schema/ files', () => {
+    const repository = createRepository({
+      packages: [{ directory: 'cli', name: '@transcend-io/cli' }],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      'packages/cli/schema/transcend-yml-schema-v13.json',
+      '{ "$id": "v13" }\n',
+    );
+    commitAll(repository.path, 'add major schema without changeset');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
+  it('allows Version Packages PRs that regenerate major-version schemas', () => {
+    const repository = createRepository({
+      packages: [{ directory: 'cli', name: '@transcend-io/cli' }],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/cli.md',
+      `---
+"@transcend-io/cli": major
+---
+
+Breaking CLI change.
+`,
+    );
+    commitAll(repository.path, 'feature on main');
+
+    runGit(repository.path, ['checkout', '-b', 'changeset-release/main']);
+    rmSync(join(repository.path, '.changeset/cli.md'));
+    updatePackageJson(repository.path, 'packages/cli/package.json', (packageJson) => ({
+      ...packageJson,
+      version: '2.0.0',
+    }));
+    writeRepositoryFile(
+      repository.path,
+      'packages/cli/CHANGELOG.md',
+      '## 2.0.0\n\n### Major Changes\n\n- Breaking CLI change.\n',
+    );
+    writeRepositoryFile(
+      repository.path,
+      'packages/cli/schema/transcend-yml-schema-v2.json',
+      '{ "$id": "v2" }\n',
+    );
+    commitAll(repository.path, 'Version Packages');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
+  it('ignores a stale CHANGESET_BASE_SHA when HEAD is a merge commit', () => {
+    const repository = createRepository({
+      packages: [{ directory: 'cli', name: '@transcend-io/cli' }],
+    });
+    const staleBaseSha = repository.baseSha;
+
+    writeRepositoryFile(repository.path, 'packages/cli/src/index.ts', 'export const value = 2;\n');
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/cli.md',
+      `---
+"@transcend-io/cli": patch
+---
+
+Update the CLI package.
+`,
+    );
+    commitAll(repository.path, 'feature on main');
+    const mainSha = runGit(repository.path, ['rev-parse', 'HEAD']);
+
+    runGit(repository.path, ['checkout', '-b', 'changeset-release/main']);
+    rmSync(join(repository.path, '.changeset/cli.md'));
+    updatePackageJson(repository.path, 'packages/cli/package.json', (packageJson) => ({
+      ...packageJson,
+      version: '1.0.1',
+    }));
+    commitAll(repository.path, 'Version Packages');
+    const versionSha = runGit(repository.path, ['rev-parse', 'HEAD']);
+
+    runGit(repository.path, ['checkout', '--detach', mainSha]);
+    mergeCommit(repository.path, versionSha, 'Merge version PR');
+
+    const result = runCheckChangeset(repository.path, staleBaseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
+  it('still fails a merge-commit checkout when the PR itself lacks a changeset', () => {
+    const repository = createRepository({
+      packages: [{ directory: 'cli', name: '@transcend-io/cli' }],
+    });
+    const mainSha = runGit(repository.path, ['rev-parse', 'HEAD']);
+
+    runGit(repository.path, ['checkout', '-b', 'feature']);
+    writeRepositoryFile(repository.path, 'packages/cli/src/index.ts', 'export const value = 2;\n');
+    commitAll(repository.path, 'change cli without changeset');
+    const featureSha = runGit(repository.path, ['rev-parse', 'HEAD']);
+
+    runGit(repository.path, ['checkout', '--detach', mainSha]);
+    mergeCommit(repository.path, featureSha, 'Merge feature PR');
+
+    const result = runCheckChangeset(repository.path, mainSha);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('No changeset was found');
+    expect(result.stderr).toContain('@transcend-io/cli');
+  });
+
+  it('fails when a changeset bumps an mcp-server package without the umbrella', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+      ],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      'packages/mcp/mcp-server-base/src/index.ts',
+      'export const value = 2;\n',
+    );
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/mcp-server-base.md',
+      `---
+"@transcend-io/mcp-server-base": patch
+---
+
+Return NOT_FOUND for missing resources.
+`,
+    );
+    commitAll(repository.path, 'change mcp-server-base without umbrella');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      'A changeset lists MCP domain packages without "@transcend-io/mcp"',
+    );
+    expect(result.stderr).toContain('@transcend-io/mcp-server-base');
+    expect(result.stderr).toContain('Umbrella package');
+  });
+
+  it('passes when a changeset bumps an mcp-server package and the umbrella', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+      ],
+    });
+
+    writeRepositoryFile(
+      repository.path,
+      'packages/mcp/mcp-server-base/src/index.ts',
+      'export const value = 2;\n',
+    );
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/mcp-server-base.md',
+      `---
+"@transcend-io/mcp-server-base": patch
+"@transcend-io/mcp": patch
+---
+
+Return NOT_FOUND for missing resources.
+`,
+    );
+    commitAll(repository.path, 'change mcp-server-base with umbrella');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
+
+  it('passes when a non-MCP package changes without an MCP umbrella bump', () => {
+    const repository = createRepository({
+      packages: [
+        {
+          directory: 'mcp/mcp',
+          name: '@transcend-io/mcp',
+          dependencies: {
+            '@transcend-io/mcp-server-base': 'workspace:^',
+          },
+        },
+        { directory: 'mcp/mcp-server-base', name: '@transcend-io/mcp-server-base' },
+        { directory: 'cli', name: '@transcend-io/cli' },
+      ],
+    });
+
+    writeRepositoryFile(repository.path, 'packages/cli/src/index.ts', 'export const value = 2;\n');
+    writeRepositoryFile(
+      repository.path,
+      '.changeset/cli.md',
+      `---
+"@transcend-io/cli": patch
+---
+
+Update the CLI package.
+`,
+    );
+    commitAll(repository.path, 'change cli only');
+
+    const result = runCheckChangeset(repository.path, repository.baseSha);
+
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+  });
 });
 
 function createRepository({ packages }: RepositoryDefinition): Repository {
@@ -258,6 +490,7 @@ function createRepository({ packages }: RepositoryDefinition): Repository {
           name: packageDefinition.name,
           private: packageDefinition.private === true || undefined,
           version: packageDefinition.version ?? '1.0.0',
+          dependencies: packageDefinition.dependencies,
         },
         null,
         2,
@@ -305,6 +538,20 @@ function commitAll(repositoryPath: string, message: string) {
     '-c',
     'user.email=test@example.com',
     'commit',
+    '-m',
+    message,
+  ]);
+}
+
+function mergeCommit(repositoryPath: string, commitSha: string, message: string) {
+  runGit(repositoryPath, [
+    '-c',
+    'user.name=Test User',
+    '-c',
+    'user.email=test@example.com',
+    'merge',
+    '--no-ff',
+    commitSha,
     '-m',
     message,
   ]);

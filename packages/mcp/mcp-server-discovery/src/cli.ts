@@ -1,16 +1,33 @@
 #!/usr/bin/env node
-import { createMCPServer, TranscendRestClient } from '@transcend-io/mcp-server-base';
+import { createMCPServer, createTranscendRestClient } from '@transcend-io/mcp-server-base';
+import { TranscendMcpServer, getMcpServerOAuthScopes } from '@transcend-io/sdk';
 
+import packageJson from '../package.json' with { type: 'json' };
 import { DiscoveryMixin } from './graphql.js';
 import { getDiscoveryTools } from './tools/index.js';
 
 createMCPServer({
   name: 'transcend-mcp-discovery',
-  version: '1.0.0',
+  version: packageJson.version,
+  oauthScopes: getMcpServerOAuthScopes(TranscendMcpServer.Discovery),
   getTools: getDiscoveryTools,
-  createClients: ({ auth, sombraUrl, graphqlUrl, dashboardUrl }) => ({
-    rest: new TranscendRestClient(auth, sombraUrl),
-    graphql: new DiscoveryMixin(auth, graphqlUrl),
+  createClients: ({
+    auth,
+    sombraUrl,
+    sombraCustomerKey,
+    requireMultiTenantSombra,
+    graphqlUrl,
     dashboardUrl,
-  }),
+  }) => {
+    const graphql = new DiscoveryMixin(auth, graphqlUrl);
+    return {
+      rest: createTranscendRestClient(auth, graphql, {
+        sombraUrl,
+        sombraCustomerKey,
+        requireMultiTenantSombra,
+      }),
+      graphql,
+      dashboardUrl,
+    };
+  },
 });

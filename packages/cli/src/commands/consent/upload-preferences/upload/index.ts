@@ -1,2 +1,2 @@
-export * from './buildInteractiveUploadPlan.js';
+export * from './buildInteractiveUploadPreferencePlan.js';
 export * from './interactivePreferenceUploaderFromPlan.js';

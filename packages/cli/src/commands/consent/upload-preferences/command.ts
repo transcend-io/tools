@@ -29,15 +29,29 @@ export const uploadPreferencesCommand = buildCommand({
       },
       sombraAuth: createSombraAuthParameter(),
       transcendUrl: createTranscendUrlParameter(),
+      file: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'Path to a single CSV file (legacy interactive mapping). Prefer --directory with a configure-preference-upload config.',
+        optional: true,
+      },
       directory: {
         kind: 'parsed',
         parse: String,
         brief: 'Path to the directory of CSV files to load preferences from',
+        optional: true,
+      },
+      receiptFilepath: {
+        kind: 'parsed',
+        parse: String,
+        brief: 'Receipt file path when using --file (legacy single-file upload)',
+        optional: true,
       },
       dryRun: {
         kind: 'boolean',
         brief:
-          'Whether to do a dry run only - will write results to receiptFilepath without updating Transcend',
+          'Whether to do a dry run only - will write results to receiptFileDir (or to receiptFilepath when using --file) without updating Transcend',
         default: false,
       },
       skipExistingRecordCheck: {
@@ -49,16 +63,15 @@ export const uploadPreferencesCommand = buildCommand({
       receiptFileDir: {
         kind: 'parsed',
         parse: String,
-        brief:
-          'Directory path where the response receipts should be saved. Defaults to ./receipts if a "file" is provided, or <directory>/../receipts if a "directory" is provided.',
+        brief: 'Directory path where the response receipts should be saved. Defaults to ./receipts',
         optional: true,
       },
       schemaFilePath: {
         kind: 'parsed',
         parse: String,
         brief:
-          'The path to where the schema for the file should be saved. If file is provided, it will default to ./<filePrefix>-preference-upload-schema.json ' +
-          'If directory is provided, it will default to <directory>/../preference-upload-schema.json',
+          "The path to the column-mapping config created by 'configure-preference-upload'. " +
+          'Defaults to <directory>/../preference-upload-schema.json',
         optional: true,
       },
       skipWorkflowTriggers: {
@@ -77,6 +90,21 @@ export const uploadPreferencesCommand = buildCommand({
           'Whether to skip uploading of any records where the preference store and file have a hard conflict',
         default: false,
       },
+      sourceSystem: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'Label stamped as sourceSystem on every purpose entry (max 128 chars). ' +
+          'When not set, the server stamps its default UNKNOWN label.',
+        optional: true,
+      },
+      mergeRecordsOnConflict: {
+        kind: 'boolean',
+        brief:
+          'Whether to merge records when an identifier already belongs to an existing record. ' +
+          'When not set, the server default (true) applies.',
+        optional: true,
+      },
       isSilent: {
         kind: 'boolean',
         brief: 'Whether to skip sending emails in workflows',
@@ -89,19 +117,15 @@ export const uploadPreferencesCommand = buildCommand({
           'Attributes to add to any DSR request if created. Comma-separated list of key:value pairs.',
         default: 'Tags:transcend-cli,Source:transcend-cli',
       },
-      receiptFilepath: {
-        kind: 'parsed',
-        parse: String,
-        brief: 'Store resulting, continuing where left off',
-        default: './preference-management-upload-receipts.json',
-      },
       concurrency: {
         kind: 'parsed',
         parse: numberParser,
         brief:
           'The number of concurrent processes to use to upload the files. When this is not set, it defaults ' +
           'to the number of CPU cores available on the machine. ' +
-          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ',
+          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ' +
+          'Changed in 13.x: this previously set the number of in-process uploads (default 10); total concurrent requests ' +
+          'are now bounded by concurrency * uploadConcurrency.',
         optional: true,
       },
       uploadConcurrency: {
@@ -111,7 +135,7 @@ export const uploadPreferencesCommand = buildCommand({
           'When uploading preferences to v1/preferences - this is the number of concurrent requests made at any given time by a single process.' +
           "This is NOT the batch size—it's how many batch *tasks* run in parallel. " +
           'The number of total concurrent requests is maxed out at concurrency * uploadConcurrency.',
-        default: '75', // FIXME 25
+        default: '25',
       },
       maxChunkSize: {
         kind: 'parsed',

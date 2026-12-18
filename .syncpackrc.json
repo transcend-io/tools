@@ -1,0 +1,43 @@
+{
+  "$schema": "./node_modules/syncpack/schema.json",
+  "semverGroups": [
+    {
+      "label": "mcp-server-base react peer spans React 18 and 19",
+      "packages": ["@transcend-io/mcp-server-base"],
+      "dependencies": ["react"],
+      "dependencyTypes": ["peer"],
+      "isIgnored": true
+    },
+    {
+      "label": "Use exact versions for dev dependencies",
+      "dependencyTypes": ["dev"],
+      "range": ""
+    },
+    {
+      "label": "Use caret versions for prod and peer dependencies",
+      "dependencyTypes": ["prod", "peer"],
+      "range": "^"
+    }
+  ],
+  "versionGroups": [
+    {
+      "label": "mcp-server-base react peer spans React 18 and 19",
+      "packages": ["@transcend-io/mcp-server-base"],
+      "dependencies": ["react"],
+      "dependencyTypes": ["peer"],
+      "pinVersion": "^18.3.0 || ^19.0.0"
+    },
+    {
+      "label": "Use caret versions for prod and peer dependencies on workspace packages",
+      "dependencyTypes": ["prod", "peer"],
+      "specifierTypes": ["workspace-protocol"],
+      "pinVersion": "workspace:^"
+    },
+    {
+      "label": "Use exact versions for dev dependencies on workspace packages",
+      "dependencyTypes": ["dev"],
+      "specifierTypes": ["workspace-protocol"],
+      "pinVersion": "workspace:*"
+    }
+  ]
+}

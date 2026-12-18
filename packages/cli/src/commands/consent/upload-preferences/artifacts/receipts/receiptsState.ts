@@ -9,50 +9,30 @@ import {
 } from '@transcend-io/sdk';
 import { retrySamePromise, type RetryPolicy } from '@transcend-io/utils';
 
-export type PreferenceReceiptsInterface = {
-  /** Path to file */
+export interface PreferenceReceiptsInterface {
+  /** Path to the receipts file */
   receiptsFilepath: string;
-  /**
-   * Get the successfully updated records
-   */
+  /** Get the successfully updated records */
   getSuccessful(): PreferenceUpdateMap;
-  /**
-   * Get the records pending upload
-   */
+  /** Get the records pending upload */
   getPending(): PreferenceUpdateMap;
-  /**
-   * Get the failing to upload records
-   */
+  /** Get the records that failed to upload */
   getFailing(): FailingPreferenceUpdates;
-  /**
-   * Set the new map of successful records
-   */
+  /** Set the new map of successful records */
   setSuccessful(next: PreferenceUpdateMap): Promise<void>;
-  /**
-   * Set the new map of pending records
-   */
+  /** Set the new map of pending records */
   setPending(next: PreferenceUpdateMap): Promise<void>;
-  /**
-   * Set the new map of safe to upload records
-   */
+  /** Set the new map of safe to upload records */
   setPendingSafe(next: PendingSafePreferenceUpdates): Promise<void>;
-  /**
-   * Set the skipped records
-   */
-  setSkipped(next: PendingSafePreferenceUpdates): Promise<void>;
-  /**
-   * Set the new map of conflict upload records
-   */
+  /** Set the skipped records */
+  setSkipped(next: SkippedPreferenceUpdates): Promise<void>;
+  /** Set the new map of conflicting records */
   setPendingConflict(next: PendingWithConflictPreferenceUpdates): Promise<void>;
-  /**
-   * Set the new map of failing records
-   */
+  /** Set the new map of failing records */
   setFailing(next: FailingPreferenceUpdates): Promise<void>;
-  /**
-   * Reset the pending records
-   */
+  /** Clear pending, pending safe, skipped, and pending conflict records */
   resetPending(): Promise<void>;
-};
+}
 
 /**
  * Build a receipts state adapter for the given file path.
@@ -65,7 +45,6 @@ export type PreferenceReceiptsInterface = {
  * @returns Receipt state port with strongly-named methods
  */
 export async function makeReceiptsState(filepath: string): Promise<PreferenceReceiptsInterface> {
-  // Initial shape if file does not exist or is empty.
   const initial = {
     failingUpdates: {},
     pendingConflictUpdates: {},
@@ -76,33 +55,20 @@ export async function makeReceiptsState(filepath: string): Promise<PreferenceRec
     lastFetchedAt: new Date().toISOString(),
   } as const;
 
-  // Retry policy: only retry on the specific JSON truncation message.
   const policy: RetryPolicy = {
     maxAttempts: 10,
-    delayMs: 500, // start small and backoff
+    delayMs: 500,
     shouldRetry: (_status, message) =>
       typeof message === 'string' && /Unexpected end of JSON input/i.test(message ?? ''),
   };
-
-  // Exponential backoff cap to avoid unbounded waits.
   const MAX_DELAY_MS = 5_000;
 
   try {
     const s = await retrySamePromise(
-      async () => {
-        // Wrap constructor in a Promise so thrown sync errors reject properly.
-        const result = await Promise.resolve(
-          new PersistedState(filepath, RequestUploadReceipts, initial),
-        );
-        return result;
-      },
+      async () => new PersistedState(filepath, RequestUploadReceipts, initial),
       policy,
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      (_note) => {
-        // Double the delay on each backoff (cap at MAX_DELAY_MS)
+      () => {
         policy.delayMs = Math.min(MAX_DELAY_MS, Math.max(1, policy.delayMs * 2));
-        // Optional local diagnostics:
-        // process.stderr.write(`[receiptsState] ${_note}; next delay=${policy.delayMs}ms\n`);
       },
     );
 

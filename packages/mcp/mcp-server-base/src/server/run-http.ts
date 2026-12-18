@@ -19,7 +19,9 @@ import {
 } from '../http-header-names.js';
 import { extractMcpCallerFromHeaders, requestMcpCallerContext } from '../mcp-caller-context.js';
 import { InMemoryEventStore } from './event-store.js';
+import { createIntrospectionTokenVerifier } from './introspection-token-verifier.js';
 import type { TransportConfig } from './parse-args.js';
+import { getVerifiedRequest, requireVerifiedBearerToken } from './require-verified-bearer-token.js';
 import { tryResolveAuth } from './resolve-auth.js';
 
 export interface McpHttpServerOptions {
@@ -37,6 +39,19 @@ export interface McpHttpServerOptions {
    * (resolved automatically via {@link requestAuthContext}).
    */
   createServer: (auth: AuthCredentials | null) => Server | Promise<Server>;
+  /**
+   * Origin of the OAuth authorization server that issues tokens for this resource
+   * (the Transcend API, e.g. `https://api.transcend.io`, which serves
+   * `/.well-known/oauth-authorization-server`). Required when
+   * {@link TransportConfig.publicUrl} is set; ignored otherwise.
+   */
+  authorizationServerUrl?: string;
+  /** OAuth scopes advertised as `scopes_supported` in the protected resource metadata. */
+  scopesSupported?: readonly string[];
+  /** Clock (Unix ms) that expires cached token verifications. Defaults to `Date.now`. */
+  now?: () => number;
+  /** `fetch` used to reach the authorization server. Defaults to the global `fetch`. */
+  fetch?: typeof fetch;
 }
 
 export interface McpHttpServer {
@@ -46,14 +61,17 @@ export interface McpHttpServer {
   shutdown: () => Promise<void>;
 }
 
-async function runWithInboundHttpContext(
+/** Path prefix of OAuth Protected Resource Metadata (RFC 9728). */
+const PROTECTED_RESOURCE_METADATA_PATH = '/.well-known/oauth-protected-resource';
+
+export async function runWithInboundHttpContext<T>(
   headers: Record<string, string | string[] | undefined>,
-  fn: () => Promise<void>,
-): Promise<void> {
-  const auth = tryResolveAuth(headers);
+  fn: () => Promise<T>,
+  auth: AuthCredentials | null = tryResolveAuth(headers),
+): Promise<T> {
   const mcpCaller = extractMcpCallerFromHeaders(headers);
 
-  let contextWrappedFn = fn;
+  let contextWrappedFn: () => Promise<T> = fn;
   if (mcpCaller !== undefined) {
     const prev = contextWrappedFn;
     contextWrappedFn = () => requestMcpCallerContext.run(mcpCaller, prev);
@@ -73,6 +91,8 @@ interface SessionEntry {
   server: Server;
   /** Timestamp of last activity */
   lastActivityAt: number;
+  /** Identity that opened the session. Set only in public mode, where it gates every later request. */
+  owner?: string;
 }
 
 /**
@@ -95,6 +115,18 @@ export async function runMcpHttp(
 
   const app = createMcpExpressApp({ host: config.host });
 
+  // Public hosted mode is opt-in. When unset, none of the code paths below change.
+  const publicUrl = config.publicUrl?.replace(/\/+$/, '') || undefined;
+  const resolveRequestAuth = (req: Request, res: Response): AuthCredentials | null =>
+    publicUrl
+      ? getVerifiedRequest(res).auth
+      : tryResolveAuth(req.headers as Record<string, string | string[] | undefined>);
+  const findSession = (sessionId: string | undefined, res: Response): SessionEntry | undefined => {
+    const session = sessionId ? sessions.get(sessionId) : undefined;
+    const owner = publicUrl ? getVerifiedRequest(res).sessionOwner : undefined;
+    return session?.owner === owner ? session : undefined;
+  };
+
   if (config.corsOrigins.length > 0) {
     app.use(
       cors({
@@ -111,7 +143,7 @@ export async function runMcpHttp(
           MCP_CALLER_HEADER,
           'Last-Event-ID',
         ],
-        exposedHeaders: [MCP_SESSION_ID_HEADER],
+        exposedHeaders: [MCP_SESSION_ID_HEADER, 'WWW-Authenticate'],
       }),
     );
   }
@@ -125,27 +157,78 @@ export async function runMcpHttp(
     });
   });
 
+  if (publicUrl) {
+    if (!options.authorizationServerUrl) {
+      throw new Error(
+        'runMcpHttp: `authorizationServerUrl` is required when a public URL is configured.',
+      );
+    }
+    if (!config.introspectionClient) {
+      throw new Error(
+        'runMcpHttp: `introspectionClient` is required when a public URL is configured.',
+      );
+    }
+    const authorizationServerOrigin = new URL(options.authorizationServerUrl).origin;
+    const resource = `${publicUrl}${config.mcpPath}`;
+
+    // RFC 9728 OAuth Protected Resource Metadata. Served at the bare well-known path and
+    // at the path-suffixed form that clients derive from the resource URL.
+    const metadata = {
+      resource,
+      authorization_servers: [authorizationServerOrigin],
+      bearer_methods_supported: ['header'],
+      ...(options.scopesSupported &&
+        options.scopesSupported.length > 0 && { scopes_supported: [...options.scopesSupported] }),
+    };
+    const serveMetadata = (_req: Request, res: Response) => {
+      res.json(metadata);
+    };
+    app.get(PROTECTED_RESOURCE_METADATA_PATH, serveMetadata);
+    app.get(`${PROTECTED_RESOURCE_METADATA_PATH}${config.mcpPath}`, serveMetadata);
+
+    // Admit only verified OAuth access tokens, and challenge everything else so clients can
+    // discover the authorization server. Registered after /health and the metadata routes,
+    // which stay public.
+    app.use(
+      config.mcpPath,
+      requireVerifiedBearerToken({
+        verifyAccessToken: createIntrospectionTokenVerifier({
+          authorizationServerUrl: authorizationServerOrigin,
+          clientId: config.introspectionClient.clientId,
+          clientSecret: config.introspectionClient.clientSecret,
+          resource,
+          logger,
+          now: options.now,
+          fetch: options.fetch,
+        }),
+        resourceMetadataUrl: `${publicUrl}${PROTECTED_RESOURCE_METADATA_PATH}${config.mcpPath}`,
+      }),
+    );
+  }
+
   // POST /mcp — main JSON-RPC endpoint
   app.post(config.mcpPath, async (req: Request, res: Response) => {
     const sessionId = req.headers[MCP_SESSION_ID_HEADER] as string | undefined;
 
     try {
       // Existing session — resolve per-request auth into AsyncLocalStorage
-      if (sessionId && sessions.has(sessionId)) {
-        const session = sessions.get(sessionId)!;
+      const session = findSession(sessionId, res);
+      if (session) {
         session.lastActivityAt = Date.now();
 
         const handleReq = () => session.transport.handleRequest(req, res, req.body);
         await runWithInboundHttpContext(
           req.headers as Record<string, string | string[] | undefined>,
           handleReq,
+          resolveRequestAuth(req, res),
         );
         return;
       }
 
-      // New initialization request — auth is optional (MCPClient handshake)
+      // New initialization request. Auth is optional outside public mode (MCPClient handshake).
       if (!sessionId && isInitializeRequest(req.body)) {
-        const auth = tryResolveAuth(req.headers as Record<string, string | string[] | undefined>);
+        const auth = resolveRequestAuth(req, res);
+        const verifiedRequest = publicUrl ? getVerifiedRequest(res) : undefined;
         const server = await options.createServer(auth);
 
         const eventStore = new InMemoryEventStore();
@@ -157,8 +240,15 @@ export async function runMcpHttp(
               transport,
               server,
               lastActivityAt: Date.now(),
+              owner: verifiedRequest?.sessionOwner,
             });
-            logger.info(`Session initialized: ${sid}`);
+            logger.info(
+              `Session initialized: ${sid}`,
+              verifiedRequest && {
+                oauthClientId: verifiedRequest.token.clientId,
+                scope: verifiedRequest.token.scope,
+              },
+            );
           },
         });
 
@@ -175,6 +265,7 @@ export async function runMcpHttp(
         await runWithInboundHttpContext(
           req.headers as Record<string, string | string[] | undefined>,
           handleReq,
+          auth,
         );
         return;
       }
@@ -199,7 +290,8 @@ export async function runMcpHttp(
   // GET /mcp — SSE stream for server-to-client notifications
   app.get(config.mcpPath, async (req: Request, res: Response) => {
     const sessionId = req.headers[MCP_SESSION_ID_HEADER] as string | undefined;
-    if (!sessionId || !sessions.has(sessionId)) {
+    const session = findSession(sessionId, res);
+    if (!sessionId || !session) {
       res.status(400).json({
         jsonrpc: '2.0',
         error: { code: -32000, message: 'Invalid or missing session ID' },
@@ -208,7 +300,6 @@ export async function runMcpHttp(
       return;
     }
 
-    const session = sessions.get(sessionId)!;
     session.lastActivityAt = Date.now();
     await session.transport.handleRequest(req, res);
   });
@@ -216,7 +307,8 @@ export async function runMcpHttp(
   // DELETE /mcp — session termination
   app.delete(config.mcpPath, async (req: Request, res: Response) => {
     const sessionId = req.headers[MCP_SESSION_ID_HEADER] as string | undefined;
-    if (!sessionId || !sessions.has(sessionId)) {
+    const session = findSession(sessionId, res);
+    if (!sessionId || !session) {
       res.status(400).json({
         jsonrpc: '2.0',
         error: { code: -32000, message: 'Invalid or missing session ID' },
@@ -225,7 +317,6 @@ export async function runMcpHttp(
       return;
     }
 
-    const session = sessions.get(sessionId)!;
     await session.transport.close();
     sessions.delete(sessionId);
     logger.info(`Session terminated via DELETE: ${sessionId}`);

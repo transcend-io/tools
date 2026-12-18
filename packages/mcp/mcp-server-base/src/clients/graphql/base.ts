@@ -1,9 +1,23 @@
+import type { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { McpToolErrorCode } from '@transcend-io/privacy-types';
+import { type DocumentNode, print } from 'graphql';
+
 import { getRequestAuth } from '../../auth-context.js';
 import { type AuthCredentials, authHeaders } from '../../auth.js';
+import { isMcpDebugLogEnabled, logMcpDebugEvent, mirrorLogToDebugFile } from '../../debug-log.js';
 import { DEFAULT_TRANSCEND_API_URL } from '../../defaults.js';
-import { ToolError, ErrorCode, classifyHttpError } from '../../errors.js';
-import { MCP_CALLER_HEADER, TOOLCALL_ID_HEADER } from '../../http-header-names.js';
-import { getRequestMcpCaller } from '../../mcp-caller-context.js';
+import { ToolError, classifyGraphQLErrors, classifyHttpError } from '../../errors.js';
+import {
+  MCP_CALLER_HEADER,
+  MCP_CLIENT_NAME_HEADER,
+  MCP_VERSION_HEADER,
+  TOOLCALL_ID_HEADER,
+} from '../../http-header-names.js';
+import {
+  resolveMcpCallerAttribution,
+  resolveMcpClientName,
+  resolveMcpPackageVersion,
+} from '../../mcp-caller-context.js';
 import { getToolCallIdHeader } from '../../tool-call-context.js';
 import type { PaginatedResponse, RequestOptions } from '../../types/transcend.js';
 import { TRANSCEND_MCP_USER_AGENT } from '../mcp-user-agent.js';
@@ -25,6 +39,18 @@ export interface Logger {
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+/** Join a log prefix with an Error message for human-readable output. */
+function formatErrorLogMessage(prefix: string, error: Error): string {
+  const trimmedPrefix = prefix.trimEnd();
+  if (!trimmedPrefix) {
+    return error.message;
+  }
+  if (trimmedPrefix.endsWith(':')) {
+    return `${trimmedPrefix} ${error.message}`;
+  }
+  return `${trimmedPrefix}: ${error.message}`;
+}
+
 export class SimpleLogger implements Logger {
   private static useStdoutForInfo = false;
 
@@ -40,10 +66,23 @@ export class SimpleLogger implements Logger {
   }
 
   private write(level: LogLevel, message: string, data?: unknown): void {
+    let logMessage = message;
+    let logData: unknown;
+
+    if (data instanceof Error) {
+      logMessage = formatErrorLogMessage(message, data);
+      if (process.env.LOG_LEVEL === 'debug' && data.stack) {
+        logData = { stack: data.stack };
+      }
+    } else if (data !== undefined) {
+      logData = data;
+    }
+
+    mirrorLogToDebugFile(level, logMessage, logData);
     const line = JSON.stringify({
       level,
-      message,
-      data,
+      message: logMessage,
+      ...(logData !== undefined ? { data: logData } : {}),
       timestamp: new Date().toISOString(),
     });
     const useStdout = SimpleLogger.useStdoutForInfo && (level === 'info' || level === 'debug');
@@ -63,6 +102,15 @@ export class SimpleLogger implements Logger {
   }
 
   error(message: string, data?: unknown): void {
+    // Stdio MCP mode: plain-text errors are easier to read in Cursor than JSON blobs.
+    if (!SimpleLogger.useStdoutForInfo && data instanceof Error) {
+      mirrorLogToDebugFile('error', formatErrorLogMessage(message, data));
+      process.stderr.write(`${formatErrorLogMessage(message, data)}\n`);
+      if (process.env.LOG_LEVEL === 'debug' && data.stack) {
+        process.stderr.write(`${data.stack}\n`);
+      }
+      return;
+    }
     this.write('error', message, data);
   }
 }
@@ -112,6 +160,47 @@ export class TranscendGraphQLBase {
     this.defaultRetries = 3;
   }
 
+  /**
+   * Auth for the current call: per-request AsyncLocalStorage credentials when
+   * present (HTTP), otherwise the constructor credentials (stdio).
+   */
+  effectiveAuth(): AuthCredentials | null {
+    return getRequestAuth() ?? this.auth;
+  }
+
+  /**
+   * Headers for an outbound request: auth for the current call plus the MCP
+   * attribution headers. Re-read on every call because HTTP auth is per-request.
+   *
+   * The result holds live credentials (bearer token or session cookie). Never
+   * log it or put it in a tool result.
+   *
+   * @throws ToolError when no authentication is configured
+   */
+  requestHeaders(): Record<string, string> {
+    const effectiveAuth = this.effectiveAuth();
+    if (!effectiveAuth) {
+      throw new ToolError(
+        McpToolErrorCode.AuthError,
+        'No authentication configured. Provide an API key or session cookie.',
+        false,
+      );
+    }
+
+    const toolCallId = getToolCallIdHeader();
+    const mcpCaller = resolveMcpCallerAttribution();
+    const mcpClientName = resolveMcpClientName();
+    const mcpPackageVersion = resolveMcpPackageVersion();
+    return {
+      ...authHeaders(effectiveAuth),
+      'User-Agent': TRANSCEND_MCP_USER_AGENT,
+      ...(toolCallId && { [TOOLCALL_ID_HEADER]: toolCallId }),
+      ...(mcpCaller && { [MCP_CALLER_HEADER]: mcpCaller }),
+      ...(mcpClientName && { [MCP_CLIENT_NAME_HEADER]: mcpClientName }),
+      ...(mcpPackageVersion && { [MCP_VERSION_HEADER]: mcpPackageVersion }),
+    };
+  }
+
   private async rateLimitWait(): Promise<void> {
     const now = Date.now();
     const elapsed = now - this.lastRequestTime;
@@ -121,12 +210,53 @@ export class TranscendGraphQLBase {
     this.lastRequestTime = Date.now();
   }
 
-  async makeRequest<T>(
-    query: string,
-    variables?: Record<string, unknown>,
+  /**
+   * Send a GraphQL request, accepting either a raw query string or a typed
+   * document produced by `graphql()` (the codegen client-preset tag).
+   *
+   * When given a `TypedDocumentNode`, the result and variables types are
+   * inferred from the document, so call sites no longer need to redeclare
+   * the response shape (which is what masked the original `createApiKey`
+   * regression -- a hand-written `{ token: string }` lying about the wire
+   * format the API actually returns).
+   */
+  async makeRequest<TResult, TVariables = Record<string, unknown>>(
+    query: string | TypedDocumentNode<TResult, TVariables>,
+    variables?: TVariables,
     options: RequestOptions = {},
-  ): Promise<T> {
+  ): Promise<TResult> {
+    if (!isMcpDebugLogEnabled()) {
+      return this.sendGraphQLRequest(query, variables, options);
+    }
+
+    // Operation name and timing only. Variables can hold customer data.
+    const queryText = typeof query === 'string' ? query : print(query as DocumentNode);
+    const operation = /\b(?:query|mutation)\s+(\w+)/.exec(queryText)?.[1] ?? 'anonymous';
+    const startedAt = Date.now();
+    logMcpDebugEvent('graphql.start', { operation });
+    try {
+      const result = await this.sendGraphQLRequest(query, variables, options);
+      logMcpDebugEvent('graphql.end', { operation, ok: true, elapsedMs: Date.now() - startedAt });
+      return result;
+    } catch (error) {
+      logMcpDebugEvent('graphql.end', {
+        operation,
+        ok: false,
+        elapsedMs: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  private async sendGraphQLRequest<TResult, TVariables = Record<string, unknown>>(
+    query: string | TypedDocumentNode<TResult, TVariables>,
+    variables: TVariables | undefined,
+    options: RequestOptions,
+  ): Promise<TResult> {
     await this.rateLimitWait();
+
+    const queryString = typeof query === 'string' ? query : print(query as DocumentNode);
 
     const url = `${this.baseUrl}/graphql`;
     const { timeout = this.defaultTimeout, retries = this.defaultRetries } = options;
@@ -140,32 +270,18 @@ export class TranscendGraphQLBase {
       try {
         this.logger.debug('GraphQL request', {
           url,
-          operationType: query.includes('mutation') ? 'mutation' : 'query',
+          operationType: queryString.includes('mutation') ? 'mutation' : 'query',
           attempt,
         });
 
-        const effectiveAuth = getRequestAuth() ?? this.auth;
-        if (!effectiveAuth) {
-          throw new ToolError(
-            ErrorCode.AUTH_ERROR,
-            'No authentication configured. Provide an API key or session cookie.',
-            false,
-          );
-        }
-
-        const toolCallId = getToolCallIdHeader();
-        const mcpCaller = getRequestMcpCaller();
         const response = await fetch(url, {
           method: 'POST',
           headers: {
-            ...authHeaders(effectiveAuth),
+            ...this.requestHeaders(),
             'Content-Type': 'application/json',
             Accept: 'application/json',
-            'User-Agent': TRANSCEND_MCP_USER_AGENT,
-            ...(toolCallId && { [TOOLCALL_ID_HEADER]: toolCallId }),
-            ...(mcpCaller && { [MCP_CALLER_HEADER]: mcpCaller }),
           },
-          body: JSON.stringify({ query, variables: variables || {} }),
+          body: JSON.stringify({ query: queryString, variables: variables ?? {} }),
           signal: controller.signal,
         });
 
@@ -190,15 +306,15 @@ export class TranscendGraphQLBase {
           throw httpError;
         }
 
-        const result: GraphQLResponse<T> = (await response.json()) as GraphQLResponse<T>;
+        const result: GraphQLResponse<TResult> =
+          (await response.json()) as GraphQLResponse<TResult>;
 
         if (result.errors && result.errors.length > 0) {
-          const errorMessages = result.errors.map((e) => e.message).join('; ');
-          throw new ToolError(ErrorCode.API_ERROR, `GraphQL errors: ${errorMessages}`, false);
+          throw classifyGraphQLErrors(result.errors);
         }
 
         if (!result.data) {
-          throw new ToolError(ErrorCode.API_ERROR, 'GraphQL response missing data', false);
+          throw new ToolError(McpToolErrorCode.ApiError, 'GraphQL response missing data', false);
         }
 
         return result.data;
@@ -207,7 +323,7 @@ export class TranscendGraphQLBase {
 
         if (error instanceof Error && error.name === 'AbortError') {
           throw new ToolError(
-            ErrorCode.TIMEOUT,
+            McpToolErrorCode.Timeout,
             `GraphQL request timeout after ${timeout}ms`,
             true,
           );

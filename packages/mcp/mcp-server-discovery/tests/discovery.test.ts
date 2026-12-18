@@ -6,34 +6,30 @@ const EXPECTED_TOOL_NAMES = [
   'discovery_classify_text',
   'discovery_ner_extract',
   'discovery_list_scans',
-  'discovery_start_scan',
-  'discovery_get_scan',
   'discovery_list_plugins',
+  'discovery_list_results',
+  'discovery_write_results',
 ] as const;
 
 describe('Discovery Tools', () => {
   let mockGraphql: {
     listClassificationScans: ReturnType<typeof vi.fn>;
-    startClassificationScan: ReturnType<typeof vi.fn>;
-    getClassificationScan: ReturnType<typeof vi.fn>;
     listDiscoveryPlugins: ReturnType<typeof vi.fn>;
   };
 
   let mockRest: {
     classifyText: ReturnType<typeof vi.fn>;
-    nerExtract: ReturnType<typeof vi.fn>;
+    extractEntities: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
     mockGraphql = {
       listClassificationScans: vi.fn(),
-      startClassificationScan: vi.fn(),
-      getClassificationScan: vi.fn(),
       listDiscoveryPlugins: vi.fn(),
     };
     mockRest = {
       classifyText: vi.fn(),
-      nerExtract: vi.fn(),
+      extractEntities: vi.fn(),
     };
   });
 
@@ -48,37 +44,6 @@ describe('Discovery Tools', () => {
     const tools = getTools();
     expect(tools).toHaveLength(6);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
-  });
-
-  describe('discovery_get_scan', () => {
-    it('zodSchema rejects input when scan_id is missing', () => {
-      const tools = getTools();
-      const tool = tools.find((t) => t.name === 'discovery_get_scan')!;
-
-      const result = tool.zodSchema.safeParse({});
-
-      expect(result.success).toBe(false);
-      expect((result as any).error.issues[0].path).toEqual(['scan_id']);
-    });
-
-    it('returns scan on success', async () => {
-      const scan = {
-        id: 'scan-1',
-        name: 'Test Scan',
-        type: 'classification',
-        status: 'COMPLETED',
-        createdAt: '2024-01-01',
-      };
-      mockGraphql.getClassificationScan.mockResolvedValue(scan);
-
-      const tools = getTools();
-      const tool = tools.find((t) => t.name === 'discovery_get_scan')!;
-
-      const result = await tool.handler({ scan_id: 'scan-1' });
-
-      expect(result).toMatchObject({ success: true, data: scan });
-      expect(mockGraphql.getClassificationScan).toHaveBeenCalledWith('scan-1');
-    });
   });
 
   describe('discovery_list_scans', () => {
@@ -105,6 +70,84 @@ describe('Discovery Tools', () => {
       const tool = tools.find((t) => t.name === 'discovery_list_scans')!;
 
       await expect(tool.handler({})).rejects.toThrow('API error');
+    });
+  });
+
+  describe('discovery_classify_text', () => {
+    it('zodSchema rejects when categories are missing', () => {
+      const tools = getTools();
+      const tool = tools.find((t) => t.name === 'discovery_classify_text')!;
+
+      const result = tool.zodSchema.safeParse({ texts: ['hello'] });
+      expect(result.success).toBe(false);
+    });
+
+    it('returns mapped classification results on success', async () => {
+      mockRest.classifyText.mockResolvedValue([
+        {
+          text: 'contact me at a@b.com',
+          classifications: [{ category: 'EMAIL', confidence: 0.95, subcategory: 'Contact' }],
+        },
+      ]);
+
+      const tools = getTools();
+      const tool = tools.find((t) => t.name === 'discovery_classify_text')!;
+
+      const result = await tool.handler({
+        texts: ['contact me at a@b.com'],
+        categories: ['EMAIL', 'PHONE'],
+      });
+
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          results: [
+            {
+              text: 'contact me at a@b.com',
+              classifications: [{ category: 'EMAIL', confidence: 0.95, subcategory: 'Contact' }],
+            },
+          ],
+          inputCount: 1,
+        },
+      });
+      expect(mockRest.classifyText).toHaveBeenCalledWith({
+        texts: ['contact me at a@b.com'],
+        categories: ['EMAIL', 'PHONE'],
+        model: undefined,
+      });
+    });
+  });
+
+  describe('discovery_ner_extract', () => {
+    it('zodSchema rejects when entityTypes are missing', () => {
+      const tools = getTools();
+      const tool = tools.find((t) => t.name === 'discovery_ner_extract')!;
+
+      const result = tool.zodSchema.safeParse({ text: 'hello' });
+      expect(result.success).toBe(false);
+    });
+
+    it('returns extracted entities on success', async () => {
+      mockRest.extractEntities.mockResolvedValue({
+        entities: [{ text: 'a@b.com', type: 'Email', confidence: 0.9, snippet: 'a@b.com' }],
+      });
+
+      const tools = getTools();
+      const tool = tools.find((t) => t.name === 'discovery_ner_extract')!;
+
+      const result = await tool.handler({
+        text: 'email me at a@b.com',
+        entityTypes: ['Email'],
+      });
+
+      expect(result).toMatchObject({
+        success: true,
+        data: {
+          entities: [{ text: 'a@b.com', type: 'Email', confidence: 0.9, snippet: 'a@b.com' }],
+          entityCount: 1,
+          entityTypes: ['Email'],
+        },
+      });
     });
   });
 });

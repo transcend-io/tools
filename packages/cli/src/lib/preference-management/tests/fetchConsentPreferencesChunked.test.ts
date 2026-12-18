@@ -39,7 +39,7 @@ const H = vi.hoisted(() => ({
   // Each call to iterateConsentPages will shift one generator from here:
   iterators: [] as Array<AsyncGenerator<PreferenceQueryResponseItem[], void, unknown>>,
   makeIter: (pages: PreferenceQueryResponseItem[][]) =>
-    // eslint-disable-next-line wrap-iife, func-names
+    // eslint-disable-next-line wrap-iife
     (async function* () {
       for (const p of pages) yield p;
     })(),
@@ -84,7 +84,12 @@ vi.mock('../../../../../sdk/src/preference-management/iterateConsentPages.js', (
    * @param pageSize - Page size
    * @yields Async generator
    */
-  async *iterateConsentPages(_sombra: Got, partition: string, filter: any, pageSize: number) {
+  async *iterateConsentPages(
+    _sombra: Pick<Got, 'post'>,
+    partition: string,
+    filter: any,
+    pageSize: number,
+  ) {
     H.iterateCalls.push({ partition, filter, pageSize });
     const it = H.iterators.shift();
     /* istanbul ignore next */

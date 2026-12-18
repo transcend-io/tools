@@ -1,11 +1,12 @@
 import { buildCommand, numberParser } from '@stricli/core';
 import { ConsentTrackerStatus } from '@transcend-io/privacy-types';
+import { TranscendPullResource } from '@transcend-io/sdk';
 
-import { TranscendPullResource } from '../../../enums.js';
 import {
   createAuthParameter,
   createTranscendUrlParameter,
 } from '../../../lib/cli/common-parameters.js';
+import { projectDryRunParameter } from '../../../lib/scaffolding/command-parameters.js';
 
 export const DEFAULT_TRANSCEND_PULL_RESOURCES = [
   TranscendPullResource.DataSilos,
@@ -89,6 +90,23 @@ export const pullCommand = buildCommand({
         brief: 'Set to true to include debug logs while pulling the configuration',
         default: false,
       },
+      dryRun: {
+        ...projectDryRunParameter,
+        brief: 'Show how the file would change without writing it',
+      },
+      merge: {
+        kind: 'boolean',
+        brief:
+          'Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies. `<<parameters...>>` tokens in the existing file are preserved and the merged result is schema-checked before writing. Pulling consentSites also unions site hosts into consent-manager.domains (ports stripped).',
+        default: false,
+      },
+      overlayFile: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'With --merge, carry teams, owners, and attributes from this second transcend.yml onto rows with the same identity, in any section that has one (consent sites by host, data flows by value and type, cookies by name, and so on). Empty label lists in the overlay count as unset and change nothing.',
+        optional: true,
+      },
     },
   },
   docs: {
@@ -100,6 +118,8 @@ The API key needs various scopes depending on the resources being pulled (see th
 This command can be helpful if you are looking to:
 
 - Copy your data into another instance
-- Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.`,
+- Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.
+
+With \`--merge\`, \`<<parameters...>>\` tokens in the existing file are preserved verbatim and the merged file is schema-checked before writing. When \`consentSites\` is among the pulled resources, every site host is unioned into \`consent-manager.domains\` (ports stripped). \`--overlayFile\` carries \`teams\`, \`owners\`, and \`attributes\` from a second file onto rows with the same identity in any section that has one, for scheduled pulls that rebase an open pull request branch.`,
   },
 });

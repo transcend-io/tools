@@ -1,53 +1,9 @@
-import { PreferenceTopicType } from '@transcend-io/privacy-types';
 import type { Logger } from '@transcend-io/utils';
 import type { GraphQLClient } from 'graphql-request';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
 import { PREFERENCE_TOPICS } from './gqls/preferenceTopic.js';
-
-export interface PreferenceTopic {
-  /** ID of preference topic */
-  id: string;
-  /** Slug of preference topic */
-  slug: string;
-  /** Title of topic */
-  title: {
-    /** ID */
-    id: string;
-    /** Default message */
-    defaultMessage: string;
-  };
-  /** Whether to show in privacy center */
-  showInPrivacyCenter: boolean;
-  /** Description to display in privacy center */
-  displayDescription: {
-    /** ID */
-    id: string;
-    /** Default message */
-    defaultMessage: string;
-  };
-  /** Type of preference topic */
-  type: PreferenceTopicType;
-  /** Default configuration */
-  defaultConfiguration: string;
-  /** Option values */
-  preferenceOptionValues: {
-    /** Slug of value */
-    slug: string;
-    /** Title of value */
-    title: {
-      /** ID */
-      id: string;
-      /** Default message */
-      defaultMessage: string;
-    };
-  }[];
-  /** Related purpose */
-  purpose: {
-    /** Slug */
-    trackingType: string;
-  };
-}
+import type { PreferenceTopic } from './types.js';
 
 const PAGE_SIZE = 20;
 

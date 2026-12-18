@@ -3,6 +3,7 @@ import {
   DataCategoryType,
   ProcessingPurpose,
   RequestActionObjectResolver,
+  RetentionType,
   SubDataPointDataSubCategoryGuessStatus,
 } from '@transcend-io/privacy-types';
 import { map, type Logger } from '@transcend-io/utils';
@@ -48,6 +49,10 @@ export interface SubDataPoint {
    * to define which fields should be redacted.
    */
   erasureRequestRedactionEnabled: boolean;
+  /** Retention schedule type for this field */
+  retentionType?: RetentionType;
+  /** Retention period in days when retention type is a stated period */
+  retentionPeriod?: number;
   /** Attribute attached to subdatapoint */
   attributeValues: DataSiloAttributeValue[];
   /** Data category guesses that are output by the classifier */

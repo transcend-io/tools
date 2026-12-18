@@ -1,18 +1,22 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 
 import type { AuthCredentials } from '../auth.js';
-import { SimpleLogger } from '../clients/graphql/base.js';
-import { TranscendRestClient } from '../clients/rest-client.js';
+import { SimpleLogger, TranscendGraphQLBase } from '../clients/graphql/base.js';
+import { runOAuthLoginCommand } from '../oauth/login-command.js';
 import {
-  DEFAULT_DASHBOARD_URL,
-  DEFAULT_SOMBRA_URL,
-  DEFAULT_TRANSCEND_API_URL,
-} from '../defaults.js';
+  resolveStdioStartupAuth,
+  resolveStdioStartupAuthOptional,
+} from '../oauth/resolve-stdio-auth.js';
+import { configureOAuthScopes, mergeOAuthScopes } from '../oauth/scopes.js';
+import type { PromptDefinition } from '../prompts/types.js';
 import type { ToolClients, ToolDefinition } from '../tools/types.js';
 import { buildMcpServer } from './build-server.js';
 import { parseTransportArgs } from './parse-args.js';
-import { resolveAuth } from './resolve-auth.js';
+import { resolveMcpDashboardUrl } from './resolve-dashboard-url.js';
+import { resolveMcpGraphqlUrl } from './resolve-graphql-url.js';
+import { createTranscendRestClient, readSombraEnvConfig } from './resolve-sombra-url.js';
 import { runMcpHttp } from './run-http.js';
+import { McpTransport } from './transport.js';
 
 /**
  * Arguments for a custom client factory.
@@ -23,8 +27,21 @@ import { runMcpHttp } from './run-http.js';
 export interface CreateClientsArgs {
   /** Authenticated user credentials, or `null` for unauthenticated stdio sessions */
   auth: AuthCredentials | null;
-  /** Sombra REST API URL */
-  sombraUrl: string;
+  /**
+   * Sticky Sombra host override from `SOMBRA_URL`.
+   * When unset, the REST client lazy-resolves `organization.sombra.customerUrl`.
+   */
+  sombraUrl?: string;
+  /**
+   * Optional Sombra customer-ingress API key from `SOMBRA_CUSTOMER_KEY`.
+   * Sent as `X-Sombra-Authorization` when present.
+   */
+  sombraCustomerKey?: string;
+  /**
+   * True when Transcend hosts this server. The REST client must then refuse
+   * organizations that self-host Sombra, whose data stays end-to-end encrypted.
+   */
+  requireMultiTenantSombra: boolean;
   /** Transcend GraphQL API URL */
   graphqlUrl: string;
   /** Resolved admin-dashboard URL for deep links */
@@ -36,26 +53,40 @@ export interface MCPServerOptions {
   name: string;
   /** Server version */
   version: string;
+  /**
+   * When false, startup does not require credentials, but optional env auth is still resolved
+   * for signed-in tools. OAuth client verification still runs when OAuth env vars are set.
+   * Per-call auth is controlled per tool via {@link ToolDefinition.requireAuth}. Default true.
+   */
+  requireStartupAuth?: boolean;
+  /** Domain OAuth scopes (offline_access is added automatically) */
+  oauthScopes: readonly string[];
   /** Factory that returns tool definitions given API clients */
   getTools: (clients: ToolClients) => ToolDefinition[];
+  /** Optional factory that returns prompt definitions (workflow templates) */
+  getPrompts?: (clients: ToolClients) => PromptDefinition[];
   /**
    * Optional custom client factory. Receives a {@link CreateClientsArgs}
    * object so new fields can be added without breaking call sites.
    */
   createClients?: (args: CreateClientsArgs) => ToolClients;
+  /** Optional MCP initialize instructions injected into the client system prompt. */
+  instructions?: string;
 }
 
-async function buildClients(
+function buildClients(
   args: CreateClientsArgs,
   factory?: MCPServerOptions['createClients'],
-): Promise<ToolClients> {
+): ToolClients {
   if (factory) return factory(args);
+  const graphql = new TranscendGraphQLBase(args.auth, args.graphqlUrl);
   return {
-    rest: new TranscendRestClient(args.auth, args.sombraUrl),
-    graphql: new (await import('../clients/graphql/base.js')).TranscendGraphQLBase(
-      args.auth,
-      args.graphqlUrl,
-    ),
+    rest: createTranscendRestClient(args.auth, graphql, {
+      sombraUrl: args.sombraUrl,
+      sombraCustomerKey: args.sombraCustomerKey,
+      requireMultiTenantSombra: args.requireMultiTenantSombra,
+    }),
+    graphql,
     dashboardUrl: args.dashboardUrl,
   };
 }
@@ -63,37 +94,67 @@ async function buildClients(
 /**
  * Bootstraps a Transcend MCP server using either stdio or HTTP transport.
  *
+ * A first argument of `status` or `logout` manages the saved OAuth login instead
+ * of starting the server.
+ *
  * Transport is selected via `--transport stdio|http` CLI flag (default: stdio).
  * In HTTP mode, each client session gets its own Server and transport instance,
  * authenticated via session cookie or API key header.
  */
 export async function createMCPServer(options: MCPServerOptions): Promise<void> {
+  const loginCommandExitCode = await runOAuthLoginCommand();
+  if (loginCommandExitCode !== undefined) {
+    process.exitCode = loginCommandExitCode;
+    return;
+  }
+
+  const requireStartupAuth = options.requireStartupAuth !== false;
+  configureOAuthScopes(options.oauthScopes);
+
   const config = parseTransportArgs();
-  const isHttpTransport = config.transport === 'http';
+  const isHttpTransport = config.transport === McpTransport.Http;
   SimpleLogger.setInfoToStdout(isHttpTransport);
   const logger = new SimpleLogger();
-  const sombraUrl = process.env.SOMBRA_URL || DEFAULT_SOMBRA_URL;
-  const graphqlUrl = process.env.TRANSCEND_API_URL || DEFAULT_TRANSCEND_API_URL;
-  const dashboardUrl = process.env.TRANSCEND_DASHBOARD_URL || DEFAULT_DASHBOARD_URL;
+  const { sombraUrl, sombraCustomerKey } = readSombraEnvConfig();
+  const dashboardUrl = resolveMcpDashboardUrl();
+  const graphqlUrl = await resolveMcpGraphqlUrl(logger, { requireStartupAuth });
 
   if (isHttpTransport) {
     await runMcpHttp(
       {
         name: options.name,
         version: options.version,
+        authorizationServerUrl: graphqlUrl,
+        scopesSupported: mergeOAuthScopes(options.oauthScopes),
         createServer: async (auth) => {
           logger.info('Creating MCP server for new HTTP session...', {
-            sombraUrl,
+            sombraUrl: sombraUrl ?? '(lazy GraphQL resolve)',
             graphqlUrl,
             dashboardUrl,
             authType: auth?.type ?? 'none',
+            hasSombraCustomerKey: Boolean(sombraCustomerKey),
           });
-          const clients = await buildClients(
-            { auth, sombraUrl, graphqlUrl, dashboardUrl },
+          const clients = buildClients(
+            {
+              auth,
+              sombraUrl,
+              sombraCustomerKey,
+              requireMultiTenantSombra: Boolean(config.publicUrl),
+              graphqlUrl,
+              dashboardUrl,
+            },
             options.createClients,
           );
           const tools = options.getTools(clients);
-          return buildMcpServer({ name: options.name, version: options.version, tools });
+          const prompts = options.getPrompts?.(clients) ?? [];
+          return buildMcpServer({
+            name: options.name,
+            version: options.version,
+            tools,
+            prompts,
+            instructions: options.instructions,
+            transport: McpTransport.Http,
+          });
         },
       },
       config,
@@ -102,22 +163,39 @@ export async function createMCPServer(options: MCPServerOptions): Promise<void> 
   }
 
   // stdio mode — single process, single Server
-  const auth = resolveAuth();
-  logger.info('Initializing Transcend API clients...', { sombraUrl, graphqlUrl, dashboardUrl });
-  const clients = await buildClients(
-    { auth, sombraUrl, graphqlUrl, dashboardUrl },
+  const auth = requireStartupAuth ? resolveStdioStartupAuth() : resolveStdioStartupAuthOptional();
+  const clients = buildClients(
+    {
+      auth,
+      sombraUrl,
+      sombraCustomerKey,
+      requireMultiTenantSombra: false,
+      graphqlUrl,
+      dashboardUrl,
+    },
     options.createClients,
   );
   const tools = options.getTools(clients);
-  const server = buildMcpServer({ name: options.name, version: options.version, tools });
+  const prompts = options.getPrompts?.(clients) ?? [];
+  const server = buildMcpServer({
+    name: options.name,
+    version: options.version,
+    tools,
+    prompts,
+    instructions: options.instructions,
+    transport: McpTransport.Stdio,
+  });
 
-  logger.info(`Starting ${options.name} v${options.version}...`, { toolCount: tools.length });
+  logger.info(`Starting ${options.name} v${options.version}...`, {
+    toolCount: tools.length,
+    promptCount: prompts.length,
+  });
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
 
   logger.info(`${options.name} started successfully`, {
-    sombraUrl,
+    sombraUrl: sombraUrl ?? '(lazy GraphQL resolve)',
     graphqlUrl,
     dashboardUrl,
     tools: tools.length,

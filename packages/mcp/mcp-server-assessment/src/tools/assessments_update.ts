@@ -5,14 +5,14 @@ import { buildAssessmentLinks } from '../helpers/buildAssessmentLinks.js';
 import { AssessmentStatusEnum } from './assessments_list.js';
 
 export const UpdateAssessmentSchema = z.object({
-  assessment_id: z.string().describe('ID of the assessment to update'),
+  assessmentId: z.string().describe('ID of the assessment to update'),
   title: z.string().optional().describe('New title for the assessment'),
   description: z.string().optional().describe('New description'),
-  reviewer_ids: z
+  reviewerIds: z
     .array(z.string())
     .optional()
     .describe('IDs of users assigned to review this assessment'),
-  due_date: z.string().optional().describe('New due date (ISO format)'),
+  dueDate: z.string().optional().describe('New due date (ISO format)'),
   status: AssessmentStatusEnum.optional().describe('New status'),
 });
 export type UpdateAssessmentInput = z.infer<typeof UpdateAssessmentSchema>;
@@ -23,19 +23,24 @@ export function createAssessmentsUpdateTool(clients: ToolClients) {
   return defineTool({
     name: 'assessments_update',
     description:
-      'Update an existing assessment. The response includes a `url` field with the canonical admin-dashboard link — surface that to the user verbatim and do not construct assessment URLs from raw IDs.',
+      'Update an existing assessment. ' +
+      'Surface the returned `url` verbatim; never build assessment URLs from IDs.',
     category: 'Assessments',
     readOnly: false,
-    confirmationHint: 'Updates the assessment',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: UpdateAssessmentSchema,
-    handler: async ({ assessment_id, title, description, reviewer_ids, due_date, status }) => {
+    handler: async ({ assessmentId, title, description, reviewerIds, dueDate, status }) => {
       const result = await graphql.updateAssessment({
-        id: assessment_id,
+        id: assessmentId,
         title,
         description,
-        reviewerIds: reviewer_ids,
-        dueDate: due_date,
+        reviewerIds,
+        dueDate,
         status,
       });
 

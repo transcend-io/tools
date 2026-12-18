@@ -5,13 +5,12 @@ import { buildTranscendGraphQLClient, createSombraGotInstance } from '@transcend
 import { CHILD_FLAG, splitCsvToList, type ToWorker } from '@transcend-io/utils';
 
 import { logger } from '../../../logger.js';
-import { getFilePrefix } from './artifacts/index.js';
-import { makeReceiptsState } from './artifacts/receipts/receiptsState.js';
-import type { TaskCommonOpts } from './buildTaskOptions.js';
-import { makeSchemaState } from './schemaState.js';
+import { getFilePrefix, makeSchemaState } from './artifacts/index.js';
+import { makeReceiptsState } from './artifacts/receipts/index.js';
+import type { TaskCommonOpts } from './helpers.js';
 import {
-  interactivePreferenceUploaderFromPlan,
   buildInteractiveUploadPreferencePlan,
+  interactivePreferenceUploaderFromPlan,
 } from './upload/index.js';
 
 /**
@@ -129,6 +128,9 @@ export async function runChild(): Promise<void> {
             maxChunkSize: options.maxChunkSize,
             uploadConcurrency: options.uploadConcurrency,
             maxRecordsToReceipt: options.maxRecordsToReceipt,
+            rateLimitRetryDelay: options.rateLimitRetryDelay,
+            sourceSystem: options.sourceSystem,
+            mergeRecordsOnConflict: options.mergeRecordsOnConflict,
             // Report progress to parent process
             onProgress: ({ successTotal, fileTotal }) => {
               process.send?.({

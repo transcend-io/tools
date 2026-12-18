@@ -1,9 +1,6 @@
-import { createReadStream } from 'node:fs';
-
 import { PersistedState } from '@transcend-io/persisted-state';
 import { buildTranscendGraphQLClient, FileFormatState, loadReferenceData } from '@transcend-io/sdk';
 import colors from 'colors';
-import { parse as csvParse } from 'csv-parse';
 import inquirer from 'inquirer';
 import * as t from 'io-ts';
 
@@ -14,119 +11,16 @@ import {
   parsePreferenceIdentifiersFromCsv,
   parsePreferenceFileFormatFromCsv,
   parsePreferenceAndPurposeValuesFromCsv,
-} from '../../../lib/preference-management/index.js';
+} from '../../../lib/preference-management/file-format/index.js';
 import { readCsv } from '../../../lib/requests/index.js';
-import { logger } from '../../../logger.js';
 import { computeSchemaFile } from '../upload-preferences/artifacts/index.js';
+import { buildSyntheticRows, scanCsvFiles } from './helpers.js';
 
 export interface ConfigurePreferenceUploadFlags {
   auth: string;
-  sombraAuth?: string;
   transcendUrl: string;
   directory: string;
   schemaFilePath?: string;
-  partition: string;
-}
-
-/**
- * Scan a single CSV file and collect its column headers plus all unique
- * values per column. Uses streaming so large files don't need to be held
- * in memory.
- *
- * @param file - CSV file path to scan
- * @returns headers and uniqueValuesByColumn
- */
-async function scanOneFile(file: string): Promise<{
-  headers: Set<string>;
-  uniqueValuesByColumn: Record<string, Set<string>>;
-}> {
-  const headers = new Set<string>();
-  const uniqueValuesByColumn: Record<string, Set<string>> = {};
-
-  await new Promise<void>((resolve, reject) => {
-    const parser = createReadStream(file).pipe(csvParse({ columns: true, skip_empty_lines: true }));
-    parser.on('data', (row: Record<string, string>) => {
-      for (const [col, val] of Object.entries(row)) {
-        headers.add(col);
-        if (!uniqueValuesByColumn[col]) {
-          uniqueValuesByColumn[col] = new Set();
-        }
-        const trimmed = (val || '').trim();
-        uniqueValuesByColumn[col].add(trimmed);
-      }
-    });
-    parser.on('end', resolve);
-    parser.on('error', reject);
-  });
-
-  return { headers, uniqueValuesByColumn };
-}
-
-const SCAN_CONCURRENCY = 25;
-
-async function scanCsvFiles(files: string[]): Promise<{
-  /** Union of all column headers */
-  headers: string[];
-  /** Map of column name to its unique values (trimmed, non-empty) */
-  uniqueValuesByColumn: Record<string, Set<string>>;
-}> {
-  const allHeaders = new Set<string>();
-  const merged: Record<string, Set<string>> = {};
-  let completed = 0;
-
-  const queue = [...files];
-  const run = async (): Promise<void> => {
-    while (queue.length > 0) {
-      const file = queue.shift()!;
-      const result = await scanOneFile(file);
-      for (const h of result.headers) allHeaders.add(h);
-      for (const [col, vals] of Object.entries(result.uniqueValuesByColumn)) {
-        if (!merged[col]) merged[col] = new Set();
-        for (const v of vals) merged[col].add(v);
-      }
-      completed += 1;
-      if (completed % 25 === 0 || completed === files.length) {
-        logger.info(colors.green(`  Scanned ${completed}/${files.length} files...`));
-      }
-    }
-  };
-
-  const workers = Array.from({ length: Math.min(SCAN_CONCURRENCY, files.length) }, () => run());
-  await Promise.all(workers);
-
-  return { headers: [...allHeaders], uniqueValuesByColumn: merged };
-}
-
-/**
- * Build synthetic preference rows from the scanned unique values so
- * the existing parse functions see every value at least once.
- *
- * Row count is driven only by `enumColumns` (purpose/preference columns)
- * whose unique values actually matter for mapping. High-cardinality
- * columns like timestamps or emails are filled with a single sample value.
- *
- * @param headers - all column headers
- * @param uniqueValuesByColumn - unique values per column
- * @param enumColumns - columns whose full unique values must be represented
- * @returns synthetic rows covering all unique enum values
- */
-function buildSyntheticRows(
-  headers: string[],
-  uniqueValuesByColumn: Record<string, Set<string>>,
-  enumColumns: string[] = [],
-): Record<string, string>[] {
-  const enumSet = new Set(enumColumns);
-  const maxRows = Math.max(1, ...enumColumns.map((h) => uniqueValuesByColumn[h]?.size ?? 0));
-  const rows: Record<string, string>[] = [];
-  for (let i = 0; i < maxRows; i += 1) {
-    const row: Record<string, string> = {};
-    for (const h of headers) {
-      const vals = uniqueValuesByColumn[h] ? [...uniqueValuesByColumn[h]] : [''];
-      row[h] = enumSet.has(h) ? (vals[i % vals.length] ?? '') : (vals[0] ?? '');
-    }
-    rows.push(row);
-  }
-  return rows;
 }
 
 /**
@@ -146,22 +40,24 @@ export async function configurePreferenceUpload(
   const { auth, transcendUrl, directory, schemaFilePath } = flags;
 
   const files = collectCsvFilesOrExit(directory, this);
-  doneInputValidation(this.process.exit);
+  doneInputValidation(this.process);
 
-  logger.info(
+  this.logger.info(
     colors.green(`Scanning ${files.length} CSV file(s) for headers and unique values...`),
   );
 
   // 1) Scan all files to discover the full column/value universe
-  const { headers, uniqueValuesByColumn } = await scanCsvFiles(files);
-  logger.info(colors.green(`Discovered ${headers.length} columns across all files.`));
+  const { headers, uniqueValuesByColumn } = await scanCsvFiles(files, this);
+  this.logger.info(colors.green(`Discovered ${headers.length} columns across all files.`));
 
   // 2) Fetch org reference data
   const client = buildTranscendGraphQLClient(transcendUrl, auth);
-  const { purposes, preferenceTopics, identifiers } = await loadReferenceData(client, { logger });
+  const { purposes, preferenceTopics, identifiers } = await loadReferenceData(client, {
+    logger: this.logger,
+  });
 
   const allIdentifierNames = identifiers.map((id) => id.name);
-  logger.info(
+  this.logger.info(
     colors.green(
       `Loaded ${purposes.length} purposes, ${preferenceTopics.length} preference topics, ${identifiers.length} identifiers from org.`,
     ),
@@ -177,11 +73,11 @@ export async function configurePreferenceUpload(
   const schemaState = new PersistedState(schemaFile, FileFormatState, initial);
 
   // 4) Interactive: select identifier columns
-  logger.info(colors.green('\n[Step 1/6] Identifier column selection...'));
+  this.logger.info(colors.green('\n[Step 1/7] Identifier column selection...'));
   const existingIdentifierCols = Object.keys(schemaState.getValue('columnToIdentifier'));
   let identifierColumns: string[];
   if (existingIdentifierCols.length > 0) {
-    logger.info(
+    this.logger.info(
       colors.magenta(`Existing identifier columns: ${existingIdentifierCols.join(', ')}`),
     );
     const { reuse } = await inquirer.prompt<{ reuse: boolean }>([
@@ -222,8 +118,8 @@ export async function configurePreferenceUpload(
   }
 
   // 5) Map identifier columns to org identifier names
-  logger.info(
-    colors.green(`\n[Step 2/6] Identifier name mapping (validating sample: ${files[0]})...`),
+  this.logger.info(
+    colors.green(`\n[Step 2/7] Identifier name mapping (validating sample: ${files[0]})...`),
   );
   const sampleRows = readCsv(files[0], t.record(t.string, t.string));
   await parsePreferenceIdentifiersFromCsv(sampleRows, {
@@ -236,7 +132,7 @@ export async function configurePreferenceUpload(
   const identifierCols = Object.keys(schemaState.getValue('columnToIdentifier'));
 
   // 6) Select timestamp column (only needs column names, not full rows)
-  logger.info(colors.green('\n[Step 3/6] Timestamp column selection...'));
+  this.logger.info(colors.green('\n[Step 3/7] Timestamp column selection...'));
   const timestampChoices = headers.filter((h) => !identifierCols.includes(h));
   await parsePreferenceFileFormatFromCsv(
     [
@@ -248,7 +144,7 @@ export async function configurePreferenceUpload(
   );
 
   // 7) Select which remaining columns map to purposes/preferences
-  logger.info(colors.green('\n[Step 4/6] Purpose/preference column selection...'));
+  this.logger.info(colors.green('\n[Step 4/7] Purpose/preference column selection...'));
   const timestampCol = schemaState.getValue('timestampColumn');
   const mappedSoFar = [...identifierCols, ...(timestampCol ? [timestampCol] : [])];
   const remainingColumns = headers.filter((h) => !mappedSoFar.includes(h));
@@ -265,12 +161,57 @@ export async function configurePreferenceUpload(
     },
   ]);
 
-  const nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+  let nonPurposeColumns = remainingColumns.filter((h) => !purposeColumns.includes(h));
+
+  // 7b) Optionally map one column to the record locale and one to the birth date
+  this.logger.info(
+    colors.green('\n[Step 5/7] Locale and birth date column selection (optional)...'),
+  );
+  const NO_COLUMN_CHOICE = '(none)';
+  const selectOptionalColumn = async (
+    message: string,
+    choices: string[],
+  ): Promise<string | undefined> => {
+    if (choices.length === 0) return undefined;
+    const { col } = await inquirer.prompt<{ col: string }>([
+      {
+        name: 'col',
+        type: 'list',
+        message,
+        choices: [NO_COLUMN_CHOICE, ...choices],
+      },
+    ]);
+    return col === NO_COLUMN_CHOICE ? undefined : col;
+  };
+
+  const localeColumn = await selectOptionalColumn(
+    'Select the column that holds the record locale (e.g. en-US)',
+    nonPurposeColumns,
+  );
+  if (localeColumn) {
+    schemaState.setValue(localeColumn, 'localeColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== localeColumn);
+  } else {
+    // Clear any value saved by a previous configure run so uploads do not
+    // keep reading a column the user just deselected.
+    schemaState.setValue(undefined, 'localeColumn');
+  }
+
+  const birthDateColumn = await selectOptionalColumn(
+    'Select the column that holds the birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY)',
+    nonPurposeColumns,
+  );
+  if (birthDateColumn) {
+    schemaState.setValue(birthDateColumn, 'birthDateColumn');
+    nonPurposeColumns = nonPurposeColumns.filter((h) => h !== birthDateColumn);
+  } else {
+    schemaState.setValue(undefined, 'birthDateColumn');
+  }
 
   // 8) Build synthetic rows driven ONLY by purpose column unique values
-  logger.info(colors.green('\n[Step 5/6] Mapping purpose values...'));
+  this.logger.info(colors.green('\n[Step 6/7] Mapping purpose values...'));
   const syntheticRows = buildSyntheticRows(headers, uniqueValuesByColumn, purposeColumns);
-  logger.info(
+  this.logger.info(
     colors.green(
       `  Built ${syntheticRows.length} synthetic rows ` +
         `(from ${purposeColumns.length} purpose columns).`,
@@ -286,9 +227,9 @@ export async function configurePreferenceUpload(
   });
 
   // 10) Metadata: select which remaining columns to INCLUDE as metadata
-  logger.info(colors.green('\n[Step 6/6] Metadata column selection...'));
+  this.logger.info(colors.green('\n[Step 7/7] Metadata column selection...'));
   if (nonPurposeColumns.length > 0) {
-    logger.info(
+    this.logger.info(
       colors.magenta('\nRemaining unmapped columns:\n' + `  ${nonPurposeColumns.join(', ')}\n`),
     );
 
@@ -317,12 +258,14 @@ export async function configurePreferenceUpload(
       schemaState.setValue(columnToMetadata, 'columnToMetadata');
     }
 
-    logger.info(
+    this.logger.info(
       colors.green(
         `  Metadata: ${metadataColumns.length > 0 ? metadataColumns.join(', ') : '(none)'}`,
       ),
     );
-    logger.info(colors.green(`  Ignored: ${ignored.length > 0 ? ignored.join(', ') : '(none)'}`));
+    this.logger.info(
+      colors.green(`  Ignored: ${ignored.length > 0 ? ignored.join(', ') : '(none)'}`),
+    );
   }
 
   // 11) Validate completeness
@@ -335,10 +278,12 @@ export async function configurePreferenceUpload(
     ...ignoredCols,
     ...metadataCols,
     ...(timestampCol ? [timestampCol] : []),
+    ...(localeColumn ? [localeColumn] : []),
+    ...(birthDateColumn ? [birthDateColumn] : []),
   ]);
   const unmapped = headers.filter((h) => !allMapped.has(h));
   if (unmapped.length > 0) {
-    logger.warn(
+    this.logger.warn(
       colors.yellow(
         `Warning: the following columns are not mapped: ${unmapped.join(', ')}. ` +
           'They will cause errors during upload. Re-run this command to fix.',
@@ -348,11 +293,13 @@ export async function configurePreferenceUpload(
 
   schemaState.setValue(new Date().toISOString(), 'lastFetchedAt');
 
-  logger.info(colors.green(`\nConfiguration saved to: ${schemaFile}`));
-  logger.info(
+  this.logger.info(colors.green(`\nConfiguration saved to: ${schemaFile}`));
+  this.logger.info(
     colors.green(
       `  Identifiers: ${identifierCols.join(', ')}\n` +
         `  Timestamp: ${timestampCol || '(none)'}\n` +
+        `  Locale column: ${localeColumn || '(none)'}\n` +
+        `  Birth date column: ${birthDateColumn || '(none)'}\n` +
         `  Purpose columns: ${purposeCols.join(', ')}\n` +
         `  Metadata: ${metadataCols.join(', ') || '(none)'}\n` +
         `  Ignored: ${ignoredCols.join(', ') || '(none)'}`,

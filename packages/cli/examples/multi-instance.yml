@@ -2,7 +2,7 @@
 
 api-keys:
   - title: Webhook Key
-enrichers:
+preflights:
   - title: Basic Identity Enrichment
     description: Enrich an email address to the userId and phone number
     # The data silo webhook URL is the same in each environment,
@@ -21,6 +21,12 @@ enrichers:
       - email
     privacy-actions:
       - ERASURE
+consent-manager:
+  webhookUrl: https://example.<<parameters.domain>>/consent-deploy
+  webhookHeaders:
+    - name: x-transcend-token
+      value: <<parameters.CONSENT_DEPLOY_TOKEN>>
+      isSecret: true
 data-silos:
   - title: Redshift Data Warehouse
     integrationName: database

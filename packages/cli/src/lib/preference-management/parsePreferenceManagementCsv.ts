@@ -1,43 +1,34 @@
 import { PersistedState } from '@transcend-io/persisted-state';
-import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import {
   checkIfPendingPreferenceUpdatesAreNoOp,
   checkIfPendingPreferenceUpdatesCauseConflict,
+  FileMetadataState,
   getPreferencesForIdentifiers,
   getPreferenceUpdatesFromRow,
-  type FileFormatState,
-  type Identifier,
-  type PendingSafePreferenceUpdates,
-  type PendingWithConflictPreferenceUpdates,
+  PreferenceState,
   type PreferenceTopic,
-  type PreferenceUploadProgress,
-  type RequestUploadReceipts,
-  type SkippedPreferenceUpdates,
 } from '@transcend-io/sdk';
-import type { ObjByString } from '@transcend-io/type-utils';
+import cliProgress from 'cli-progress';
 import colors from 'colors';
 import type { Got } from 'got';
+import * as t from 'io-ts';
 import { keyBy } from 'lodash-es';
 
 import { logger } from '../../logger.js';
+import { readCsv } from '../requests/index.js';
 import { parsePreferenceAndPurposeValuesFromCsv } from './parsePreferenceAndPurposeValuesFromCsv.js';
-import { parsePreferenceFileFormatFromCsv } from './parsePreferenceFileFormatFromCsv.js';
-import {
-  getUniquePreferenceIdentifierNamesFromRow,
-  parsePreferenceIdentifiersFromCsv,
-} from './parsePreferenceIdentifiersFromCsv.js';
+import { parsePreferenceIdentifiersFromCsv } from './parsePreferenceIdentifiersFromCsv.js';
+import { parsePreferenceTimestampsFromCsv } from './parsePreferenceTimestampsFromCsv.js';
 
 /**
  * Parse a file into the cache
  *
  *
- * @param rawPreferences - The preferences to parse
  * @param options - Options
- * @param schemaState - The schema state to use for parsing the file
+ * @param cache - The cache to store the parsed file in
  * @returns The cache with the parsed file
  */
 export async function parsePreferenceManagementCsvWithCache(
-  rawPreferences: Record<string, string>[],
   {
     file,
     sombra,
@@ -46,14 +37,6 @@ export async function parsePreferenceManagementCsvWithCache(
     partitionKey,
     skipExistingRecordCheck,
     forceTriggerWorkflows,
-    orgIdentifiers,
-    allowedIdentifierNames,
-    identifierColumns,
-    downloadIdentifierConcurrency,
-    identifierDownloadLogInterval,
-    columnsToIgnore,
-    onProgress,
-    nonInteractive = false,
   }: {
     /** File to parse */
     file: string;
@@ -62,170 +45,99 @@ export async function parsePreferenceManagementCsvWithCache(
     /** The preference topics */
     preferenceTopics: PreferenceTopic[];
     /** Sombra got instance */
-    sombra: Got;
+    sombra: Pick<Got, 'post'>;
     /** Partition key */
     partitionKey: string;
     /** Whether to skip the check for existing records. SHOULD ONLY BE USED FOR INITIAL UPLOAD */
     skipExistingRecordCheck: boolean;
     /** Whether to force workflow triggers */
     forceTriggerWorkflows: boolean;
-    /** Identifiers configured for the org */
-    orgIdentifiers: Identifier[];
-    /** allowed identifiers names */
-    allowedIdentifierNames: string[];
-    /** Identifier columns on the CSV file */
-    identifierColumns: string[];
-    /** Columns to ignore in the CSV file */
-    columnsToIgnore: string[];
-    /** The interval to log upload progress */
-    identifierDownloadLogInterval: number;
-    /** Concurrency for downloading identifiers */
-    downloadIdentifierConcurrency: number;
-    /** on progress callback */
-    onProgress?: (info: PreferenceUploadProgress) => void;
-    /** When true, throw instead of prompting (for worker processes) */
-    nonInteractive?: boolean;
   },
-  schemaState: PersistedState<typeof FileFormatState>,
-): Promise<{
-  /** Pending saf updates */
-  pendingSafeUpdates: PendingSafePreferenceUpdates;
-  /** Pending conflict updates */
-  pendingConflictUpdates: PendingWithConflictPreferenceUpdates;
-  /** Skipped updates */
-  skippedUpdates: SkippedPreferenceUpdates;
-}> {
+  cache: PersistedState<typeof PreferenceState>,
+): Promise<void> {
   // Start the timer
   const t0 = new Date().getTime();
 
+  // Get the current metadata
+  const fileMetadata = cache.getValue('fileMetadata');
+
+  // Read in the file
+  logger.info(colors.magenta(`Reading in file: "${file}"`));
+  let preferences = readCsv(file, t.record(t.string, t.string));
+
+  // start building the cache, can use previous cache as well
+  let currentState: FileMetadataState = {
+    columnToPurposeName: {},
+    pendingSafeUpdates: {},
+    pendingConflictUpdates: {},
+    skippedUpdates: {},
+    // Load in the last fetched time
+    ...((fileMetadata[file] || {}) as Partial<FileMetadataState>),
+    lastFetchedAt: new Date().toISOString(),
+  };
+
   // Validate that all timestamps are present in the file
-  await parsePreferenceFileFormatFromCsv(rawPreferences, schemaState, {
-    nonInteractive,
-  });
+  currentState = await parsePreferenceTimestampsFromCsv(preferences, currentState);
+  fileMetadata[file] = currentState;
+  await cache.setValue(fileMetadata, 'fileMetadata');
 
   // Validate that all identifiers are present and unique
-  const result = await parsePreferenceIdentifiersFromCsv(rawPreferences, {
-    schemaState,
-    orgIdentifiers,
-    allowedIdentifierNames,
-    identifierColumns,
-    nonInteractive,
-  });
-  const { preferences } = result;
+  const result = await parsePreferenceIdentifiersFromCsv(preferences, currentState);
+  currentState = result.currentState;
+  preferences = result.preferences;
+  fileMetadata[file] = currentState;
+  await cache.setValue(fileMetadata, 'fileMetadata');
 
-  // Ensure all other columns are mapped to purpose and preference slug values
-  await parsePreferenceAndPurposeValuesFromCsv(preferences, schemaState, {
+  // Ensure all other columns are mapped to purpose and preference
+  // slug values
+  currentState = await parsePreferenceAndPurposeValuesFromCsv(preferences, currentState, {
     preferenceTopics,
     purposeSlugs,
     forceTriggerWorkflows,
-    columnsToIgnore,
-    nonInteractive,
   });
+  fileMetadata[file] = currentState;
+  await cache.setValue(fileMetadata, 'fileMetadata');
 
   // Grab existing preference store records
-  const currentColumnToIdentifierMap = schemaState.getValue('columnToIdentifier');
-  const currentColumnToPurposeName = schemaState.getValue('columnToPurposeName');
-  const identifiers = preferences.flatMap((pref) =>
-    getUniquePreferenceIdentifierNamesFromRow({
-      row: pref,
-      columnToIdentifier: currentColumnToIdentifierMap,
-    }),
-  );
-
+  const identifiers = preferences.map((pref) => pref[currentState.identifierColumn!]);
+  const progressBar = new cliProgress.SingleBar({}, cliProgress.Presets.shades_classic);
+  if (!skipExistingRecordCheck) {
+    progressBar.start(identifiers.length, 0);
+  }
   const existingConsentRecords = skipExistingRecordCheck
     ? []
     : await getPreferencesForIdentifiers(sombra, {
-        identifiers,
-        logInterval: identifierDownloadLogInterval,
+        identifiers: identifiers.map((x) => ({ value: x })),
         partitionKey,
-        concurrency: downloadIdentifierConcurrency,
         logger,
-        onProgress,
+        onProgress: (completed, total) => progressBar.update(completed, { total }),
       });
-
-  // Create a map of all unique identifiers to consent records
-  const uniqueIdentifiers = Object.values(currentColumnToIdentifierMap)
-    .filter((x) => x.isUniqueOnPreferenceStore)
-    .map((x) => x.name);
-  const consentRecordByUniqueIdentifiers = uniqueIdentifiers.reduce(
-    (acc, identifier) => {
-      const recordsWithIdentifier = existingConsentRecords.filter((record) =>
-        (record.identifiers || []).some((id) => id.name === identifier && id.value),
-      );
-      acc[identifier] = keyBy(
-        recordsWithIdentifier,
-        (record) => (record.identifiers || []).find((id) => id.name === identifier)?.value || '',
-      );
-      return acc;
-    },
-    {} as Record<string, Record<string, PreferenceQueryResponseItem>>,
-  );
+  progressBar.stop();
+  const consentRecordByIdentifier = keyBy(existingConsentRecords, 'userId');
 
   // Clear out previous updates
-  const pendingConflictUpdates: RequestUploadReceipts['pendingConflictUpdates'] = {};
-  const pendingSafeUpdates: Record<string, Record<string, string>> = {};
-  const skippedUpdates: RequestUploadReceipts['skippedUpdates'] = {};
+  currentState.pendingConflictUpdates = {};
+  currentState.pendingSafeUpdates = {};
+  currentState.skippedUpdates = {};
 
   // Process each row
-  const seenAlready: Record<string, ObjByString> = {};
-  logger.log(
-    colors.green(
-      `Processing ${preferences.length} preferences with ${
-        Object.keys(currentColumnToIdentifierMap).length
-      } identifiers and ${Object.keys(currentColumnToPurposeName).length} purposes.`,
-    ),
-  );
-  preferences.forEach((pref, ind) => {
-    // Get the userIds that could be the primary key of the consent record
-    const uniqueIdentifiers = getUniquePreferenceIdentifierNamesFromRow({
-      row: pref,
-      columnToIdentifier: currentColumnToIdentifierMap,
-    });
+  preferences.forEach((pref) => {
+    // Grab unique Id for the user
+    const userId = pref[currentState.identifierColumn!];
 
     // determine updates for user
     const pendingUpdates = getPreferenceUpdatesFromRow({
       row: pref,
-      columnToPurposeName: currentColumnToPurposeName,
+      columnToPurposeName: currentState.columnToPurposeName,
       preferenceTopics,
       purposeSlugs,
     });
 
     // Grab current state of the update
-    const primaryKeyMetadata = uniqueIdentifiers[0];
-    const currentConsentRecord =
-      consentRecordByUniqueIdentifiers[primaryKeyMetadata.name][primaryKeyMetadata.value];
-    // If consent record is found use it, otherwise use the first unique identifier
-    let primaryKey = primaryKeyMetadata.value;
-    // Ensure this is unique
-    if (seenAlready[primaryKey]) {
-      if (!Object.entries(pref).every(([key, value]) => seenAlready[primaryKey][key] === value)) {
-        // Show a diff of what's changed between the duplicate rows
-        const previous = seenAlready[primaryKey];
-        const diffs = Object.entries(pref)
-          .filter(([key, value]) => previous[key] !== value)
-          .map(([key]) => key)
-          .join(', ');
-        logger.warn(
-          colors.yellow(`Duplicate primary key "${primaryKey}" at index ${ind}. Diff: ${diffs}`),
-        );
-        primaryKey = `${primaryKey}___${ind}`;
-      } else {
-        skippedUpdates[`${primaryKey}___${ind}`] = pref;
-        logger.warn(
-          colors.yellow(
-            `Duplicate primary key found: "${primaryKey}" at index: "${ind}" but rows are identical.`,
-          ),
-        );
-        return;
-      }
-    }
-    seenAlready[primaryKey] = pref;
-
+    const currentConsentRecord = consentRecordByIdentifier[userId];
     if (forceTriggerWorkflows && !currentConsentRecord) {
       throw new Error(
-        `No existing consent record found for user with ids: ${uniqueIdentifiers
-          .map((x) => x.value)
-          .join(', ')}.
+        `No existing consent record found for user with id: ${userId}.
         When 'forceTriggerWorkflows' is set all the user identifiers should contain a consent record`,
       );
     }
@@ -241,7 +153,7 @@ export async function parsePreferenceManagementCsvWithCache(
       }) &&
       !forceTriggerWorkflows
     ) {
-      skippedUpdates[primaryKey] = pref;
+      currentState.skippedUpdates[userId] = pref;
       return;
     }
 
@@ -254,7 +166,7 @@ export async function parsePreferenceManagementCsvWithCache(
         preferenceTopics,
       })
     ) {
-      pendingConflictUpdates[primaryKey] = {
+      currentState.pendingConflictUpdates[userId] = {
         row: pref,
         record: currentConsentRecord,
       };
@@ -262,15 +174,12 @@ export async function parsePreferenceManagementCsvWithCache(
     }
 
     // Add to pending updates
-    pendingSafeUpdates[primaryKey] = pref;
+    currentState.pendingSafeUpdates[userId] = pref;
   });
 
+  // Read in the file
+  fileMetadata[file] = currentState;
+  await cache.setValue(fileMetadata, 'fileMetadata');
   const t1 = new Date().getTime();
   logger.info(colors.green(`Successfully pre-processed file: "${file}" in ${(t1 - t0) / 1000}s`));
-
-  return {
-    pendingSafeUpdates,
-    pendingConflictUpdates,
-    skippedUpdates,
-  };
 }

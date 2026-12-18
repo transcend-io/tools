@@ -1,6 +1,6 @@
-import { statSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import path, { join } from 'node:path';
 
+import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import {
   chunkOneCsvFile,
   CHILD_FLAG,
@@ -10,18 +10,15 @@ import {
   computePoolSize,
   resolveWorkerPath,
   PoolCancelledError,
+  splitCsvToList,
 } from '@transcend-io/utils';
 import colors from 'colors';
 
 import type { LocalContext } from '../../../context.js';
 import { doneInputValidation } from '../../../lib/cli/done-input-validation.js';
 import { collectCsvFilesOrExit } from '../../../lib/helpers/collectCsvFilesOrExit.js';
-import {
-  dashboardPlugin,
-  createExtraKeyHandler,
-  installInteractiveSwitcher,
-} from '../../../lib/pooling/index.js';
-import { logger } from '../../../logger.js';
+import { createPoolingCommandUi } from '../../../lib/pooling/index.js';
+import { uploadPreferenceManagementPreferencesInteractive } from '../../../lib/preference-management/index.js';
 import {
   computeReceiptsFolder,
   computeSchemaFile,
@@ -30,12 +27,13 @@ import {
   type FailingUpdateRow,
 } from './artifacts/index.js';
 import { applyReceiptSummary } from './artifacts/receipts/index.js';
-import { buildCommonOpts } from './buildTaskOptions.js';
+import { buildCommonOpts } from './helpers.js';
 import {
-  AnyTotals,
+  type AnyTotals,
   isUploadModeTotals,
   isCheckModeTotals,
   uploadPreferencesPlugin,
+  type UploadPreferencesSlotProgress,
 } from './ui/index.js';
 
 /**
@@ -46,21 +44,6 @@ export type UploadPreferencesTask = {
   filePath: string;
   /** Command/worker options shared across tasks (built from CLI flags). */
   options: ReturnType<typeof buildCommonOpts>;
-};
-
-/**
- * Per-worker progress snapshot emitted by the worker.
- * This mirrors the previous IPC progress payload for this command.
- */
-export type UploadPreferencesProgress = {
-  /** File currently being processed. */
-  filePath: string;
-  /** New successes since the last progress message (used to compute rates). */
-  successDelta?: number;
-  /** Cumulative successes so far for the current file. */
-  successTotal?: number;
-  /** Optional total row count for the file (if known). */
-  fileTotal?: number;
 };
 
 /**
@@ -77,22 +60,14 @@ export type UploadPreferencesResult = {
   error?: string;
 };
 
-/**
- * Aggregate totals shown in the dashboard.
- * This command supports two modes:
- *  - upload mode totals
- *  - check mode totals
- *
- * The union is already defined in `./ui` as `AnyTotals`.
- */
-type Totals = AnyTotals;
-
 export interface UploadPreferencesCommandFlags {
   auth: string;
   partition: string;
   sombraAuth?: string;
   transcendUrl: string;
-  directory: string;
+  file?: string;
+  directory?: string;
+  receiptFilepath?: string;
   dryRun: boolean;
   skipExistingRecordCheck: boolean;
   receiptFileDir?: string;
@@ -100,9 +75,10 @@ export interface UploadPreferencesCommandFlags {
   skipWorkflowTriggers: boolean;
   forceTriggerWorkflows: boolean;
   skipConflictUpdates: boolean;
+  sourceSystem?: string;
+  mergeRecordsOnConflict?: boolean;
   isSilent: boolean;
   attributes: string;
-  receiptFilepath: string;
   concurrency?: number;
   uploadConcurrency: number;
   maxChunkSize: number;
@@ -116,17 +92,71 @@ export interface UploadPreferencesCommandFlags {
 }
 
 /**
+ * Legacy single-file upload via the interactive mapper (`--file` path).
+ *
+ * @param flags - CLI options for the run.
+ * @returns Promise that resolves when the legacy upload completes.
+ */
+async function uploadPreferencesFromLegacyFile(
+  this: LocalContext,
+  flags: UploadPreferencesCommandFlags,
+): Promise<void> {
+  const {
+    auth,
+    partition,
+    sombraAuth,
+    transcendUrl,
+    file = '',
+    dryRun,
+    skipExistingRecordCheck,
+    receiptFileDir = './receipts',
+    skipWorkflowTriggers,
+    forceTriggerWorkflows,
+    skipConflictUpdates,
+    sourceSystem,
+    mergeRecordsOnConflict,
+    isSilent,
+    attributes,
+    receiptFilepath,
+  } = flags;
+
+  if (!file.endsWith('.csv')) {
+    this.logger.error(colors.red('File must be a CSV file'));
+    this.process.exit(1);
+  }
+
+  const fileName = path.basename(file).replace('.csv', '');
+  await uploadPreferenceManagementPreferencesInteractive({
+    receiptFilepath: receiptFilepath ?? path.join(receiptFileDir, `${fileName}-receipts.json`),
+    auth,
+    sombraAuth,
+    file,
+    partition,
+    transcendUrl,
+    skipConflictUpdates,
+    skipWorkflowTriggers,
+    skipExistingRecordCheck,
+    isSilent,
+    dryRun,
+    attributes: splitCsvToList(attributes),
+    forceTriggerWorkflows,
+    sourceSystem,
+    mergeRecordsOnConflict,
+  });
+}
+
+/**
  * Parent entrypoint for uploading/checking many preference CSVs in parallel.
  *
  * Flow:
- *  1) Validate inputs & discover CSV files (exit if none).
- *  2) Compute pool size from `--concurrency` or CPU heuristic.
- *  3) Build `common` worker options and task queue (one task per file).
- *  4) Define `PoolHooks` for task scheduling, progress, and results aggregation.
- *  5) Launch the pool with `runPool`, rendering via `dashboardPlugin(uploadPreferencesPlugin)`.
+ *  1) Validate inputs and discover CSV files.
+ *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate). Without a config, fall back to the legacy per-file upload.
+ *  2b) Auto-chunk oversized files.
+ *  3) Compute pool size from `--concurrency` or CPU heuristic.
+ *  4) Build `common` worker options and task queue (one task per file).
+ *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
  *
- * All log exporting / artifact work that used to be done in “viewer mode” can be handled
- * in `postProcess` using the new log context from the runner.
+ * When `--file` is set, delegates to the legacy single-file helper instead.
  *
  * @param flags - CLI options for the run.
  * @returns Promise that resolves when the pool completes.
@@ -140,6 +170,7 @@ export async function uploadPreferences(
     partition,
     sombraAuth,
     transcendUrl,
+    file,
     directory,
     skipExistingRecordCheck,
     receiptFileDir,
@@ -148,130 +179,154 @@ export async function uploadPreferences(
     regenerate,
     chunkSizeMB,
     viewerMode,
+    sourceSystem,
   } = flags;
 
-  /* 1) Validate & find inputs */
-  let files = collectCsvFilesOrExit(directory, this);
-  doneInputValidation(this.process.exit);
-
-  /* 1b) Auto-chunk oversized files */
-  if (chunkSizeMB > 0) {
-    const chunkThreshold = chunkSizeMB * 1024 * 1024;
-    const oversized = files.filter((f) => {
-      try {
-        return statSync(f).size > chunkThreshold;
-      } catch {
-        return false;
-      }
-    });
-    if (oversized.length > 0) {
-      logger.info(
-        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
-      );
-      for (const file of oversized) {
-        await chunkOneCsvFile({
-          filePath: file,
-          outputDir: directory,
-          clearOutputDir: false,
-          chunkSizeMB,
-          logger,
-          // eslint-disable-next-line @typescript-eslint/no-empty-function
-          onProgress: () => {},
-        });
-      }
-      // Re-collect after chunking (new chunk files will be in the directory)
-      files = collectCsvFilesOrExit(directory, this);
-    }
+  if (!!directory && !!file) {
+    this.logger.error(
+      colors.red('Cannot provide both a directory and a file. Please provide only one.'),
+    );
+    this.process.exit(1);
   }
 
-  logger.info(
+  if (!file && !directory) {
+    this.logger.error(
+      colors.red(
+        'A file or directory must be provided. Please provide one using --file=./preferences.csv or --directory=./preferences',
+      ),
+    );
+    this.process.exit(1);
+  }
+
+  if (sourceSystem && sourceSystem.length > MAX_SOURCE_SYSTEM_LENGTH) {
+    this.logger.error(
+      colors.red(
+        `sourceSystem exceeds the maximum length of ${MAX_SOURCE_SYSTEM_LENGTH} characters.`,
+      ),
+    );
+    this.process.exit(1);
+  }
+
+  doneInputValidation(this.process);
+
+  if (file) {
+    await uploadPreferencesFromLegacyFile.call(this, flags);
+    return;
+  }
+
+  const uploadDirectory = directory!;
+
+  /* 1) Validate & find inputs */
+  let files = collectCsvFilesOrExit(uploadDirectory, this);
+
+  this.logger.info(
     colors.green(
       `Processing ${files.length} consent preferences files for partition: ${partition}`,
     ),
   );
-  logger.debug(
+  this.logger.debug(
     `Files to process:\n${files.slice(0, 10).join('\n')}\n${
       files.length > 10 ? `... and ${files.length - 10} more` : ''
     }`,
   );
 
   if (skipExistingRecordCheck) {
-    logger.info(colors.bgYellow('Skipping existing record check: true'));
+    this.logger.info(colors.bgYellow('Skipping existing record check: true'));
   }
 
-  const receiptsFolder = computeReceiptsFolder(receiptFileDir, directory);
-  const schemaFile = computeSchemaFile(schemaFilePath, directory, files[0]);
+  const receiptsFolder = computeReceiptsFolder(receiptFileDir, uploadDirectory);
+  const schemaFile = computeSchemaFile(schemaFilePath, uploadDirectory, files[0]!);
 
-  /* 1c) Auto-configure if needed */
-  const configExists = existsSync(schemaFile);
-  if (!configExists || regenerate) {
-    if (!configExists && !regenerate) {
-      logger.error(
-        colors.red(
-          `No config file found at: ${schemaFile}\n` +
-            "Run 'transcend consent configure-preference-upload' to create one, " +
-            'or pass --regenerate to run the interactive setup now.',
-        ),
-      );
-      this.process.exit(1);
-    }
-    if (regenerate) {
-      logger.info(colors.yellow('Running interactive config generation...'));
-      const { configurePreferenceUpload } = await import('../configure-preference-upload/impl.js');
-      await configurePreferenceUpload.call(this, {
-        auth,
-        sombraAuth,
-        transcendUrl,
-        directory,
-        schemaFilePath,
-        partition,
+  /* 2) Ensure the column-mapping config exists */
+  if (regenerate) {
+    this.logger.info(colors.yellow('Running interactive config generation...'));
+    const { configurePreferenceUpload } = await import('../configure-preference-upload/impl.js');
+    await configurePreferenceUpload.call(this, {
+      auth,
+      sombraAuth,
+      transcendUrl,
+      directory: uploadDirectory,
+      schemaFilePath,
+      partition,
+    });
+  } else if (!this.fs.existsSync(schemaFile)) {
+    // 13.x compatibility: directory uploads predated the schema/pool flow, so
+    // keep them working via the legacy per-file path until the pool becomes
+    // the only directory mode.
+    this.logger.warn(
+      colors.yellow(
+        `No config file found at: ${schemaFile}. Falling back to the legacy per-file interactive upload for each file.\n` +
+          "Run 'transcend consent configure-preference-upload' to create a config and use the worker pool, " +
+          'or pass --regenerate to run the interactive setup now.',
+      ),
+    );
+    for (const legacyFile of files) {
+      await uploadPreferencesFromLegacyFile.call(this, {
+        ...flags,
+        file: legacyFile,
+        directory: undefined,
+        receiptFilepath: undefined,
       });
     }
+    return;
   }
 
-  /* 2) Pool size */
+  /* 2b) Auto-chunk oversized files. Chunks land next to the original, which stays on disk but is not uploaded. */
+  if (chunkSizeMB > 0) {
+    const chunkThreshold = chunkSizeMB * 1024 * 1024;
+    const oversized = files.filter((f) => {
+      try {
+        return this.fs.statSync(f).size > chunkThreshold;
+      } catch {
+        return false;
+      }
+    });
+    if (oversized.length > 0) {
+      this.logger.info(
+        colors.yellow(`Auto-chunking ${oversized.length} file(s) exceeding ${chunkSizeMB}MB...`),
+      );
+      for (const file of oversized) {
+        await chunkOneCsvFile({
+          filePath: file,
+          outputDir: uploadDirectory,
+          clearOutputDir: true,
+          chunkSizeMB,
+          logger: this.logger,
+          onProgress: () => undefined,
+        });
+      }
+      const chunked = new Set(oversized);
+      files = collectCsvFilesOrExit(uploadDirectory, this).filter((f) => !chunked.has(f));
+    }
+  }
+
+  /* 3) Pool size */
   const { poolSize, cpuCount } = computePoolSize(concurrency, files.length);
 
-  /* 3) Build shared worker options and queue */
+  /* 4) Build shared worker options and queue */
   const common = buildCommonOpts(flags, schemaFile, receiptsFolder);
-
-  // FIFO queue: one task per file
   const queue = files.map<UploadPreferencesTask>((filePath) => ({
     filePath,
     options: common,
   }));
 
-  // Dashboard artifacts/export status (shown during renders)
-  // inside uploadPreferences() before runPool call:
   const exportMgr = new ExportManager(receiptsFolder);
   const exportStatus = buildExportStatus(receiptsFolder);
   const failingUpdatesMem: FailingUpdateRow[] = [];
+  const failingUpdatesCsvPath = join(receiptsFolder, 'failing-updates.csv');
 
-  /* 4) Hooks */
   const hooks: PoolHooks<
     UploadPreferencesTask,
-    UploadPreferencesProgress,
+    UploadPreferencesSlotProgress,
     UploadPreferencesResult,
-    Totals
+    AnyTotals
   > = {
     nextTask: () => queue.shift(),
     taskLabel: (t) => t.filePath,
     initTotals: () =>
       !common.dryRun
-        ? ({
-            mode: 'upload',
-            success: 0,
-            skipped: 0,
-            error: 0,
-            errors: {},
-          } as Totals)
-        : ({
-            mode: 'check',
-            totalPending: 0,
-            pendingConflicts: 0,
-            pendingSafe: 0,
-            skipped: 0,
-          } as Totals),
+        ? { mode: 'upload', success: 0, skipped: 0, error: 0, errors: {} }
+        : { mode: 'check', totalPending: 0, pendingConflicts: 0, pendingSafe: 0, skipped: 0 },
     initSlotProgress: () => undefined,
     onProgress: (totals) => totals,
     onResult: (totals, res) => {
@@ -286,29 +341,15 @@ export async function uploadPreferences(
       return { totals, ok: !!res.ok };
     },
     exportStatus: () => exportStatus,
-    /**
-     * Finalization after all workers exit.
-     * With the new runner you also receive:
-     *   - logDir
-     *   - logsBySlot (Map<slotId, WorkerLogPaths | undefined>)
-     *   - startedAt / finishedAt
-     *   - getLogPathsForSlot(id)
-     *   - viewerMode (boolean)
-     *
-     * @param options - Options with logDir, logsBySlot, startedAt, finishedAt, etc.
-     */
     postProcess: async ({ totals, logsBySlot }) => {
       try {
-        // Persist failing updates CSV next to receipts/logDir.
-        const fPath = join(receiptsFolder, 'failing-updates.csv');
-        await writeFailingUpdatesCsv(failingUpdatesMem, fPath);
+        await writeFailingUpdatesCsv(failingUpdatesMem, failingUpdatesCsvPath);
         exportStatus.failuresCsv = {
-          path: fPath,
+          path: failingUpdatesCsvPath,
           savedAt: Date.now(),
           exported: true,
         };
 
-        // Save logs
         await Promise.all([
           exportMgr.exportCombinedLogs(logsBySlot, 'error'),
           exportMgr.exportCombinedLogs(logsBySlot, 'warn'),
@@ -316,9 +357,8 @@ export async function uploadPreferences(
           exportMgr.exportCombinedLogs(logsBySlot, 'all'),
         ]);
 
-        // Summarize totals to stdout (parity with the old implementation)
         if (isUploadModeTotals(totals)) {
-          logger.info(
+          this.logger.info(
             colors.green(
               `All done. Success:${totals.success.toLocaleString()}  ` +
                 `Skipped:${totals.skipped.toLocaleString()}  ` +
@@ -326,7 +366,7 @@ export async function uploadPreferences(
             ),
           );
         } else if (isCheckModeTotals(totals)) {
-          logger.info(
+          this.logger.info(
             colors.green(
               `All done. Pending:${totals.totalPending.toLocaleString()}  ` +
                 `PendingConflicts:${totals.pendingConflicts.toLocaleString()}  ` +
@@ -336,15 +376,27 @@ export async function uploadPreferences(
           );
         }
       } catch (err: unknown) {
-        logger.error(colors.red(`Failed to export artifacts: ${String(err)}`));
+        this.logger.error(colors.red(`Failed to export artifacts: ${String(err)}`));
       }
     },
   };
 
-  /* 5) Launch the pool runner with our hooks and dashboard plugin. */
-  await runPool<UploadPreferencesTask, UploadPreferencesProgress, UploadPreferencesResult, Totals>({
-    title: `Upload Preferences - ${directory}`,
-    baseDir: directory || receiptsFolder || process.cwd(),
+  const poolingUi = createPoolingCommandUi(this, uploadPreferencesPlugin, viewerMode, {
+    exportMgr,
+    exportStatus,
+    custom: {
+      F: async ({ noteExport, say }) => {
+        await writeFailingUpdatesCsv(failingUpdatesMem, failingUpdatesCsvPath);
+        say(`\nWrote failing updates CSV to: ${failingUpdatesCsvPath}`);
+        noteExport('failuresCsv', failingUpdatesCsvPath);
+      },
+    },
+  });
+
+  /* 5) Launch the pool runner */
+  await runPool({
+    title: `Upload Preferences - ${uploadDirectory}`,
+    baseDir: uploadDirectory || receiptsFolder || this.process.cwd(),
     childFlag: CHILD_FLAG,
     childModulePath: resolveWorkerPath(
       import.meta.url,
@@ -355,56 +407,10 @@ export async function uploadPreferences(
     filesTotal: files.length,
     hooks,
     viewerMode,
-    render: (input) => dashboardPlugin(input, uploadPreferencesPlugin),
-    installInteractiveSwitcher: viewerMode
-      ? undefined
-      : ({
-          workers,
-          onCtrlC,
-          getLogPaths,
-          replayBytes: rb,
-          replayWhich: rw,
-          setPaused,
-          repaint: rp,
-        }) =>
-          installInteractiveSwitcher({
-            workers,
-            onCtrlC,
-            getLogPaths,
-            replayBytes: rb,
-            replayWhich: rw,
-            onAttach: () => setPaused(true),
-            onDetach: () => {
-              setPaused(false);
-              rp();
-            },
-            onEnterAttachScreen: (id) => {
-              setPaused(true);
-              process.stdout.write('\x1b[2J\x1b[H');
-              process.stdout.write(
-                `Attached to worker ${id}. (Esc/Ctrl+] detach \u2022 Ctrl+D EOF \u2022 Ctrl+C SIGINT)\n`,
-              );
-            },
-          }),
-    extraKeyHandler: ({ logsBySlot, repaint, setPaused }) =>
-      createExtraKeyHandler({
-        logsBySlot,
-        repaint,
-        setPaused,
-        exportMgr,
-        exportStatus,
-        custom: {
-          F: async ({ noteExport, say }) => {
-            const fPath = join(receiptsFolder, 'failing-updates.csv');
-            await writeFailingUpdatesCsv(failingUpdatesMem, fPath);
-            say(`\nWrote failing updates CSV to: ${fPath}`);
-            noteExport('failuresCsv', fPath);
-          },
-        },
-      }),
+    ...poolingUi,
   }).catch((err) => {
     if (err instanceof PoolCancelledError) {
-      process.exit(130);
+      this.process.exit(130);
     }
     throw err;
   });

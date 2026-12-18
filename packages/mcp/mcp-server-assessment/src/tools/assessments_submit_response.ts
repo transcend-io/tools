@@ -4,8 +4,8 @@ import type { AssessmentsMixin } from '../graphql.js';
 import { buildAssessmentLinks } from '../helpers/buildAssessmentLinks.js';
 
 export const SubmitResponseSchema = z.object({
-  assessment_id: z.string().describe('ID of the assessment to submit for review'),
-  assessment_section_ids: z
+  assessmentId: z.string().describe('ID of the assessment to submit for review'),
+  assessmentSectionIds: z
     .array(z.string())
     .describe('Array of section IDs to submit for review. Required by the API.'),
 });
@@ -17,16 +17,23 @@ export function createAssessmentsSubmitResponseTool(clients: ToolClients) {
   return defineTool({
     name: 'assessments_submit_response',
     description:
-      'Submit an assessment form for review. Optionally specify which sections to submit. This transitions the assessment toward the IN_REVIEW status. The response includes a `url` field pointing at the assessment-group page where reviewers can find the submitted form — surface that to the user verbatim and do not construct assessment URLs from raw IDs.',
+      'Submit an assessment form for review. Optionally specify which sections to submit. This ' +
+      'transitions the assessment toward the IN_REVIEW status. The returned `url` points at the ' +
+      'assessment-group page where reviewers find the submitted form — surface it verbatim; ' +
+      'never build assessment URLs from IDs.',
     category: 'Assessments',
     readOnly: false,
-    confirmationHint: 'Submits assessment for review — cannot be undone',
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     zodSchema: SubmitResponseSchema,
-    handler: async ({ assessment_id, assessment_section_ids }) => {
+    handler: async ({ assessmentId, assessmentSectionIds }) => {
       const result = await graphql.submitAssessmentForReview({
-        id: assessment_id,
-        assessmentSectionIds: assessment_section_ids,
+        id: assessmentId,
+        assessmentSectionIds,
       });
 
       const links = buildAssessmentLinks({ dashboardUrl, assessmentFormId: result.id });

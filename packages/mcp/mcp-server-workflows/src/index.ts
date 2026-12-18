@@ -10,3 +10,11 @@ export {
   UpdateWorkflowConfigSchema,
   type UpdateWorkflowConfigInput,
 } from './tools/workflows_update_config.js';
+export {
+  WriteEmailTemplatesSchema,
+  type WriteEmailTemplatesInput,
+} from './tools/workflows_write_email_templates.js';
+export {
+  WriteWorkflowConfigsSchema,
+  type WriteWorkflowConfigsInput,
+} from './tools/workflows_write_configs.js';

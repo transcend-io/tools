@@ -1,183 +1,244 @@
 import {
+  derivePageInfo,
   TranscendGraphQLBase,
   type ApiKey,
-  type ApiKeyCreateInput,
   type ListOptions,
   type Organization,
   type PaginatedResponse,
-  type PrivacyCenter,
   type Team,
   type User,
 } from '@transcend-io/mcp-server-base';
 
-export class AdminMixin extends TranscendGraphQLBase {
-  async getOrganization(): Promise<Organization> {
-    const query = `
-      query {
-        organization {
+import { graphql } from './__generated__/gql.js';
+import type { UserFiltersInput, UserOrder } from './__generated__/graphql.js';
+
+/**
+ * User row returned by {@link AdminMixin.listUsers}, matching Admin Users fields.
+ */
+export interface ListedUser {
+  /** User UUID */
+  id: string;
+  /** Email address */
+  email: string;
+  /** Display name */
+  name: string;
+  /** Whether the user is an organization administrator */
+  isAdmin: boolean;
+  /** Whether the user has been invited but not onboarded */
+  isInvited: boolean;
+  /** Whether the account is locked */
+  isLocked: boolean;
+  /** ISO timestamp of last login, if any */
+  lastLoggedIn?: string;
+  /** Teams the user belongs to */
+  teams: {
+    /** Team UUID */
+    id: string;
+    /** Team display name */
+    name: string;
+  }[];
+  /** Directly assigned scopes */
+  scopes: {
+    /** ScopeName enum value */
+    name: string;
+  }[];
+}
+
+const GetOrganizationDoc = graphql(/* GraphQL */ `
+  query AdminGetOrganization {
+    organization {
+      id
+      name
+      uri
+      createdAt
+    }
+  }
+`);
+
+const GetCurrentUserDoc = graphql(/* GraphQL */ `
+  query AdminGetCurrentUser {
+    user {
+      id
+      email
+      name
+      createdAt
+    }
+  }
+`);
+
+const ListUsersDoc = graphql(/* GraphQL */ `
+  query AdminListUsers(
+    $first: Int
+    $offset: Int
+    $filterBy: UserFiltersInput
+    $orderBy: [UserOrder!]
+  ) {
+    users(first: $first, offset: $offset, filterBy: $filterBy, orderBy: $orderBy) {
+      nodes {
+        id
+        email
+        name
+        isAdmin
+        isInvited
+        isLocked
+        lastLoggedIn
+        teams {
           id
           name
-          createdAt
+        }
+        scopes {
+          name
         }
       }
-    `;
-    const data = await this.makeRequest<{ organization: Organization }>(query);
-    return data.organization;
+      totalCount
+    }
+  }
+`);
+
+const ListTeamsDoc = graphql(/* GraphQL */ `
+  query AdminListTeams($first: Int, $offset: Int) {
+    teams(first: $first, offset: $offset) {
+      nodes {
+        id
+        name
+      }
+      totalCount
+    }
+  }
+`);
+
+const ListApiKeysDoc = graphql(/* GraphQL */ `
+  query AdminListApiKeys($first: Int, $offset: Int) {
+    apiKeys(first: $first, offset: $offset) {
+      nodes {
+        id
+        title
+        scopes {
+          id
+          name
+        }
+        lastUsedAt
+        createdAt
+      }
+      totalCount
+    }
+  }
+`);
+
+export class AdminMixin extends TranscendGraphQLBase {
+  async getOrganization(): Promise<Organization> {
+    const data = await this.makeRequest(GetOrganizationDoc);
+    return {
+      id: data.organization.id,
+      name: data.organization.name,
+      uri: data.organization.uri,
+      createdAt: data.organization.createdAt,
+    };
   }
 
   async getCurrentUser(): Promise<User> {
-    const query = `
-      query {
-        user {
-          id
-          email
-          name
-          createdAt
-        }
-      }
-    `;
-    const data = await this.makeRequest<{ user: User }>(query);
-    return data.user;
+    const data = await this.makeRequest(GetCurrentUserDoc);
+    if (!data.user) {
+      throw new Error('No user is currently authenticated for this API key.');
+    }
+    return {
+      id: data.user.id,
+      email: data.user.email,
+      name: data.user.name,
+      isActive: true,
+      createdAt: new Date(0).toISOString(),
+    };
   }
 
   async listUsers(
-    options?: ListOptions & { filterBy?: { text?: string } },
-  ): Promise<PaginatedResponse<User>> {
-    const query = `
-      query ListUsers($first: Int, $filterBy: UserFiltersInput) {
-        users(first: $first, filterBy: $filterBy) {
-          nodes {
-            id
-            email
-            name
-          }
-          totalCount
-        }
-      }
-    `;
-    const data = await this.makeRequest<{ users: { nodes: User[]; totalCount: number } }>(query, {
-      first: Math.min(options?.first || 50, 100),
-      ...(options?.filterBy ? { filterBy: options.filterBy } : {}),
+    options?: Omit<ListOptions, 'filterBy' | 'orderBy'> & {
+      /** Sparse UserFiltersInput; omitted/undefined becomes `{}` on the wire */
+      filterBy?: UserFiltersInput;
+      /** Sort clauses; defaults to null (server default) when omitted */
+      orderBy?: UserOrder[];
+    },
+  ): Promise<PaginatedResponse<ListedUser>> {
+    // Always send an object. Omitting `$filterBy` still resolves to null on the
+    // wire (query still has `filterBy: $filterBy`), and `null` crashes the
+    // users resolver (`Cannot read properties of null (reading 'ids')`).
+    const first = Math.min(options?.first ?? 50, 100);
+    const offset = options?.offset ?? 0;
+    const data = await this.makeRequest(ListUsersDoc, {
+      first,
+      offset,
+      filterBy: options?.filterBy ?? {},
+      orderBy: options?.orderBy ?? null,
     });
     return {
-      nodes: data.users.nodes,
-      pageInfo: {
-        hasNextPage: data.users.nodes.length < data.users.totalCount,
-        hasPreviousPage: false,
-      },
+      nodes: data.users.nodes.map((node) => ({
+        id: node.id,
+        email: node.email,
+        name: node.name,
+        isAdmin: node.isAdmin,
+        isInvited: node.isInvited,
+        isLocked: node.isLocked,
+        lastLoggedIn: node.lastLoggedIn ?? undefined,
+        teams: node.teams.map((team) => ({
+          id: team.id,
+          name: team.name,
+        })),
+        scopes: node.scopes.map((scope) => ({
+          name: scope.name,
+        })),
+      })),
+      pageInfo: derivePageInfo({
+        offset,
+        nodeCount: data.users.nodes.length,
+        totalCount: data.users.totalCount,
+      }),
       totalCount: data.users.totalCount,
     };
   }
 
   async listTeams(options?: ListOptions): Promise<PaginatedResponse<Team>> {
-    const query = `
-      query ListTeams($first: Int) {
-        teams(first: $first) {
-          nodes {
-            id
-            name
-          }
-          totalCount
-        }
-      }
-    `;
-    const data = await this.makeRequest<{ teams: { nodes: Team[]; totalCount: number } }>(query, {
-      first: Math.min(options?.first || 50, 100),
+    const offset = options?.offset ?? 0;
+    const data = await this.makeRequest(ListTeamsDoc, {
+      first: Math.min(options?.first ?? 50, 100),
+      offset,
     });
     return {
-      nodes: data.teams.nodes,
-      pageInfo: {
-        hasNextPage: data.teams.nodes.length < data.teams.totalCount,
-        hasPreviousPage: false,
-      },
+      nodes: data.teams.nodes.map((node) => ({
+        id: node.id,
+        name: node.name,
+        createdAt: new Date(0).toISOString(),
+      })),
+      pageInfo: derivePageInfo({
+        offset,
+        nodeCount: data.teams.nodes.length,
+        totalCount: data.teams.totalCount,
+      }),
       totalCount: data.teams.totalCount,
     };
   }
 
   async listApiKeys(options?: ListOptions): Promise<PaginatedResponse<ApiKey>> {
-    const query = `
-      query ListApiKeys($first: Int, $offset: Int) {
-        apiKeys(first: $first, offset: $offset) {
-          nodes {
-            id
-            title
-            scopes {
-              id
-              name
-            }
-            lastUsedAt
-            createdAt
-          }
-          totalCount
-        }
-      }
-    `;
-    const data = await this.makeRequest<{ apiKeys: { nodes: ApiKey[]; totalCount: number } }>(
-      query,
-      {
-        first: Math.min(options?.first || 50, 100),
-        offset: options?.offset || 0,
-      },
-    );
+    const offset = options?.offset ?? 0;
+    const data = await this.makeRequest(ListApiKeysDoc, {
+      first: Math.min(options?.first ?? 50, 100),
+      offset,
+    });
     return {
-      nodes: data.apiKeys.nodes,
-      pageInfo: {
-        hasNextPage: data.apiKeys.nodes.length < data.apiKeys.totalCount,
-        hasPreviousPage: false,
-      },
+      nodes: data.apiKeys.nodes.map((node) => ({
+        id: node.id,
+        title: node.title,
+        scopes: node.scopes.map((scope) => ({
+          id: scope.id,
+          name: scope.name,
+        })),
+        lastUsedAt: node.lastUsedAt ?? undefined,
+        createdAt: node.createdAt,
+      })),
+      pageInfo: derivePageInfo({
+        offset,
+        nodeCount: data.apiKeys.nodes.length,
+        totalCount: data.apiKeys.totalCount,
+      }),
       totalCount: data.apiKeys.totalCount,
     };
-  }
-
-  async createApiKey(input: ApiKeyCreateInput): Promise<{ apiKey: ApiKey; token: string }> {
-    const mutation = `
-      mutation CreateApiKey($input: ApiKeyInput!) {
-        createApiKey(input: $input) {
-          apiKey {
-            id
-            title
-            apiKey
-            scopes {
-              id
-              name
-            }
-            createdAt
-          }
-        }
-      }
-    `;
-    const data = await this.makeRequest<{
-      createApiKey: { apiKey: ApiKey & { apiKey: string } };
-    }>(mutation, { input });
-    const { apiKey: token, ...apiKey } = data.createApiKey.apiKey;
-    return { apiKey, token };
-  }
-
-  async getPrivacyCenter(lookup?: { url?: string }): Promise<PrivacyCenter | null> {
-    const query = `
-      query GetPrivacyCenter($lookup: PrivacyCenterLookupInput) {
-        privacyCenter(lookup: $lookup) {
-          id
-        }
-      }
-    `;
-    try {
-      const data = await this.makeRequest<{ privacyCenter: { id: string } | null }>(query, {
-        lookup: lookup || undefined,
-      });
-      if (data.privacyCenter) {
-        return {
-          id: data.privacyCenter.id,
-          name: 'Privacy Center',
-          url: lookup?.url || '',
-          isActive: true,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-      }
-      return null;
-    } catch {
-      return null;
-    }
   }
 }

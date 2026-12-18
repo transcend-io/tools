@@ -1,16 +1,14 @@
 import {
   createListResult,
   defineTool,
-  PaginationSchema,
+  OffsetPaginationSchema,
   type ToolClients,
   z,
 } from '@transcend-io/mcp-server-base';
 
-export const listIdentifiersSchema = z
-  .object({
-    request_id: z.string().describe('ID of the DSR'),
-  })
-  .merge(PaginationSchema);
+export const listIdentifiersSchema = OffsetPaginationSchema.extend({
+  requestId: z.string().describe('ID of the DSR'),
+});
 export type ListIdentifiersInput = z.infer<typeof listIdentifiersSchema>;
 
 export function createDsrListIdentifiersTool(clients: ToolClients) {
@@ -18,14 +16,23 @@ export function createDsrListIdentifiersTool(clients: ToolClients) {
 
   return defineTool({
     name: 'dsr_list_identifiers',
-    description: 'List all identifiers attached to a Data Subject Request',
+    description: 'List decrypted identifiers attached to a Data Subject Request.',
     category: 'DSR Automation',
     readOnly: true,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    requireSombra: true,
     zodSchema: listIdentifiersSchema,
-    handler: async ({ request_id }) => {
-      const identifiers = await rest.listRequestIdentifiers(request_id);
-      return createListResult(identifiers);
+    handler: async ({ requestId, limit, offset }) => {
+      const identifiers = await rest.listRequestIdentifiers(requestId, { first: limit, offset });
+
+      const hasNextPage = identifiers.length === limit;
+
+      return createListResult(identifiers, { hasNextPage });
     },
   });
 }

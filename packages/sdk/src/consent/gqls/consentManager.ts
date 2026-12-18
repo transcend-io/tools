@@ -1,3 +1,5 @@
+import { AirgapModuleName } from '@transcend-io/airgap.js-types';
+import { getValues } from '@transcend-io/type-utils';
 import { gql } from 'graphql-request';
 
 // ---- FETCH_CONSENT_MANAGER_ID query ----
@@ -42,6 +44,8 @@ export interface TranscendConsentManagerConfigGql {
   telemetryPartitioning: string;
   /** Signed IAB agreement status */
   signedIabAgreement: string;
+  /** Consent auditing (anonymous visitor record of consent) setting */
+  auditConsent: string;
   /** Sync groups setting */
   syncGroups: string;
   /** Partition parameter */
@@ -52,6 +56,8 @@ export interface TranscendConsentManagerConfigGql {
 export interface TranscendConsentManagerGql {
   /** Consent manager / airgap bundle ID */
   id: string;
+  /** When true, the bundle is in reporting-only mode (enforcement off) */
+  off: boolean;
   /** Production bundle URL */
   bundleURL: string;
   /** Test bundle URL */
@@ -79,8 +85,10 @@ export const FETCH_CONSENT_MANAGER = gql`
     consentManager {
       consentManager {
         id
+        off
         bundleURL
         testBundleURL
+        webhookUrl
         configuration {
           domains
           consentPrecedence
@@ -89,6 +97,7 @@ export const FETCH_CONSENT_MANAGER = gql`
           syncEndpoint
           telemetryPartitioning
           signedIabAgreement
+          auditConsent
           syncGroups
           partition
         }
@@ -165,6 +174,17 @@ export const UPDATE_CONSENT_MANAGER_VERSION = gql`
   }
 `;
 
+export const UPDATE_CONSENT_MANAGER_DEPLOYMENT_WEBHOOK = gql`
+  mutation TranscendCliUpdateConsentManagerDeploymentWebhook(
+    $airgapBundleId: ID!
+    $input: UpdateConsentManagerInput!
+  ) {
+    updateConsentManager(id: $airgapBundleId, input: $input) {
+      clientMutationId
+    }
+  }
+`;
+
 export const UPDATE_CONSENT_MANAGER_TO_LATEST = gql`
   mutation TranscendCliUpdateConsentManagerToLatest(
     $airgapBundleId: ID!
@@ -180,6 +200,69 @@ export const DEPLOY_CONSENT_MANAGER = gql`
   mutation TranscendCliDeployConsentManager($airgapBundleId: ID!, $bundleType: ConsentBundleType!) {
     deployConsentManagerBundle(id: $airgapBundleId, input: { bundleType: $bundleType }) {
       clientMutationId
+    }
+  }
+`;
+
+/** Response from CONSENT_MANAGER_CONFIGURATION_JSON */
+export interface TranscendCliConsentManagerConfigurationJsonResponse {
+  /** Configuration JSON wrapper */
+  consentManagerConfigurationJson: {
+    /** Nested configuration record */
+    consentManagerConfigurationJson: {
+      /** Airgap bundle ID */
+      id: string;
+      /** Pending production configuration JSON */
+      configurationJson: string;
+      /** Pending test configuration JSON */
+      testConfigurationJson: string;
+      /** Whether TCF is enabled */
+      useIabFramework: boolean;
+    };
+  };
+}
+
+export const CONSENT_MANAGER_CONFIGURATION_JSON = gql`
+  query TranscendCliConsentManagerConfigurationJson($id: ID!) {
+    consentManagerConfigurationJson(id: $id) {
+      consentManagerConfigurationJson {
+        id
+        configurationJson
+        testConfigurationJson
+        useIabFramework
+      }
+    }
+  }
+`;
+
+/** One airgap bundle version node */
+export interface TranscendCliAirgapBundleVersionNode {
+  /** Serialized core module config at deploy time */
+  coreConfig: string | null;
+  /** When this version was published */
+  createdAt: string;
+}
+
+/** Response from AIRGAP_BUNDLE_VERSIONS */
+export interface TranscendCliAirgapBundleVersionsResponse {
+  /** Version list */
+  airgapBundleVersions: {
+    /** Most recent versions first */
+    nodes: TranscendCliAirgapBundleVersionNode[];
+  };
+}
+
+export const AIRGAP_BUNDLE_VERSIONS = gql`
+  query TranscendCliAirgapBundleVersions(
+    $id: ID!
+    $first: Int!
+    $input: AirgapBundleVersionsInput!
+  ) {
+    airgapBundleVersions(id: $id, first: $first, input: $input) {
+      nodes {
+        coreConfig
+        createdAt
+      }
     }
   }
 `;
@@ -242,10 +325,388 @@ export const TOGGLE_CONSENT_PRECEDENCE = gql`
   }
 `;
 
+export const TOGGLE_CONSENT_MANAGER_ENFORCEMENT = gql`
+  mutation TranscendCliToggleConsentManagerEnforcement(
+    $input: ToggleConsentManagerEnforcementInput!
+  ) {
+    toggleConsentManagerEnforcement(input: $input) {
+      clientMutationId
+    }
+  }
+`;
+
 export const UPDATE_CONSENT_MANAGER_THEME = gql`
   mutation TranscendCliUpdateConsentManagerTheme($input: UpdateConsentManagerThemeInput!) {
     updateConsentManagerTheme(input: $input) {
       clientMutationId
+    }
+  }
+`;
+
+export const FETCH_CONSENT_UI_VARIANTS = gql`
+  query TranscendCliConsentUiVariants($airgapBundleId: ID!, $first: Int!, $offset: Int!) {
+    consentUiVariants(input: { airgapBundleId: $airgapBundleId }, first: $first, offset: $offset) {
+      totalCount
+      nodes {
+        id
+        name
+        slug
+        description
+        status
+        locales
+        configuration {
+          firstLayerConfig {
+            showCloseButton
+            alphaMask
+            footer {
+              showTranscendBadge
+              showGpcDetected
+              showLocalePicker
+            }
+            links
+            buttons {
+              type
+              action
+            }
+            showHeader
+          }
+          secondLayerConfig {
+            showCloseButton
+            alphaMask
+            footer {
+              showTranscendBadge
+              showGpcDetected
+              showLocalePicker
+            }
+            links
+            buttons {
+              type
+              action
+            }
+            showBulkActions
+            closeAfterBulkAction
+            showPurposeDescriptions
+            showToggleText
+            showToggleIcon
+          }
+          defaultLocale
+        }
+        theme {
+          id
+          slug
+        }
+        userFlow
+      }
+    }
+  }
+`;
+
+export const FETCH_CONSENT_UI_THEMES = gql`
+  query TranscendCliConsentUiThemes($airgapBundleId: ID!, $first: Int!, $offset: Int!) {
+    consentUiThemes(input: { airgapBundleId: $airgapBundleId }, first: $first, offset: $offset) {
+      totalCount
+      nodes {
+        id
+        name
+        slug
+        configuration {
+          buttonThemes {
+            backgroundColor
+            backgroundHoverColor
+            textColor
+            textHoverColor
+            borderRadius
+            borderColor
+            borderHoverColor
+            linkColor
+            linkHoverColor
+            linkUnderline
+          }
+          firstLayer {
+            alwaysShowScrollbar
+            background {
+              backgroundColor
+            }
+            buttons
+            closeButton {
+              backgroundColor
+              backgroundHoverColor
+              borderRadius
+              borderColor
+              borderHoverColor
+              iconColor
+              iconHoverColor
+            }
+            container {
+              backgroundColor
+              borderRadius
+              borderColor
+            }
+            contentFlow
+            contentLayout {
+              breakpoint {
+                value
+                unit
+              }
+              maxWidths {
+                flow
+                width
+              }
+              fullWidth
+            }
+            cookieAndPrivacyPolicy {
+              linkColor
+              linkUnderline
+            }
+            poweredByTranscend {
+              linkColor
+            }
+            description {
+              textColor
+              linkColor
+              linkUnderline
+            }
+            footer {
+              backgroundColor
+              localePickerColor
+            }
+            header {
+              textColor
+              logoPosition
+              logoImageUrl
+            }
+            horizontalAlign
+            verticalAlign
+          }
+          secondLayer {
+            alwaysOnText {
+              textColor
+            }
+            alwaysShowScrollbar
+            background {
+              backgroundColor
+            }
+            bulkActionButtons
+            buttons
+            cardTitle {
+              textColor
+            }
+            caretIcon {
+              iconColor
+            }
+            closeButton {
+              backgroundColor
+              backgroundHoverColor
+              borderColor
+              borderHoverColor
+              borderRadius
+              iconColor
+              iconHoverColor
+            }
+            container {
+              backgroundColor
+              borderRadius
+              borderColor
+            }
+            cookieAndPrivacyPolicy {
+              linkColor
+              linkUnderline
+            }
+            poweredByTranscend {
+              linkColor
+            }
+            description {
+              textColor
+              linkColor
+              linkUnderline
+            }
+            footer {
+              backgroundColor
+              localePickerColor
+            }
+            header {
+              logoImageUrl
+              logoPosition
+              textColor
+            }
+            horizontalAlign
+            lockToEdges
+            maxWidth
+            modalSubtitle {
+              textColor
+            }
+            modalTitle {
+              textColor
+            }
+            purposeCard {
+              backgroundColor
+              borderRadius
+              borderColor
+            }
+            purposeDescription {
+              textColor
+              linkColor
+              linkUnderline
+            }
+            purposeListTitle {
+              textColor
+            }
+            shrinkToFullWidth
+            toggle {
+              textColor
+              iconColor
+              enabledColor
+              disabledColor
+              knobColor
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export const CREATE_CONSENT_UI_VARIANT = gql`
+  mutation TranscendCliCreateConsentUiVariant($input: CreateConsentUiVariantInput!) {
+    createConsentUiVariant(input: $input) {
+      consentUiVariant {
+        id
+      }
+    }
+  }
+`;
+
+export const UPDATE_CONSENT_UI_VARIANT = gql`
+  mutation TranscendCliUpdateConsentUiVariant($input: UpdateConsentUiVariantInput!) {
+    updateConsentUiVariant(input: $input) {
+      consentUiVariant {
+        id
+      }
+    }
+  }
+`;
+
+export const CREATE_CONSENT_UI_THEME = gql`
+  mutation TranscendCliCreateConsentUiTheme($input: CreateConsentUiThemeInput!) {
+    createConsentUiTheme(input: $input) {
+      consentUiTheme {
+        id
+        name
+      }
+    }
+  }
+`;
+
+export const UPDATE_CONSENT_UI_THEME = gql`
+  mutation TranscendCliUpdateConsentUiTheme($input: UpdateConsentUiThemeInput!) {
+    updateConsentUiTheme(input: $input) {
+      consentUiTheme {
+        id
+      }
+    }
+  }
+`;
+// ---- Deploy state and rollback ----
+
+/** Deploy status of the consent manager, aligned with BundleDeployStatus in the GraphQL schema */
+export const TranscendConsentManagerDeployState = {
+  /** Deploy completed successfully */
+  Deployed: 'DEPLOYED',
+  /** Deploy in progress */
+  DeployPending: 'DEPLOY_PENDING',
+  /** Preview deploy */
+  Preview: 'PREVIEW',
+  /** Rollback in progress */
+  RollbackPending: 'ROLLBACK_PENDING',
+  /** Deploy failed */
+  Error: 'ERROR',
+  /** Test deploy failed */
+  TestError: 'TEST_ERROR',
+} as const;
+
+/** Values of {@link TranscendConsentManagerDeployState} */
+export type TranscendConsentManagerDeployState =
+  (typeof TranscendConsentManagerDeployState)[keyof typeof TranscendConsentManagerDeployState];
+
+/** Deploy state fields of the consent manager */
+export interface TranscendConsentManagerDeployStateGql {
+  /** Current deploy state */
+  state: TranscendConsentManagerDeployState;
+  /** Error message from the last failed deploy */
+  deployError: string | null;
+  /** When the last deploy finished */
+  lastDeployedAt: string | null;
+}
+
+/** Full response from FETCH_CONSENT_MANAGER_DEPLOY_STATE */
+export interface TranscendCliFetchConsentManagerDeployStateResponse {
+  /** Consent manager wrapper */
+  consentManager: {
+    /** Consent manager object */
+    consentManager: TranscendConsentManagerDeployStateGql;
+  };
+}
+
+export const FETCH_CONSENT_MANAGER_DEPLOY_STATE = gql`
+  query TranscendCliFetchConsentManagerDeployState {
+    consentManager {
+      consentManager {
+        state
+        deployError
+        lastDeployedAt
+      }
+    }
+  }
+`;
+
+/** GraphQL field names on airgap bundle version nodes used for rollback */
+export const AIRGAP_BUNDLE_ROLLBACK_FIELDS = [
+  'cdn',
+  'sync',
+  'isTest',
+  ...getValues(AirgapModuleName),
+] as const;
+
+/** One deployed bundle version that can be rolled back to */
+export type TranscendCliAirgapBundleRollbackVersionNode = {
+  /** airgap.js version string */
+  version: string | null;
+  /** When this version was deployed */
+  createdAt: string;
+  cdn?: string | null;
+  sync?: string | null;
+  isTest?: boolean | null;
+} & Partial<Record<AirgapModuleName, string | null>>;
+
+/** Response from AIRGAP_BUNDLE_ROLLBACK_VERSIONS */
+export interface TranscendCliAirgapBundleRollbackVersionsResponse {
+  /** Version list */
+  airgapBundleVersions: {
+    /** Most recent versions first */
+    nodes: TranscendCliAirgapBundleRollbackVersionNode[];
+  };
+}
+
+export const AIRGAP_BUNDLE_ROLLBACK_VERSIONS = gql`
+  query TranscendCliAirgapBundleRollbackVersions(
+    $id: ID!
+    $first: Int!
+    $input: AirgapBundleVersionsInput!
+  ) {
+    airgapBundleVersions(id: $id, first: $first, input: $input) {
+      nodes {
+        version
+        createdAt
+        ${AIRGAP_BUNDLE_ROLLBACK_FIELDS.join('\n        ')}
+      }
+    }
+  }
+`;
+
+export const ROLLBACK_AIRGAP_BUNDLE = gql`
+  mutation TranscendCliRollbackAirgapBundle($id: ID!, $input: RollbackAirgapBundleInput!) {
+    rollbackAirgapBundle(id: $id, input: $input) {
+      success
     }
   }
 `;
