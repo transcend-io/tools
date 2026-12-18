@@ -145,13 +145,14 @@
     "@types/node": "26.6.12",
     "@types/semver": "7.7.1",
     "@types/yargs-parser": "21.0.3",
+    "@typescript/typescript6": "6.0.2",
     "date-fns": "4.4.0",
     "doctoc": "2.5.0",
     "fdir": "6.5.0",
     "publint": "0.3.21",
     "tsdown": "0.21.10",
     "tsx": "4.22.4",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.11"
   },
   "engines": {
