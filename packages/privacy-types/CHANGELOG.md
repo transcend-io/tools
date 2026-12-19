@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 7.10.0
+
+### Minor Changes
+
+- Add `DsrErrorCode.MissingRequiredFormIdentifiers` with `DSR_ERROR_MESSAGE` builder (WAL-11598).
+
 ## 6.5.0
 
 ### Minor Changes

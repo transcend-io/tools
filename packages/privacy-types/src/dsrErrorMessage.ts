@@ -108,6 +108,7 @@ export type DsrErrorMessageMap = {
   [DsrErrorCode.IdentifierValidationFailed]: (identifierNames: readonly string[]) => string;
   [DsrErrorCode.UnsupportedIdentifierName]: (name: string) => string;
   [DsrErrorCode.MissingRequiredEmail]: () => string;
+  [DsrErrorCode.MissingRequiredFormIdentifiers]: (missingNames: readonly string[]) => string;
   [DsrErrorCode.DataSiloNotInWorkflow]: (input: DataSiloNotInWorkflowMessageInput) => string;
   [DsrErrorCode.ConflictingDataSiloFilters]: () => string;
   [DsrErrorCode.TypeNotMatchingWorkflow]: (input: TypeNotMatchingWorkflowMessageInput) => string;
@@ -209,6 +210,8 @@ export const DSR_ERROR_MESSAGE = {
     `The organization does not support identifiers with name: "${name}" at time of request submission.`,
   [DsrErrorCode.MissingRequiredEmail]: () =>
     'At least one email must be provided before a request can be created when not in silent mode',
+  [DsrErrorCode.MissingRequiredFormIdentifiers]: (missingNames) =>
+    `All required identifiers must be provided. Missing: ${missingNames.join(', ')}`,
   [DsrErrorCode.DataSiloNotInWorkflow]: ({
     workflowConfigId,
     dataSiloIds,

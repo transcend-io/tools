@@ -55,6 +55,9 @@ describe('DSR_ERROR_MESSAGE', () => {
     expect(DSR_ERROR_MESSAGE[DsrErrorCode.MissingRequiredEmail]()).toBe(
       'At least one email must be provided before a request can be created when not in silent mode',
     );
+    expect(
+      DSR_ERROR_MESSAGE[DsrErrorCode.MissingRequiredFormIdentifiers](['firstName', 'lastName']),
+    ).toBe('All required identifiers must be provided. Missing: firstName, lastName');
     expect(DSR_ERROR_MESSAGE[DsrErrorCode.InvalidRequestInput]()).toBe(
       'Request input failed validation',
     );

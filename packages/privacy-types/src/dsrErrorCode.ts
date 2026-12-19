@@ -45,6 +45,8 @@ export const DsrErrorCode = {
   UnsupportedIdentifierName: 'UNSUPPORTED_IDENTIFIER_NAME',
   /** This request has no email, which is required outside silent mode. */
   MissingRequiredEmail: 'MISSING_REQUIRED_EMAIL',
+  /** This Privacy Center request omitted one or more identifiers required on the form. */
+  MissingRequiredFormIdentifiers: 'MISSING_REQUIRED_FORM_IDENTIFIERS',
   /**
    * One or more `dataSiloIds` on this request are not connected to the
    * workflow config. `dataSiloIds` may only narrow the workflow's connected set.
