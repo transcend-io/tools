@@ -85,9 +85,9 @@
       }
     },
     "node_modules/@opentelemetry/context-async-hooks": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/context-async-hooks/-/context-async-hooks-2.12.1.tgz",
-      "integrity": "sha512-1+zgZyD7QvBr0/K6+FVx5UAzdGo0shnQf8pbWUFFbj43qZPIKTtfK4xX4J3bS7AmkifiZzAEMdk8dztiEfkgmg==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/context-async-hooks/-/context-async-hooks-2.12.2.tgz",
+      "integrity": "sha512-s0EC7I033EQTJVA3j0ZWZ7vTBMSsW0DR6XTjqg8+n85nKJ2FaIfQ8kJfL/D15NiHmJrc4EXck32mb/XW75SpXw==",
       "license": "Apache-2.0",
       "engines": {
         "node": "^18.19.0 || >=20.6.0"
@@ -97,9 +97,9 @@
       }
     },
     "node_modules/@opentelemetry/core": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/core/-/core-2.12.1.tgz",
-      "integrity": "sha512-3hr6Pj0/G0oVgIGb97IVcw9BjZ6eudonKjrmQxw7JquyU/XmVbJelkmyoU0sT/OvHGkv+r1tcrwv8MbSX7aKHw==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/core/-/core-2.12.2.tgz",
+      "integrity": "sha512-4co/p65IsiwdAQznSrZ/V3/ABPp7ymix48IHhTX4ay9fPfb6wXjf5kITJ8yWYGEfclTbEkNIrS1RKR3Bk6CxQg==",
       "license": "Apache-2.0",
       "dependencies": {
         "@opentelemetry/semantic-conventions": "^1.29.0"
@@ -131,14 +131,14 @@
       }
     },
     "node_modules/@opentelemetry/exporter-zipkin": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/exporter-zipkin/-/exporter-zipkin-2.12.1.tgz",
-      "integrity": "sha512-OVYgxxuOk6Gi++PZVCUO4Nspg6ElT+pBToorq7coxLgkKRaBzQ2va/z1dOY/21tufwvP6ID5TSCxmCFW2HLkiA==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/exporter-zipkin/-/exporter-zipkin-2.12.2.tgz",
+      "integrity": "sha512-b9wy3JyGNIgGuh6YEJMusxpzFeSLIA3tgvpDorHFuHn8FOlnlEGicSrM9FH+l7VxthhU8rE4EZyztiqG9SbzcA==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/core": "2.12.1",
-        "@opentelemetry/resources": "2.12.1",
-        "@opentelemetry/sdk-trace": "2.12.1",
+        "@opentelemetry/core": "2.12.2",
+        "@opentelemetry/resources": "2.12.2",
+        "@opentelemetry/sdk-trace": "2.12.2",
         "@opentelemetry/semantic-conventions": "^1.29.0"
       },
       "engines": {
@@ -149,13 +149,13 @@
       }
     },
     "node_modules/@opentelemetry/exporter-zipkin/node_modules/@opentelemetry/sdk-trace": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-2.12.1.tgz",
-      "integrity": "sha512-vANdmCYnn+Ka/alBKxwICMl4Koa+aQBlRC9zAZy+Ig1Obbo3RZt2oiyv+8/gET5rrBBYrO3YniPcXfwZrN01rg==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-2.12.2.tgz",
+      "integrity": "sha512-ed/nVbQUNWvrcH9SqlZq+KXI/T2K9R8X12oU6KlDfTZNA5JfmnrOjOO4Ak+Ls3KR/hNYrq0IG5sG0TcUgYKZ7A==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/core": "2.12.1",
-        "@opentelemetry/resources": "2.12.1",
+        "@opentelemetry/core": "2.12.2",
+        "@opentelemetry/resources": "2.12.2",
         "@opentelemetry/semantic-conventions": "^1.29.0"
       },
       "engines": {
@@ -314,12 +314,12 @@
       }
     },
     "node_modules/@opentelemetry/resources": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/resources/-/resources-2.12.1.tgz",
-      "integrity": "sha512-IwrNcuLCvnJAnNLkXxx0Uw+rjBkVW6VGQrhd7PanNf0LavOzkTk9sDAjdqegM7p/VdxefNRrii6d+wBRJfz35g==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/resources/-/resources-2.12.2.tgz",
+      "integrity": "sha512-O9KHazb57JbkBl/Nj3KHxEo2yOe6FcUW/P4s8TR3GKVA4H021IeBW8OGqFlUJk8+x1+x72cJG9+R/aRh1WzAuA==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/core": "2.12.1",
+        "@opentelemetry/core": "2.12.2",
         "@opentelemetry/semantic-conventions": "^1.29.0"
       },
       "engines": {
@@ -443,14 +443,14 @@
       }
     },
     "node_modules/@opentelemetry/sdk-trace-base": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace-base/-/sdk-trace-base-2.12.1.tgz",
-      "integrity": "sha512-CMrcqFxTikYmYQCuHToBO4kQvWIseRk2ztzWidTd7VutIxj1rljvJZCZnFPJEGNOS7FvaSmRL21Jeuu3/wrCAQ==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace-base/-/sdk-trace-base-2.12.2.tgz",
+      "integrity": "sha512-C51e2dioNJ2+7moAjMNcRZRhHfZbjKS7e4tlSI0t5XLrO9jtm3vRKCD7U+qANA5bnbBdphN4Y3O7FEuDE7/U6g==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/core": "2.12.1",
-        "@opentelemetry/resources": "2.12.1",
-        "@opentelemetry/sdk-trace": "2.12.1",
+        "@opentelemetry/core": "2.12.2",
+        "@opentelemetry/resources": "2.12.2",
+        "@opentelemetry/sdk-trace": "2.12.2",
         "@opentelemetry/semantic-conventions": "^1.29.0"
       },
       "engines": {
@@ -461,13 +461,13 @@
       }
     },
     "node_modules/@opentelemetry/sdk-trace-base/node_modules/@opentelemetry/sdk-trace": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-2.12.1.tgz",
-      "integrity": "sha512-vANdmCYnn+Ka/alBKxwICMl4Koa+aQBlRC9zAZy+Ig1Obbo3RZt2oiyv+8/gET5rrBBYrO3YniPcXfwZrN01rg==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace/-/sdk-trace-2.12.2.tgz",
+      "integrity": "sha512-ed/nVbQUNWvrcH9SqlZq+KXI/T2K9R8X12oU6KlDfTZNA5JfmnrOjOO4Ak+Ls3KR/hNYrq0IG5sG0TcUgYKZ7A==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/core": "2.12.1",
-        "@opentelemetry/resources": "2.12.1",
+        "@opentelemetry/core": "2.12.2",
+        "@opentelemetry/resources": "2.12.2",
         "@opentelemetry/semantic-conventions": "^1.29.0"
       },
       "engines": {
@@ -478,14 +478,14 @@
       }
     },
     "node_modules/@opentelemetry/sdk-trace-node": {
-      "version": "2.12.1",
-      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace-node/-/sdk-trace-node-2.12.1.tgz",
-      "integrity": "sha512-nRe0mimXZHknAEW2PKN9VbmML+93il5okotyDIUMhgYJ0QPM999fsh7djH6HDheyAbXO/C24t/B4fOQbNap8Vw==",
+      "version": "2.12.2",
+      "resolved": "https://registry.npmjs.org/@opentelemetry/sdk-trace-node/-/sdk-trace-node-2.12.2.tgz",
+      "integrity": "sha512-onzM9qYpR1VcDTpDLZGNFoWL4P8P5/G12jNMkwh0oc5pQ5PB1/TwYTFtp1byDIwz9DNOdsQaFiRSfjZAlWYnUw==",
       "license": "Apache-2.0",
       "dependencies": {
-        "@opentelemetry/context-async-hooks": "2.12.1",
-        "@opentelemetry/core": "2.12.1",
-        "@opentelemetry/sdk-trace-base": "2.12.1"
+        "@opentelemetry/context-async-hooks": "2.12.2",
+        "@opentelemetry/core": "2.12.2",
+        "@opentelemetry/sdk-trace-base": "2.12.2"
       },
       "engines": {
         "node": "^18.19.0 || >=20.6.0"
@@ -645,9 +645,9 @@
       "license": "MIT"
     },
     "node_modules/@types/node": {
-      "version": "26.6.6",
-      "resolved": "https://registry.npmjs.org/@types/node/-/node-26.6.6.tgz",
-      "integrity": "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==",
+      "version": "26.6.12",
+      "resolved": "https://registry.npmjs.org/@types/node/-/node-26.6.12.tgz",
+      "integrity": "sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==",
       "license": "MIT",
       "dependencies": {
         "undici-types": "~8.9.0"
@@ -734,9 +734,9 @@
       "license": "MIT"
     },
     "node_modules/cross-spawn": {
-      "version": "7.0.6",
-      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.0.6.tgz",
-      "integrity": "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==",
+      "version": "7.1.2",
+      "resolved": "https://registry.npmjs.org/cross-spawn/-/cross-spawn-7.1.2.tgz",
+      "integrity": "sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==",
       "license": "MIT",
       "dependencies": {
         "path-key": "^3.1.0",
@@ -771,9 +771,9 @@
       "license": "MIT"
     },
     "node_modules/es-module-lexer": {
-      "version": "3.0.5",
-      "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-3.0.5.tgz",
-      "integrity": "sha512-RNq2lKJw53c7z9QRHeiKeA6Ez0oikOqiBGdmxQhKDxEiOX1g5QJR4IoFVwicn8uCZcRWNrXC3NZaJihgK7aEbg==",
+      "version": "3.0.6",
+      "resolved": "https://registry.npmjs.org/es-module-lexer/-/es-module-lexer-3.0.6.tgz",
+      "integrity": "sha512-dxejjGGOnn4W1HOwgTTXHJS6aFcjtxe78wgC5RqzukY/OtlU7xkXmWN0EwNfYvMO1obVaWVrghLsyqm8ego/qw==",
       "license": "MIT"
     },
     "node_modules/escalade": {
@@ -857,9 +857,9 @@
       }
     },
     "node_modules/import-in-the-middle": {
-      "version": "3.6.0",
-      "resolved": "https://registry.npmjs.org/import-in-the-middle/-/import-in-the-middle-3.6.0.tgz",
-      "integrity": "sha512-xRU7hI24S2FhucXtuZXn8EpcOjfVP6iiEQyR0USayPeaOroEmSsNlqnl95866iRdRtkHrd6Q/Z4D14R60au0+A==",
+      "version": "3.7.2",
+      "resolved": "https://registry.npmjs.org/import-in-the-middle/-/import-in-the-middle-3.7.2.tgz",
+      "integrity": "sha512-tBo4Mp1GpNam7jDZqMTKPW0ahC5EtlitIRU5O6Bfbk+GXC7ac6cwlQu2j/f7cevrXEisZQ+VlPMsDtvVJd4xoQ==",
       "license": "Apache-2.0",
       "dependencies": {
         "cjs-module-lexer": "^2.2.0",
@@ -907,9 +907,9 @@
       "license": "ISC"
     },
     "node_modules/js-yaml": {
-      "version": "4.3.2",
-      "resolved": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz",
-      "integrity": "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==",
+      "version": "4.3.3",
+      "resolved": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.3.tgz",
+      "integrity": "sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==",
       "funding": [
         {
           "type": "github",
