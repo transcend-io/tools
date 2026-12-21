@@ -1,7 +1,16 @@
 import { ScopeName, TRANSCEND_SCOPES, type ScopeDefinition } from '@transcend-io/privacy-types';
 import { keyBy } from 'lodash-es';
 
-export { description, version } from '../package.json';
+import { description as packageDescription, version as packageVersion } from '../package.json';
+
+// Re-declared rather than re-exported: on TypeScript 7.0, `tsgo` emits no
+// declarations for JSON modules, so a declaration that points at
+// `package.json` breaks the `dts` build.
+/** Description of the CLI package */
+export const description: string = packageDescription;
+/** Version of the CLI package */
+export const version: string = packageVersion;
+
 /**
  * The name of the main binary for the CLI
  */

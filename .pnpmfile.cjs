@@ -4,13 +4,7 @@
 // as a regular dependency instead.
 const TYPESCRIPT_API = 'npm:@typescript/typescript6@6.0.2';
 
-const TYPESCRIPT_API_CONSUMERS = new Set([
-  '@pulumi/pulumi',
-  'cosmiconfig',
-  // TODO: https://linear.app/transcend/issue/LAK-66402 - Drop these two once tsdown supports TypeScript 7.
-  'rolldown-plugin-dts',
-  'tsdown',
-]);
+const TYPESCRIPT_API_CONSUMERS = new Set(['@pulumi/pulumi', 'cosmiconfig']);
 
 function readPackage(pkg) {
   if (!TYPESCRIPT_API_CONSUMERS.has(pkg.name)) {
