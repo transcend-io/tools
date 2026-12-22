@@ -1,6 +1,0 @@
-{
-  "name": "rails-hook-probe-pre-tool",
-  "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreTool fires before each tool call.",
-  "version": "0.1.0",
-  "hooks": "./hooks/hooks.json"
-}
