@@ -1,7 +1,7 @@
 import {
-  AUDIT_TRAIL_PRODUCT_SCOPE_ID_BY_GRAPHQL_SCOPE,
   AuditEventCode,
-  type AuditTrailProductScopeId,
+  AuditTrailProductScopeId,
+  auditTrailProductScopeIdToGraphQL,
   type AuditTrailProductScopeIdGraphQL,
 } from '@transcend-io/privacy-types';
 
@@ -21,15 +21,15 @@ export const DEFAULT_AUDIT_WINDOW_DAYS = 30;
 
 /**
  * GraphQL product scope value for each slug ID. GraphQL names cannot contain
- * hyphens, so callers send this inverted map instead of the slug.
+ * hyphens, so callers send this derived map instead of the slug.
  */
 export const AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG: Record<
   AuditTrailProductScopeId,
   AuditTrailProductScopeIdGraphQL
 > = Object.fromEntries(
-  Object.entries(AUDIT_TRAIL_PRODUCT_SCOPE_ID_BY_GRAPHQL_SCOPE).map(([graphqlValue, slug]) => [
+  Object.values(AuditTrailProductScopeId).map((slug) => [
     slug,
-    graphqlValue,
+    auditTrailProductScopeIdToGraphQL(slug),
   ]),
 ) as Record<AuditTrailProductScopeId, AuditTrailProductScopeIdGraphQL>;
 

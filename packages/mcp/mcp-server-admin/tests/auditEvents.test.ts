@@ -1,7 +1,7 @@
 import {
   AuditEventCode,
   AuditTrailProductScopeId,
-  AuditTrailProductScopeIdGraphQL,
+  auditTrailProductScopeIdToGraphQL,
 } from '@transcend-io/privacy-types';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -240,7 +240,9 @@ describe('admin_list_audit_events', () => {
     };
     expect(call.first).toBe(10);
     expect(call.after).toBe('cursor-0');
-    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeIdGraphQL.DataInventory]);
+    expect(call.filterBy.productScopes).toEqual([
+      auditTrailProductScopeIdToGraphQL(AuditTrailProductScopeId.DataInventory),
+    ]);
     expect(call.filterBy.codes).toEqual([AuditEventCode.DataSilo]);
 
     const url = new URL(result.dashboardUrl);

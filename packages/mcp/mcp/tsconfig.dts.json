@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Declaration build only. This package bundles the types of its workspace
+  // devDependencies, and with the `@transcend-io/source` condition they resolve
+  // to source files that `tsgo` does not emit, so resolve their built `dist`
+  // declarations instead.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "customConditions": []
+  }
+}
