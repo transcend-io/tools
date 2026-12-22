@@ -52,6 +52,8 @@ const EXPECTED_TOOL_NAMES = [
   'consent_write_sites',
   'consent_write_consent_manager',
   'consent_write_purposes',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 describe('Consent Tools', () => {

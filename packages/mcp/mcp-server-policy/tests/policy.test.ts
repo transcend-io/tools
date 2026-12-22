@@ -27,6 +27,8 @@ const EXPECTED_TOOL_NAMES = [
   'policy_list_bundles',
   'policy_publish',
   'policy_set_live',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 const STARTER_FILES = POLICY_TEMPLATES.starter.files;
@@ -58,9 +60,9 @@ describe('Policy MCP tools', () => {
     vi.clearAllMocks();
   });
 
-  it('registers exactly 4 tools with expected names', () => {
+  it('registers exactly 6 tools with expected names', () => {
     const tools = getPolicyTools(clients);
-    expect(tools).toHaveLength(4);
+    expect(tools).toHaveLength(6);
     expect(tools.map((tool) => tool.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

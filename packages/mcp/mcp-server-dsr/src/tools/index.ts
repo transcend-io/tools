@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createDsrAnalyzeTool } from './dsr_analyze.js';
 import { createDsrCancelTool } from './dsr_cancel.js';
@@ -16,6 +24,10 @@ import { createDsrWriteActionsTool } from './dsr_write_actions.js';
 import { createDsrWriteEnrichersTool } from './dsr_write_enrichers.js';
 
 export function getDSRTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createDsrSubmitTool(clients),
     createDsrPollStatusTool(clients),
@@ -31,5 +43,9 @@ export function getDSRTools(clients: ToolClients): ToolDefinition[] {
     createDsrWriteEnrichersTool(clients),
     createDsrListActionsTool(clients),
     createDsrWriteActionsTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      defaultProduct: AuditTrailProductScopeId.DsrWorkflows,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps),
   ];
 }

@@ -40,7 +40,7 @@ OAuth stdio is the recommended path for MCP clients (Cursor, Claude Desktop). Re
 
 At startup the server verifies client ID, secret, and redirect URI. On first tool call the server opens a browser for login. With `TRANSCEND_MCP_EXPERIMENTAL=1`, your MCP client asks you to sign in first; the browser opens only after you accept. The login is saved and reused after a restart; see [Saved login](../README.md#saved-login).
 
-**OAuth scopes:** `ViewConsentManager`, `ViewAssignedConsentManager`, `ManageConsentManager`, `ManageAssignedConsentManager`, `ViewDataFlow`, `ManageDataFlow`, `ManageConsentManagerDeveloperSettings`, `ViewPreferenceStoreSettings`, `ManagePreferenceStoreSettings`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
+**OAuth scopes:** `ViewConsentManager`, `ViewAssignedConsentManager`, `ManageConsentManager`, `ManageAssignedConsentManager`, `ViewDataFlow`, `ManageDataFlow`, `ManageConsentManagerDeveloperSettings`, `ViewPreferenceStoreSettings`, `ManagePreferenceStoreSettings`, `ViewAuditEvents`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
 
 Full setup, troubleshooting, and multi-server guidance: [MCP root README](../README.md#oauth-client-setup).
 
@@ -125,6 +125,8 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `consent_write_sites` - Create or update consent sites by host (like the `consent-sites` section of `transcend.yml`)
 - `consent_write_consent_manager` — Create or update consent manager settings, experiences, UI variants and themes (the `consent-manager` section of `transcend.yml`)
 - `consent_write_purposes` — Create or update consent purposes and their preference topics (the `purposes` section of `transcend.yml`)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to consent events on this server)
+- `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 Analytics tools require the **ViewConsentManager** scope (included in this server's OAuth scopes). See [Consent Analytics Using GraphQL API](https://docs.transcend.io/docs/articles/consent-management/configuration/consent-stats-with-gql-api). `consent_list_roc_records` requires the **ViewManagedConsentDatabaseAdminApi** scope. `consent_list_sites` requires **ViewConsentManager** and `consent_write_sites` requires **ManageConsentManager**.
 

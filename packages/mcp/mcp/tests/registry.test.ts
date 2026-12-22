@@ -51,7 +51,11 @@ const allTools = [
 
 describe('ToolRegistry', () => {
   it('has no duplicate tool names across domains', () => {
-    const names = allTools.map((t) => t.name);
+    // Audit event tools are defined in every domain server by design; the
+    // registry dedupes them to the Admin variant (see the dedupe test below).
+    const names = allTools
+      .map((t) => t.name)
+      .filter((n) => n !== 'admin_list_audit_events' && n !== 'admin_get_audit_transaction');
     const unique = new Set(names);
     const duplicates = names.filter((n, i) => names.indexOf(n) !== i);
     expect(duplicates, `Duplicate tool names found: ${duplicates.join(', ')}`).toEqual([]);
@@ -61,10 +65,15 @@ describe('ToolRegistry', () => {
   // A `cursor` param is only honest where the underlying API threads it through to a real
   // endCursor. Everywhere else it was silently dropped, so callers paged forever on page one.
   it('only exposes cursor on the tools whose API actually pages by cursor', () => {
-    const withCursor = allTools
-      .filter((tool) => 'cursor' in (tool.zodSchema as { shape: Record<string, unknown> }).shape)
-      .map((tool) => tool.name)
-      .sort();
+    const withCursor = [
+      ...new Set(
+        allTools
+          .filter(
+            (tool) => 'cursor' in (tool.zodSchema as { shape: Record<string, unknown> }).shape,
+          )
+          .map((tool) => tool.name),
+      ),
+    ].sort();
 
     expect(withCursor).toEqual(['admin_list_audit_events', 'dsr_list', 'preferences_query']);
   });
@@ -91,6 +100,34 @@ describe('ToolRegistry', () => {
     const hidden = registry.getAllTools().filter((tool) => !isVisibleToModel(tool)).length;
     const gated = registry.getAllTools().filter((tool) => tool.confirmation).length;
     expect(registry.getToolList()).toHaveLength(expectedRegistered - gated - hidden);
+  });
+
+  it('registers audit event tools exactly once, as the admin no-default variant', () => {
+    const rest = new TranscendRestClient(TEST_AUTH, 'http://localhost:0');
+    const graphql = new TranscendGraphQLClient(TEST_AUTH, 'http://localhost:0');
+    const registry = new ToolRegistry({
+      rest,
+      graphql,
+      dashboardUrl: 'https://app.transcend.io',
+      transcendApiUrl: 'http://localhost:0',
+      auth: TEST_AUTH,
+    });
+
+    const auditTools = registry
+      .getAllTools()
+      .filter(
+        (tool) =>
+          tool.name === 'admin_list_audit_events' || tool.name === 'admin_get_audit_transaction',
+      );
+    expect(auditTools.map((tool) => tool.name).sort()).toEqual([
+      'admin_get_audit_transaction',
+      'admin_list_audit_events',
+    ]);
+    // The Admin variant carries no product-default sentence; every other
+    // server's copy does. Its absence proves the Admin tool won dedupe.
+    expect(registry.getTool('admin_list_audit_events')!.description).not.toContain(
+      'Pass product to search other products',
+    );
   });
 
   it('getToolList returns well-formed tool descriptors', () => {

@@ -40,7 +40,7 @@ OAuth stdio is the recommended path for MCP clients (Cursor, Claude Desktop). Re
 
 At startup the server verifies client ID, secret, and redirect URI. On first tool call the server opens a browser for login. With `TRANSCEND_MCP_EXPERIMENTAL=1`, your MCP client asks you to sign in first; the browser opens only after you accept. The login is saved and reused after a restart; see [Saved login](../README.md#saved-login).
 
-**OAuth scopes:** `ViewManagedConsentDatabaseAdminApi`, `ManageStoredPreferences`, `ViewConsentManager`, `ManageConsentManagerDeveloperSettings`, `ViewPreferenceStoreSettings`, `ManagePreferenceStoreSettings`, `ViewDataSubjectRequestSettings`, `ViewDataMap`, `ManageWorkflows`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts). Existing OAuth clients created before `ViewConsentManager` was added must re-grant that scope (re-auth / update the client).
+**OAuth scopes:** `ViewManagedConsentDatabaseAdminApi`, `ManageStoredPreferences`, `ViewConsentManager`, `ManageConsentManagerDeveloperSettings`, `ViewPreferenceStoreSettings`, `ManagePreferenceStoreSettings`, `ViewDataSubjectRequestSettings`, `ViewDataMap`, `ManageWorkflows`, `ViewAuditEvents`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts). Existing OAuth clients created before `ViewConsentManager` was added must re-grant that scope (re-auth / update the client).
 
 Full setup, troubleshooting, and multi-server guidance: [MCP root README](../README.md#oauth-client-setup).
 
@@ -116,6 +116,8 @@ Call `preferences_list_partitions` first to discover valid Preference Store part
 - `preferences_write_option_values` — Create or update preference option values by slug
 - `preferences_list_workflow_configs` — List preference workflow configs (`preference-workflow-configs`)
 - `preferences_write_workflow_configs` — Create or update preference workflow configs by name
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to preferences events on this server)
+- `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages
 

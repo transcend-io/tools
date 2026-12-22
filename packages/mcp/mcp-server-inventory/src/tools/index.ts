@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createInventoryAnalyzeTool } from './inventory_analyze.js';
 import { createInventoryGetDataSiloTool } from './inventory_get_data_silo.js';
@@ -26,6 +34,10 @@ import { createInventoryWriteProcessingPurposeTool } from './inventory_write_pro
 import { createInventoryWriteVendorTool } from './inventory_write_vendor.js';
 
 export function getInventoryTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createInventoryListDataSilosTool(clients),
     createInventoryGetDataSiloTool(clients),
@@ -51,5 +63,9 @@ export function getInventoryTools(clients: ToolClients): ToolDefinition[] {
     createInventoryListCustomFieldsTool(clients),
     createInventoryWriteCustomFieldsTool(clients),
     createInventoryAnalyzeTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      defaultProduct: AuditTrailProductScopeId.DataInventory,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps),
   ];
 }

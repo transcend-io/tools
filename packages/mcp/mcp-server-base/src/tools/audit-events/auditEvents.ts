@@ -5,7 +5,7 @@ import {
   type AuditTrailProductScopeIdGraphQL,
 } from '@transcend-io/privacy-types';
 
-import type { AuditEventNode } from '../graphql.js';
+import type { AuditEventNode } from './types.js';
 
 /** Per-value character cap for diff values in list mode. */
 export const LIST_PER_VALUE_CAP_CHARS = 500;

@@ -15,6 +15,12 @@ describe('MCP server OAuth scopes', () => {
     }
   });
 
+  it('grants ViewAuditEvents to every server', () => {
+    for (const server of Object.values(TranscendMcpServer)) {
+      expect(MCP_SERVER_OAUTH_SCOPES[server]).toContain(ScopeName.ViewAuditEvents);
+    }
+  });
+
   it('grants the DSR server request approval so dsr_cancel sees unassigned requests', () => {
     expect(MCP_SERVER_OAUTH_SCOPES[TranscendMcpServer.Dsr]).toContain(ScopeName.RequestApproval);
   });

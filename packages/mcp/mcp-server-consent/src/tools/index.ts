@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createConsentBulkTriageTool } from './consent_bulk_triage.js';
 import { createConsentDeleteCookiesTool } from './consent_delete_cookies.js';
@@ -25,6 +33,10 @@ import { createConsentWriteSitesTool } from './consent_write_sites.js';
 import { createConsentCookieTriageAppTool } from './cookie_triage_app.js';
 
 export function getConsentTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createConsentGetPreferencesTool(clients),
     createConsentListPurposesTool(clients),
@@ -49,5 +61,9 @@ export function getConsentTools(clients: ToolClients): ToolDefinition[] {
     createConsentWriteSitesTool(clients),
     createConsentWriteConsentManagerTool(clients),
     createConsentWritePurposesTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      defaultProduct: AuditTrailProductScopeId.Consent,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps),
   ];
 }

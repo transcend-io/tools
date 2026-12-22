@@ -36,6 +36,12 @@ describe('UMBRELLA_OAUTH_SCOPES', () => {
 });
 
 describe('MCP_SERVER_OAUTH_SCOPES', () => {
+  it('grants ViewAuditEvents to every server', () => {
+    for (const server of Object.values(TranscendMcpServer)) {
+      expect(MCP_SERVER_OAUTH_SCOPES[server]).toContain(ScopeName.ViewAuditEvents);
+    }
+  });
+
   it('returns non-empty scopes for every server', () => {
     for (const server of Object.values(TranscendMcpServer)) {
       expect(getMcpServerOAuthScopes(server).length).toBeGreaterThan(0);

@@ -57,6 +57,19 @@ export interface UmbrellaToolClients extends PolicyToolClients {
  */
 const EMBEDDED_GATE: ConfirmationGate = { policy: ConfirmationPolicy.Refuse };
 
+/**
+ * Audit event tools ship in every domain server (each product-defaulted to
+ * its own product), but the umbrella server must expose them exactly once,
+ * as the Admin server's no-default variant. Other modules' copies are
+ * skipped at registration instead of relying on first-wins duplicate
+ * handling, which would keep whichever product-defaulted copy registered
+ * first.
+ */
+const AUDIT_EVENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
+]);
+
 export class ToolRegistry {
   private tools: Map<string, ToolDefinition> = new Map();
   private jsonSchemaCache: Map<string, Record<string, unknown>> = new Map();
@@ -74,7 +87,7 @@ export class ToolRegistry {
   private registerAllTools(allowlist: McpServerAllowlist): void {
     const maybeRegister = (entry: McpAllowlistEntry, tools: ToolDefinition[]): void => {
       if (!allowlist.has(entry)) return;
-      this.registerToolsFromModule(tools);
+      this.registerToolsFromModule(tools, entry);
     };
 
     const docs = MCP_ALLOWLIST_DOCS;
@@ -93,9 +106,12 @@ export class ToolRegistry {
     maybeRegister(TranscendMcpServer.Config, getConfigTools(this.clients));
   }
 
-  private registerToolsFromModule(tools: ToolDefinition[]): void {
+  private registerToolsFromModule(tools: ToolDefinition[], entry: McpAllowlistEntry): void {
     for (const tool of tools) {
       if (!shouldRegisterTool(tool)) {
+        continue;
+      }
+      if (entry !== TranscendMcpServer.Admin && AUDIT_EVENT_TOOL_NAMES.has(tool.name)) {
         continue;
       }
       if (this.tools.has(tool.name)) {

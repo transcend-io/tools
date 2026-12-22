@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createDiscoveryClassifyTextTool } from './discovery_classify_text.js';
 import { createDiscoveryListPluginsTool } from './discovery_list_plugins.js';
@@ -8,6 +16,10 @@ import { createDiscoveryNerExtractTool } from './discovery_ner_extract.js';
 import { createDiscoveryWriteResultsTool } from './discovery_write_results.js';
 
 export function getDiscoveryTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createDiscoveryClassifyTextTool(clients),
     createDiscoveryNerExtractTool(clients),
@@ -15,5 +27,9 @@ export function getDiscoveryTools(clients: ToolClients): ToolDefinition[] {
     createDiscoveryListPluginsTool(clients),
     createDiscoveryListResultsTool(clients),
     createDiscoveryWriteResultsTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      defaultProduct: AuditTrailProductScopeId.DataInventory,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps),
   ];
 }

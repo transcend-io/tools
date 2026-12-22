@@ -1,13 +1,13 @@
-import { defineTool, z, type ToolClients } from '@transcend-io/mcp-server-base';
+import { z } from 'zod';
 
-import type { AuditEventFiltersInput } from '../__generated__/graphql.js';
-import type { AdminMixin } from '../graphql.js';
+import { defineTool } from '../types.js';
 import {
   buildAuditTrailDashboardUrl,
   GET_PER_VALUE_CAP_CHARS,
   MAX_AUDIT_RESPONSE_CHARS,
   shapeAuditTransactionEvent,
-} from '../helpers/auditEvents.js';
+} from './auditEvents.js';
+import type { AuditEventsToolDeps } from './types.js';
 
 export const GetAuditTransactionSchema = z.object({
   transactionUuid: z
@@ -18,22 +18,7 @@ export const GetAuditTransactionSchema = z.object({
 
 export type GetAuditTransactionInput = z.infer<typeof GetAuditTransactionSchema>;
 
-/**
- * `AuditEventFiltersInput` plus the `transactionUuids` field from the
- * committed `schema.graphql` snapshot. Live staging does not expose the
- * field yet, and the schema-drift check regenerates types from the live
- * schema; a plain `{ transactionUuids }` literal then has no properties
- * in common with the generated input type and fails that typecheck.
- * Intersecting locally keeps both schema versions typechecking. Drop
- * the intersection once staging carries `transactionUuids`.
- */
-type TransactionUuidFilter = AuditEventFiltersInput & {
-  /** Transaction UUIDs to fetch, sent as the `transactionUuids` filter */
-  transactionUuids: string[];
-};
-
-export function createAdminGetAuditTransactionTool(clients: ToolClients) {
-  const graphql = clients.graphql as AdminMixin;
+export function createGetAuditTransactionTool(deps: AuditEventsToolDeps) {
   return defineTool({
     name: 'admin_get_audit_transaction',
     description:
@@ -51,12 +36,12 @@ export function createAdminGetAuditTransactionTool(clients: ToolClients) {
     requireSombra: false,
     zodSchema: GetAuditTransactionSchema,
     handler: async ({ transactionUuid }) => {
-      const filterBy: TransactionUuidFilter = { transactionUuids: [transactionUuid] };
+      const filterBy: Record<string, unknown> = { transactionUuids: [transactionUuid] };
       const dashboardUrl = buildAuditTrailDashboardUrl({
-        dashboardUrl: clients.dashboardUrl,
+        dashboardUrl: deps.dashboardUrl,
         filterBy,
       });
-      const result = await graphql.listAuditEvents({
+      const result = await deps.listAuditEvents({
         first: 100,
         filterBy,
       });

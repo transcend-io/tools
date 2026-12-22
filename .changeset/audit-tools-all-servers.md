@@ -1,0 +1,19 @@
+---
+"@transcend-io/mcp-server-base": minor
+"@transcend-io/sdk": minor
+"@transcend-io/mcp": minor
+"@transcend-io/mcp-server-admin": minor
+"@transcend-io/mcp-server-assessment": minor
+"@transcend-io/mcp-server-config": minor
+"@transcend-io/mcp-server-consent": minor
+"@transcend-io/mcp-server-custom-functions": minor
+"@transcend-io/mcp-server-discovery": minor
+"@transcend-io/mcp-server-dsr": minor
+"@transcend-io/mcp-server-inventory": minor
+"@transcend-io/mcp-server-policy": minor
+"@transcend-io/mcp-server-preferences": minor
+"@transcend-io/mcp-server-privacy-center": minor
+"@transcend-io/mcp-server-workflows": minor
+---
+
+Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server, product-defaulted to that server's product. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools with no product default. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope.
