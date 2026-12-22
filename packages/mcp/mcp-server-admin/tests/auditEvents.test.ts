@@ -247,7 +247,11 @@ describe('admin_list_audit_events', () => {
     expect(`${url.origin}${url.pathname}`).toBe('https://app.transcend.io/admin/audit-trail');
     expect(url.searchParams.get('product')).toBe(AuditTrailProductScopeId.DataInventory);
     const filters = JSON.parse(url.searchParams.get('filters')!) as Record<string, unknown>;
-    expect(filters).toEqual(call.filterBy);
+    // `productScopes` stays out of the dashboard filters: the dashboard
+    // scopes from `?product=` and spreads `filters` into GraphQL `filterBy`.
+    expect(filters).not.toHaveProperty('productScopes');
+    const { productScopes: _productScopes, ...expectedFilters } = call.filterBy;
+    expect(filters).toEqual(expectedFilters);
   });
 
   it('omits the product param for all and only counts total when asked', async () => {

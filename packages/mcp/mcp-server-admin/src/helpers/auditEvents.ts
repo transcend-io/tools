@@ -456,7 +456,13 @@ export function buildAuditTrailDashboardUrl(options: {
   if (options.product && options.product !== 'all') {
     params.set('product', options.product);
   }
-  params.set('filters', JSON.stringify(options.filterBy));
+  // The dashboard scopes the page from `?product=` and spreads `filters`
+  // straight into GraphQL `filterBy`. `productScopes` in `filters` would
+  // error on backends without that filter and leave a sticky invisible
+  // filter (no pill to clear it) on backends that have it.
+  const dashboardFilters = { ...options.filterBy };
+  delete dashboardFilters.productScopes;
+  params.set('filters', JSON.stringify(dashboardFilters));
   return `${base}/admin/audit-trail?${params.toString()}`;
 }
 
