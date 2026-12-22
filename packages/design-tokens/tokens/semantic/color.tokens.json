@@ -370,6 +370,16 @@
         "$description": "Light danger tint — danger label or badge background with slightly more emphasis"
       }
     },
+    "diff": {
+      "added": {
+        "$value": "{palette.green.50}",
+        "$description": "Added or inserted content in a diff — pair with text.default"
+      },
+      "removed": {
+        "$value": "{palette.red.50}",
+        "$description": "Removed or deleted content in a diff — pair with text.default"
+      }
+    },
     "overlay": {
       "subtle": {
         "$value": "{palette.opacity.sm}",
