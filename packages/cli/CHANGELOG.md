@@ -1,5 +1,13 @@
 # @transcend-io/cli
 
+## 13.13.1
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [b4c3faf]
+  - @transcend-io/custom-function-types@0.2.1
+
 ## 13.13.0
 
 ### Minor Changes

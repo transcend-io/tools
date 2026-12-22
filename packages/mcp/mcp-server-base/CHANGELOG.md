@@ -1,5 +1,11 @@
 # @transcend-io/mcp-server-base
 
+## 5.0.3
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+
 ## 5.0.2
 
 ### Patch Changes
