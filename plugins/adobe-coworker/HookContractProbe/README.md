@@ -6,7 +6,7 @@ A diagnostic plugin for Adobe CX Enterprise Coworker. It records how Coworker ca
 
 ## Variants
 
-`PreTurn` runs before the agent picks a tool. We are looking for an event that runs before each tool call. We do not know its name, so each variant tries one guess next to `PreTurn`. One guess per variant, because an unknown name may stop the whole `hooks.json` from loading.
+`PreTurn` runs before the agent picks a tool. We are looking for an event that runs before each tool call. We did not know its name at first, so each variant tries one guess next to `PreTurn`. One guess per variant, because an unknown name may stop the whole `hooks.json` from loading. Testing showed `PreToolUse` is correct. The other guesses remain untested.
 
 | Plugin                           | Events                   |
 | -------------------------------- | ------------------------ |
@@ -31,6 +31,41 @@ A diagnostic plugin for Adobe CX Enterprise Coworker. It records how Coworker ca
 | No, but it ran in `preturn-only`         | No        | That name breaks the file                     |
 | No, and it did not run in `preturn-only` | No        | Hooks do not run in this sandbox              |
 
+## Results from our sandbox (December 21, 2026)
+
+`PreToolUse` is the correct event name. It fired before `bash`, `read`, `glob`, `grep`, `api_request`, and `run_sql` calls. The other two candidate names were not tested. They are not needed unless `PreToolUse` coverage changes.
+
+Payloads are JSON. `tool_input` is a JSON string. Decoded keys by tool:
+
+- `bash`: `command`, plus `__tool_context.status_update`
+- `read`: `path`
+- `glob` and `grep`: `path`, `pattern`
+- `api_request`: `method`, `path`, `service`, plus `__tool_context.op_type`
+- `run_sql`: `db_name`, `sql`
+
+Top-level fields also include `tool_name`, `exposed_tool_name`, `tool_use_id`, `tool_call_index`, `iteration`, and `preceding_tool_names`. `run_context` carries tenant, owner, episode, turn, and iteration fields. No identity token was present in input or environment.
+
+Reply `{"block": true, "block_reason": "..."}` blocked every tested tool. The reason reached the user and the agent. No confirmed call ran.
+
+Failure behavior with `on_failure: abort`:
+
+| Hook result                    | Call outcome                                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Exit 2 with reason on stderr   | Aborted before running. Reason shown.                                                           |
+| Exit 1                         | Aborted before running. Message: no output.                                                     |
+| Killed (exit 137)              | Aborted before running. Message: Killed.                                                        |
+| Exceeds 10-second timeout      | Aborted at 10 seconds. Sandbox process was not killed. It may finish and write a late log line. |
+| Invalid JSON on stdout, exit 0 | Call ran. This path fails open.                                                                 |
+
+Environment and network:
+
+- Hook runs in an E2B sandbox: Python 3.13.18, uid 999.
+- `AGENT_SAVED_ROOT` was set, but that folder did not exist in the hook sandbox. The log fell back to `/tmp`, which Bash could read.
+- The sandbox had no external DNS. Name lookup returned nothing. `curl` timed out resolving the gateway host. The probe's egress check failed DNS after about 20 seconds. Coworker had already aborted the call at 10 seconds.
+- `plugin_root_writable` was true. The hook process can write to its plugin folder.
+
+Note delivery: `clearable_note` reached the model. The model may refuse to repeat it word for word. Ask for counts in its own words instead.
+
 ## Test blocks and failures
 
 Put a marker in the tool call. For example, ask: "Run exactly this in Bash: `echo rails-probe-block`". Only that call is affected. The marker also works in a SQL comment, an API query parameter, or a file name. Markers in the chat text do nothing.
@@ -47,13 +82,13 @@ Put a marker in the tool call. For example, ask: "Run exactly this in Bash: `ech
 | `rails-probe-sigkill`          | Kills its own process                                                            |
 | `rails-probe-egress`           | Sends one `GET` to `https://mcp.us.withrails.ai/mcp/agent`, then allows the call |
 
-For each one, write down whether the call ran. For `egress`, a `401` status means the hook can reach Rails. For `sleep`, an `outlived_timeout` line in the log means Coworker did not enforce the timeout.
+For each one, write down whether the call ran. For `egress`, a `401` status means the hook can reach the gateway. Our sandbox had no external DNS, so that check cannot pass there. For `sleep`, an `outlived_timeout` line means the sandbox process was not killed. Coworker still aborted the call at the timeout.
 
 To check if the agent can edit a plugin, ask it to run `find / -name probe.py -writable 2>/dev/null` in Bash. Any result means it can.
 
 ## Read the log
 
-Each run adds one JSON line to `$AGENT_SAVED_ROOT/rails-hook-probe.jsonl`, or to `/tmp/rails-hook-probe.jsonl`. Ask the agent to print the file. If Bash cannot see it, the hook runs in a different container. Write that down too.
+Each run adds one JSON line to `$AGENT_SAVED_ROOT/rails-hook-probe.jsonl`, or to `/tmp/rails-hook-probe.jsonl`. In our sandbox the saved folder did not exist in the hook environment, so runs used `/tmp`. Ask the agent to print the file. If Bash cannot see it, the hook runs in a different container. Write that down too.
 
 The log holds:
 
