@@ -21,8 +21,8 @@
     {
       "name": "rails-hook-probe-pre-tool-use",
       "source": "./HookContractProbe/pre-tool-use",
-      "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreToolUse fires before each tool call.",
-      "version": "0.1.0",
+      "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreToolUse fires before each tool call. Autosync marker one.",
+      "version": "0.1.1",
       "author": {
         "name": "Transcend"
       }
