@@ -213,41 +213,35 @@ export const AuditTrailProductScopeId = {
 export type AuditTrailProductScopeId =
   (typeof AuditTrailProductScopeId)[keyof typeof AuditTrailProductScopeId];
 
-/**
- * GraphQL enum for audit trail product scopes. Slug IDs contain dashes,
- * which GraphQL enum values cannot contain, so callers map these to slugs.
- */
-export const AuditTrailProductScopeIdGraphQL = {
-  DataInventory: 'DATA_INVENTORY',
-  Consent: 'CONSENT',
-  Preferences: 'PREFERENCES',
-  DsrWorkflows: 'DSR_WORKFLOWS',
-  PrivacyCenter: 'PRIVACY_CENTER',
-  Assessments: 'ASSESSMENTS',
-  Sombra: 'SOMBRA',
-  DeveloperTools: 'DEVELOPER_TOOLS',
-  Administration: 'ADMINISTRATION',
-} as const;
+/** GraphQL enum member for a product scope slug: upper case, with dashes as underscores. */
+type AuditTrailProductScopeGraphQLValue<Scope extends string> =
+  Scope extends `${infer Head}-${infer Tail}`
+    ? `${Uppercase<Head>}_${AuditTrailProductScopeGraphQLValue<Tail>}`
+    : Uppercase<Scope>;
 
 /**
- * GraphQL enum for audit trail product scopes. Slug IDs contain dashes,
- * which GraphQL enum values cannot contain, so callers map these to slugs.
+ * GraphQL enum members for audit trail product scopes, derived from the slug
+ * IDs above. Slug IDs contain dashes, which GraphQL enum values cannot contain.
  */
 export type AuditTrailProductScopeIdGraphQL =
-  (typeof AuditTrailProductScopeIdGraphQL)[keyof typeof AuditTrailProductScopeIdGraphQL];
+  AuditTrailProductScopeGraphQLValue<AuditTrailProductScopeId>;
 
-/** GraphQL product scope name to slug ID. See {@link AuditTrailProductScopeIdGraphQL}. */
-export const AUDIT_TRAIL_PRODUCT_SCOPE_ID_BY_GRAPHQL_SCOPE: Record<
-  AuditTrailProductScopeIdGraphQL,
-  AuditTrailProductScopeId
-> = {
-  [AuditTrailProductScopeIdGraphQL.DataInventory]: AuditTrailProductScopeId.DataInventory,
-  [AuditTrailProductScopeIdGraphQL.Consent]: AuditTrailProductScopeId.Consent,
-  [AuditTrailProductScopeIdGraphQL.Preferences]: AuditTrailProductScopeId.Preferences,
-  [AuditTrailProductScopeIdGraphQL.DsrWorkflows]: AuditTrailProductScopeId.DsrWorkflows,
-  [AuditTrailProductScopeIdGraphQL.PrivacyCenter]: AuditTrailProductScopeId.PrivacyCenter,
-  [AuditTrailProductScopeIdGraphQL.Assessments]: AuditTrailProductScopeId.Assessments,
-  [AuditTrailProductScopeIdGraphQL.Sombra]: AuditTrailProductScopeId.Sombra,
-  [AuditTrailProductScopeIdGraphQL.DeveloperTools]: AuditTrailProductScopeId.DeveloperTools,
-  [AuditTrailProductScopeIdGraphQL.Administration]: AuditTrailProductScopeId.Administration,
-};
+/**
+ * GraphQL enum member for a product scope slug ID, for example `data-inventory`
+ * becomes `DATA_INVENTORY`.
+ */
+export function auditTrailProductScopeIdToGraphQL(
+  scope: AuditTrailProductScopeId,
+): AuditTrailProductScopeIdGraphQL {
+  return scope.toUpperCase().replaceAll('-', '_') as AuditTrailProductScopeIdGraphQL;
+}
+
+/**
+ * Product scope slug ID for a GraphQL enum member, for example `DATA_INVENTORY`
+ * becomes `data-inventory`.
+ */
+export function auditTrailProductScopeIdFromGraphQL(
+  scope: AuditTrailProductScopeIdGraphQL,
+): AuditTrailProductScopeId {
+  return scope.toLowerCase().replaceAll('_', '-') as AuditTrailProductScopeId;
+}
