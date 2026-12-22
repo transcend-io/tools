@@ -1,0 +1,6 @@
+{
+  "name": "rails-hook-probe-preturn-only",
+  "description": "Diagnostic. Records the shape of the PreTurn hook input. Install this one first.",
+  "version": "0.1.0",
+  "hooks": "./hooks/hooks.json"
+}

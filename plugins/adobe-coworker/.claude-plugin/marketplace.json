@@ -1,0 +1,49 @@
+{
+  "name": "transcend-coworker-plugins",
+  "owner": {
+    "name": "Transcend",
+    "email": "support@transcend.io"
+  },
+  "metadata": {
+    "description": "Transcend plugins for Adobe CX Enterprise Coworker",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "rails-hook-probe-preturn-only",
+      "source": "./HookContractProbe/preturn-only",
+      "description": "Diagnostic. Records the shape of the PreTurn hook input. Install this one first.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Transcend"
+      }
+    },
+    {
+      "name": "rails-hook-probe-pre-tool-use",
+      "source": "./HookContractProbe/pre-tool-use",
+      "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreToolUse fires before each tool call.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Transcend"
+      }
+    },
+    {
+      "name": "rails-hook-probe-pre-tool-call",
+      "source": "./HookContractProbe/pre-tool-call",
+      "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreToolCall fires before each tool call.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Transcend"
+      }
+    },
+    {
+      "name": "rails-hook-probe-pre-tool",
+      "source": "./HookContractProbe/pre-tool",
+      "description": "Diagnostic. Records the shape of the PreTurn hook input and tests whether PreTool fires before each tool call.",
+      "version": "0.1.0",
+      "author": {
+        "name": "Transcend"
+      }
+    }
+  ]
+}
