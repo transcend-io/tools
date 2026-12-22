@@ -61,7 +61,7 @@ Environment and network:
 
 - Hook runs in an E2B sandbox: Python 3.13.18, uid 999.
 - `AGENT_SAVED_ROOT` was set, but that folder did not exist in the hook sandbox. The log fell back to `/tmp`, which Bash could read.
-- The sandbox had no external DNS. Name lookup returned nothing. `curl` timed out resolving the gateway host. The probe's egress check failed DNS after about 20 seconds. Coworker had already aborted the call at 10 seconds.
+- The sandbox had no working outbound DNS. `/etc/resolv.conf` listed `8.8.8.8`, but lookups timed out for every host tested, including Adobe domains. `curl` never resolved a name. The probe's egress check failed DNS after about 20 seconds, and Coworker had already aborted the call at 10 seconds.
 - `plugin_root_writable` was true. The hook process can write to its plugin folder.
 
 Note delivery: `clearable_note` reached the model. The model may refuse to repeat it word for word. Ask for counts in its own words instead.
