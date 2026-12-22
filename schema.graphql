@@ -882,6 +882,8 @@ enum DatabaseModelName {
   auditorFinding
   auditorRun
   auditorSchedule
+  auditorScheduleAssertion
+  auditorScheduleAssertionFindingClass
   auditorRunDataFlow
   auditorRunCookie
   backendCache
@@ -3312,6 +3314,7 @@ enum OpfsFirstRoutingReason {
   ANDROID_STREAMSAVER_CANCEL_RETRY
   STREAMSAVER_CANCEL_RETRY
   WEBKIT_STREAM_SAVER_FAILURE_RETRY
+  STREAM_SAVER_FAILURE_RETRY
   LARGE_ARCHIVE_OPFS_FIRST
 }
 
@@ -8666,6 +8669,8 @@ type AuditorSchedule {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
   attributeValues: [AttributeValue!]!
 }
 
@@ -8678,6 +8683,8 @@ input AuditorScheduleInput {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
 }
 
 type AuditorSchedulesPayload {
@@ -8689,6 +8696,7 @@ type AuditorSchedulesPayload {
 input AuditorSchedulesFiltersInput {
   id: ID
   urlToScan: String
+  title: String
   text: String
 }
 
@@ -22436,8 +22444,16 @@ type UpdateAuditorSchedulePayload {
 
 input UpdateAuditorScheduleInput {
   id: ID!
+  title: String
+  urlToScan: String
+  colorScheme: ColorScheme
+  deviceType: String
+  browserSteps: String
+  scheduleStartAt: Date
+  scheduleFrequency: String
   useGPC: Boolean
   region: AuditorGQLRegionEnum
+  assertions: String
 }
 
 type UpdateBusinessEntitiesPayload {
