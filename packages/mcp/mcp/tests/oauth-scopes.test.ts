@@ -33,6 +33,10 @@ describe('UMBRELLA_OAUTH_SCOPES', () => {
     expect(UMBRELLA_OAUTH_SCOPES).toContain(ScopeName.ViewAllActionItems);
     expect(UMBRELLA_OAUTH_SCOPES).toContain(ScopeName.ActivatePolicyEngineBundles);
   });
+
+  it('includes LLM classification for discovery_classify_text and discovery_ner_extract', () => {
+    expect(UMBRELLA_OAUTH_SCOPES).toContain(ScopeName.ExecuteLLMClassification);
+  });
 });
 
 describe('MCP_SERVER_OAUTH_SCOPES', () => {
