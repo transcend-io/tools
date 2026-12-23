@@ -1,5 +1,18 @@
 # @transcend-io/mcp-server-admin
 
+## 2.4.0
+
+### Minor Changes
+
+- f82199c: Add `admin_list_audit_events` to the Admin MCP server. It lists configuration audit trail events grouped by transaction, with product, event type, actor, channel, date, and resource filters. Add the `viewAuditEvents` scope to the Admin server OAuth scopes in the SDK.
+
+### Patch Changes
+
+- Updated dependencies [f82199c]
+- Updated dependencies [f82199c]
+  - @transcend-io/sdk@4.11.0
+  - @transcend-io/privacy-types@7.13.0
+
 ## 2.3.3
 
 ### Patch Changes
