@@ -1,5 +1,11 @@
 # @transcend-io/privacy-types
 
+## 8.0.0
+
+### Major Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+
 ## 7.13.0
 
 ### Minor Changes

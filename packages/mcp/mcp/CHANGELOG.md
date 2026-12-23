@@ -1,5 +1,34 @@
 # @transcend-io/mcp
 
+## 2.6.12
+
+### Patch Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+- Updated dependencies [b6a9a33]
+  - @transcend-io/mcp-server-admin@2.6.0
+  - @transcend-io/mcp-server-assessment@2.3.4
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/mcp-server-config@0.5.6
+  - @transcend-io/mcp-server-consent@1.7.5
+  - @transcend-io/mcp-server-custom-functions@0.5.4
+  - @transcend-io/mcp-server-discovery@1.3.4
+  - @transcend-io/mcp-server-docs@0.10.3
+  - @transcend-io/mcp-server-dsr@2.4.4
+  - @transcend-io/mcp-server-inventory@1.5.4
+  - @transcend-io/mcp-server-policy@0.4.4
+  - @transcend-io/mcp-server-preferences@0.11.4
+  - @transcend-io/mcp-server-privacy-center@0.4.4
+  - @transcend-io/mcp-server-workflows@1.4.4
+
+## 2.6.11
+
+### Patch Changes
+
+- 4513c96: Add `admin_get_audit_transaction` to the Admin MCP server. It returns the full before and after state for every event in one audit transaction, reusing the list tool shaping helpers with a larger per-value cap.
+- Updated dependencies [4513c96]
+  - @transcend-io/mcp-server-admin@2.5.0
+
 ## 2.6.10
 
 ### Patch Changes

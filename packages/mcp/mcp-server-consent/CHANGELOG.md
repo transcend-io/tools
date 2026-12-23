@@ -1,5 +1,14 @@
 # @transcend-io/mcp-server-consent
 
+## 1.7.5
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/sdk@4.11.1
+
 ## 1.7.4
 
 ### Patch Changes
