@@ -1,6 +1,6 @@
 import { getAdminTools } from '@transcend-io/mcp-server-admin';
 import { getAssessmentTools } from '@transcend-io/mcp-server-assessment';
-import type { ToolClients } from '@transcend-io/mcp-server-base';
+import { createSendFeedbackTool, type ToolClients } from '@transcend-io/mcp-server-base';
 import { getConfigTools } from '@transcend-io/mcp-server-config';
 import { getConsentTools } from '@transcend-io/mcp-server-consent';
 import { getCustomFunctionsTools } from '@transcend-io/mcp-server-custom-functions';
@@ -40,6 +40,7 @@ const allTools = [
   ...getPrivacyCenterTools(mockClients),
   ...getAdminTools(mockClients),
   ...getConfigTools(mockClients),
+  createSendFeedbackTool(mockClients),
 ];
 
 const toolByName = (name: string) => allTools.find((t) => t.name === name)!;
