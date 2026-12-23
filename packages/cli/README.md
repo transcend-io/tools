@@ -50,6 +50,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend custom-functions run`](#transcend-custom-functions-run)
   - [`transcend custom-functions push`](#transcend-custom-functions-push)
   - [`transcend custom-functions list`](#transcend-custom-functions-list)
+  - [`transcend auditor test`](#transcend-auditor-test)
   - [`transcend inventory pull`](#transcend-inventory-pull)
   - [`transcend inventory push`](#transcend-inventory-push)
   - [`transcend inventory merge`](#transcend-inventory-merge)
@@ -3094,6 +3095,36 @@ FLAGS
 ```
 
 Use `--json` in automation to emit safe structured metadata for every Custom Function. Signed code and context tokens are never included in the JSON output.
+
+### `transcend auditor test`
+
+```txt
+USAGE
+  transcend auditor test (--auth value) [--transcendUrl value] [--file value] [--title value]... [--concurrency value] [--timeoutMinutes value] [--reportFile value]
+  transcend auditor test --help
+
+Runs each selected `web-auditor-tests` entry through the Web Auditor, waits for the run to finish, and checks its assertions against the failing findings. Prints one summary line per test with a link to the run. Exits non-zero when any test fails or errors, so CI can gate on audit results. Tests with a `schedule` block do not need one to run here: every entry in the file can run on demand.
+
+FLAGS
+      --auth             The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Execute Auditor"
+     [--transcendUrl]    URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported. [default = https://api.transcend.io]
+     [--file]            Path to the YAML file that defines the Web Auditor tests                                                                                                                                           [default = ./transcend.yml]
+     [--title]...        Only run the test with this title. Repeat the flag or separate titles with commas to run several tests.                                                                                            [separator = ,]
+     [--concurrency]     How many tests may run at the same time                                                                                                                                                            [default = 3]
+     [--timeoutMinutes]  How long to wait for one run to finish, in minutes                                                                                                                                                 [default = 10]
+     [--reportFile]      Write a JSON report of the results to this path
+  -h  --help             Print help information and exit
+```
+
+#### Run Web Auditor tests
+
+```sh
+transcend auditor test --file ./transcend.yml
+```
+
+Define tests under `web-auditor-tests` in transcend.yml. Each entry names a URL to scan and may carry `assertions` that the run must satisfy. This command runs every entry (or only the ones named by `--title`), waits for each run to finish, and checks the assertions against the failing findings. A test with a `schedule` block also syncs to a Web Auditor schedule on `inventory push`; a test without one only runs here.
+
+One summary line prints per test, with a link to the run in the Admin Dashboard and the reasons any assertions failed. The command exits non-zero when any test fails or errors, so CI can gate on audit results. Pass `--reportFile` to write a JSON report with per-test outcomes and failing finding counts by class and severity. Pass `--concurrency` to change how many runs proceed at once (default 3) and `--timeoutMinutes` to change how long to wait for one run (default 10).
 
 ### `transcend inventory pull`
 
