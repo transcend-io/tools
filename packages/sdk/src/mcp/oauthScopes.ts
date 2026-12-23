@@ -98,10 +98,11 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageGlobalAttributes,
     ScopeName.ViewAuditEvents,
   ],
+  // No ViewAuditEvents: the Policy server has no audit tools until Seneca
+  // policy bundles emit audit events to scope them by.
   [TranscendMcpServer.Policy]: [
     ScopeName.ViewPolicyEngineBundles,
     ScopeName.ActivatePolicyEngineBundles,
-    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Preferences]: [
     ScopeName.ViewManagedConsentDatabaseAdminApi,

@@ -15,9 +15,13 @@ describe('MCP server OAuth scopes', () => {
     }
   });
 
-  it('grants ViewAuditEvents to every server', () => {
+  it('grants ViewAuditEvents to every audit-enabled server, but not Policy', () => {
     for (const server of Object.values(TranscendMcpServer)) {
-      expect(MCP_SERVER_OAUTH_SCOPES[server]).toContain(ScopeName.ViewAuditEvents);
+      if (server === TranscendMcpServer.Policy) {
+        expect(MCP_SERVER_OAUTH_SCOPES[server]).not.toContain(ScopeName.ViewAuditEvents);
+      } else {
+        expect(MCP_SERVER_OAUTH_SCOPES[server]).toContain(ScopeName.ViewAuditEvents);
+      }
     }
   });
 
