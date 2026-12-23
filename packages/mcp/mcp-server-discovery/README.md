@@ -106,7 +106,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `discovery_list_plugins` — List discovery plugins
 - `discovery_classify_text` — Classify text into data categories
 - `discovery_ner_extract` — Extract named entities from text
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to data-inventory events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to DATA_INVENTORY events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages

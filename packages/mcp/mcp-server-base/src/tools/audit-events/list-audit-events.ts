@@ -5,7 +5,6 @@ import { z } from 'zod';
 import { CursorPaginationSchema } from '../../validation/schemas.js';
 import { defineTool } from '../types.js';
 import {
-  AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG,
   buildAuditTrailDashboardUrl,
   defaultAuditWindowStart,
   groupAuditEvents,
@@ -123,13 +122,7 @@ export function createListAuditEventsTool(
         createdAtAfter ?? (hasResourceFilter ? undefined : defaultAuditWindowStart(new Date()));
       const filterBy: Record<string, unknown> = {
         ...(effectiveProduct && effectiveProduct !== 'all'
-          ? {
-              productScopes: [
-                AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG[
-                  effectiveProduct as AuditTrailProductScopeId
-                ],
-              ],
-            }
+          ? { productScopes: [effectiveProduct] }
           : {}),
         ...(eventTypes?.length ? { codes: eventTypes } : {}),
         ...(actorUserIds?.length ? { actorUserIds } : {}),

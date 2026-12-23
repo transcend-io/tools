@@ -119,7 +119,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `dsr_write_enrichers` — Create or update identity enrichers by title
 - `dsr_list_actions` — List request action settings (`actions` section of transcend.yml)
 - `dsr_write_actions` — Update request action settings by request type
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to dsr-workflows events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to DSR_WORKFLOWS events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages

@@ -33,7 +33,7 @@ configurations for each URL/key pair.
 | `custom_functions_get_code`        | Unwrap the readable version to plaintext for editing                                               |
 | `custom_functions_promote_version` | Promote a pending draft to active                                                                  |
 | `custom_functions_test_run`        | Test unsaved plaintext or a stored function, and mark it tested on pass                            |
-| `admin_list_audit_events`          | List audit trail events grouped by transaction (defaults to developer-tools events on this server) |
+| `admin_list_audit_events`          | List audit trail events grouped by transaction (defaults to DEVELOPER_TOOLS events on this server) |
 | `admin_get_audit_transaction`      | Get one audit transaction with full before and after state                                         |
 
 The normal agent loop is:

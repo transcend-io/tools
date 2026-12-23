@@ -1,9 +1,4 @@
-import {
-  AuditEventCode,
-  AuditTrailProductScopeId,
-  auditTrailProductScopeIdToGraphQL,
-  type AuditTrailProductScopeIdGraphQL,
-} from '@transcend-io/privacy-types';
+import { AuditEventCode } from '@transcend-io/privacy-types';
 
 import type { AuditEventNode } from './types.js';
 
@@ -18,20 +13,6 @@ export const MAX_AUDIT_RESPONSE_CHARS = 100_000;
 
 /** Days in the default lookback window when no resource or date filter is set. */
 export const DEFAULT_AUDIT_WINDOW_DAYS = 30;
-
-/**
- * GraphQL product scope value for each slug ID. GraphQL names cannot contain
- * hyphens, so callers send this derived map instead of the slug.
- */
-export const AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG: Record<
-  AuditTrailProductScopeId,
-  AuditTrailProductScopeIdGraphQL
-> = Object.fromEntries(
-  Object.values(AuditTrailProductScopeId).map((slug) => [
-    slug,
-    auditTrailProductScopeIdToGraphQL(slug),
-  ]),
-) as Record<AuditTrailProductScopeId, AuditTrailProductScopeIdGraphQL>;
 
 /** One changed top-level field between before and after state. */
 export interface AuditEventChange {
@@ -93,10 +74,32 @@ export interface ShapedAuditTransactionEvent extends AuditEventResourceIds {
   changes: AuditEventChange[];
 }
 
+/** Actor kinds for who performed a transaction. */
+export const AuditTransactionActorType = {
+  User: 'user',
+  ApiKey: 'apiKey',
+  Automation: 'automation',
+} as const;
+
+/** Actor kind for a transaction. */
+export type AuditTransactionActorType =
+  (typeof AuditTransactionActorType)[keyof typeof AuditTransactionActorType];
+
+/** Channels that can perform a transaction. */
+export const AuditTransactionChannel = {
+  Mcp: 'mcp',
+  Prometheus: 'prometheus',
+  Ui: 'ui',
+} as const;
+
+/** Channel for a transaction. */
+export type AuditTransactionChannel =
+  (typeof AuditTransactionChannel)[keyof typeof AuditTransactionChannel];
+
 /** Who performed a transaction. */
 export interface AuditTransactionActor {
   /** Actor kind */
-  type: 'user' | 'apiKey' | 'automation';
+  type: AuditTransactionActorType;
   /** Acting user or API key UUID, null for automation */
   id: string | null;
   /** Display label for the actor, null when unknown */
@@ -112,7 +115,7 @@ export interface AuditTransaction {
   /** Who performed the transaction */
   actor: AuditTransactionActor;
   /** Channel that performed the transaction */
-  channel: 'mcp' | 'prometheus' | 'ui';
+  channel: AuditTransactionChannel;
   /** Events in the transaction, in first-seen order */
   events: ShapedAuditEvent[];
 }
@@ -368,26 +371,30 @@ export function shapeAuditTransactionEvent(
 function actorFor(node: AuditEventNode): AuditTransactionActor {
   if (node.actorUserId || node.actorUser) {
     return {
-      type: 'user',
+      type: AuditTransactionActorType.User,
       id: node.actorUserId ?? node.actorUser?.id ?? null,
       label: node.actorUser?.name ?? node.actorUser?.email ?? node.actorUserId ?? null,
     };
   }
   if (node.actorApiKeyId) {
-    return { type: 'apiKey', id: node.actorApiKeyId, label: node.actorApiKeyId };
+    return {
+      type: AuditTransactionActorType.ApiKey,
+      id: node.actorApiKeyId,
+      label: node.actorApiKeyId,
+    };
   }
-  return { type: 'automation', id: null, label: null };
+  return { type: AuditTransactionActorType.Automation, id: null, label: null };
 }
 
 /** Resolve the channel for one event. */
 function channelFor(node: AuditEventNode): AuditTransaction['channel'] {
   if (node.performedByMcp) {
-    return 'mcp';
+    return AuditTransactionChannel.Mcp;
   }
   if (node.performedByPrometheus) {
-    return 'prometheus';
+    return AuditTransactionChannel.Prometheus;
   }
-  return 'ui';
+  return AuditTransactionChannel.Ui;
 }
 
 /**
@@ -446,7 +453,7 @@ export function groupAuditEvents(
 export function buildAuditTrailDashboardUrl(options: {
   /** Dashboard base URL, for example `https://app.transcend.io` */
   dashboardUrl: string;
-  /** Hyphenated product scope ID, or `all` */
+  /** AuditTrailProductScopeId value, or `all` */
   product?: string;
   /** The same filters object sent to GraphQL */
   filterBy: Record<string, unknown>;

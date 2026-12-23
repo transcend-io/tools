@@ -1,8 +1,4 @@
-import {
-  AuditEventCode,
-  AuditTrailProductScopeId,
-  auditTrailProductScopeIdToGraphQL,
-} from '@transcend-io/privacy-types';
+import { AuditEventCode, AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { createListAuditEventsExecutor } from '../src/tools/audit-events/execute-list-audit-events.js';
@@ -242,9 +238,7 @@ describe('admin_list_audit_events', () => {
     };
     expect(call.first).toBe(10);
     expect(call.after).toBe('cursor-0');
-    expect(call.filterBy.productScopes).toEqual([
-      auditTrailProductScopeIdToGraphQL(AuditTrailProductScopeId.DataInventory),
-    ]);
+    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeId.DataInventory]);
     expect(call.filterBy.codes).toEqual([AuditEventCode.DataSilo]);
 
     const url = new URL(result.dashboardUrl);
@@ -282,9 +276,7 @@ describe('admin_list_audit_events', () => {
     const call = mockListAuditEvents.mock.calls[0][0] as {
       filterBy: Record<string, unknown>;
     };
-    expect(call.filterBy.productScopes).toEqual([
-      auditTrailProductScopeIdToGraphQL(AuditTrailProductScopeId.DsrWorkflows),
-    ]);
+    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeId.DsrWorkflows]);
     const url = new URL(result.dashboardUrl);
     expect(url.searchParams.get('product')).toBe(AuditTrailProductScopeId.DsrWorkflows);
     const filters = JSON.parse(url.searchParams.get('filters')!) as Record<string, unknown>;
@@ -296,9 +288,7 @@ describe('admin_list_audit_events', () => {
     let call = mockListAuditEvents.mock.calls[0][0] as {
       filterBy: Record<string, unknown>;
     };
-    expect(call.filterBy.productScopes).toEqual([
-      auditTrailProductScopeIdToGraphQL(AuditTrailProductScopeId.Consent),
-    ]);
+    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeId.Consent]);
 
     mockListAuditEvents.mockClear();
     await getToolWithDefaultProduct().handler({ product: 'all' });
@@ -310,7 +300,7 @@ describe('admin_list_audit_events', () => {
 
   it('names the default product in the description only when one is set', () => {
     expect(getToolWithDefaultProduct().description).toContain(
-      'Defaults to dsr-workflows audit events. Pass product to search other products.',
+      'Defaults to DSR_WORKFLOWS audit events. Pass product to search other products.',
     );
     expect(getTool().description).not.toContain('Pass product to search other products');
   });
