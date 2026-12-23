@@ -1,5 +1,6 @@
 import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
 
+import { createAdminGetAuditTransactionTool } from './admin_get_audit_transaction.js';
 import { createAdminGetCurrentUserTool } from './admin_get_current_user.js';
 import { createAdminGetOrganizationTool } from './admin_get_organization.js';
 import { createAdminListActionItemCollectionsTool } from './admin_list_action_item_collections.js';
@@ -29,5 +30,6 @@ export function getAdminTools(clients: ToolClients): ToolDefinition[] {
     createAdminWriteTeamsTool(clients),
     createAdminTestConnectionTool(clients),
     createAdminListAuditEventsTool(clients),
+    createAdminGetAuditTransactionTool(clients),
   ];
 }
