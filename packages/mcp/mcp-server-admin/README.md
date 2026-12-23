@@ -40,7 +40,7 @@ OAuth stdio is the recommended path for MCP clients (Cursor, Claude Desktop). Re
 
 At startup the server verifies client ID, secret, and redirect URI. On first tool call the server opens a browser for login. With `TRANSCEND_MCP_EXPERIMENTAL=1`, your MCP client asks you to sign in first; the browser opens only after you accept. The login is saved and reused after a restart; see [Saved login](../README.md#saved-login).
 
-**OAuth scopes:** `ViewEmployees`, `ViewApiKeys`, `ManageApiKeys`, `ManageAccessControl`, `ViewAllActionItems`, `ManageAllActionItems`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
+**OAuth scopes:** `ViewEmployees`, `ViewApiKeys`, `ManageApiKeys`, `ManageAccessControl`, `ViewAllActionItems`, `ManageAllActionItems`, `ViewAuditEvents`. The signed-in user must hold these permissions. See [`src/scopes.ts`](./src/scopes.ts).
 
 Full setup, troubleshooting, and multi-server guidance: [MCP root README](../README.md#oauth-client-setup).
 
@@ -114,6 +114,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `admin_list_action_item_collections` — List action item collections
 - `admin_write_action_item_collections` — Create or update action item collections by title
 - `admin_write_teams` — Create or update teams (asks for confirmation)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction
 
 Privacy center configuration, intl messages, and privacy-center policies are on [`@transcend-io/mcp-server-privacy-center`](../mcp-server-privacy-center/README.md).
 

@@ -16,6 +16,7 @@ const EXPECTED_TOOL_NAMES = [
   'admin_write_action_item_collections',
   'admin_write_teams',
   'admin_test_connection',
+  'admin_list_audit_events',
 ] as const;
 
 describe('Admin Tools', () => {
@@ -25,6 +26,7 @@ describe('Admin Tools', () => {
     listUsers: ReturnType<typeof vi.fn>;
     listTeams: ReturnType<typeof vi.fn>;
     listApiKeys: ReturnType<typeof vi.fn>;
+    listAuditEvents: ReturnType<typeof vi.fn>;
     testConnection: ReturnType<typeof vi.fn>;
     getBaseUrl: ReturnType<typeof vi.fn>;
   };
@@ -41,6 +43,7 @@ describe('Admin Tools', () => {
       listUsers: vi.fn(),
       listTeams: vi.fn(),
       listApiKeys: vi.fn(),
+      listAuditEvents: vi.fn(),
       testConnection: vi.fn(),
       getBaseUrl: vi.fn().mockReturnValue('https://api.transcend.io'),
     };
@@ -57,9 +60,9 @@ describe('Admin Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 12 tools with expected names', () => {
+  it('registers exactly 13 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(13);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 
