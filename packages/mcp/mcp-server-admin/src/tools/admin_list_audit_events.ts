@@ -10,7 +10,6 @@ import { getValues } from '@transcend-io/type-utils';
 import type { AuditEventFiltersInput } from '../__generated__/graphql.js';
 import type { AdminMixin } from '../graphql.js';
 import {
-  AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG,
   buildAuditTrailDashboardUrl,
   defaultAuditWindowStart,
   groupAuditEvents,
@@ -119,9 +118,7 @@ export function createAdminListAuditEventsTool(clients: ToolClients) {
       const effectiveCreatedAtAfter =
         createdAtAfter ?? (hasResourceFilter ? undefined : defaultAuditWindowStart(new Date()));
       const filterBy: AuditEventFiltersInput = {
-        ...(product && product !== 'all'
-          ? { productScopes: [AUDIT_TRAIL_PRODUCT_SCOPE_GRAPHQL_VALUE_BY_SLUG[product]] }
-          : {}),
+        ...(product && product !== 'all' ? { productScopes: [product] } : {}),
         ...(eventTypes?.length ? { codes: eventTypes } : {}),
         ...(actorUserIds?.length ? { actorUserIds } : {}),
         ...(actorApiKeyIds?.length ? { actorApiKeyIds } : {}),
