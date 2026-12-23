@@ -1,5 +1,12 @@
 # @transcend-io/sdk
 
+## 4.11.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+
 ## 4.11.0
 
 ### Minor Changes
