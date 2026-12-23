@@ -920,6 +920,7 @@ enum DatabaseModelName {
   assessmentSection
   assessmentEmailSet
   assessmentFormTemplate
+  assessmentFormTemplateDraft
   assessmentFormTemplateVersion
   assessmentFormComment
   assessmentFormExternalAssignee
@@ -5559,6 +5560,7 @@ type Query {
   assessmentFormComments(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsPayload!
   assessmentFormCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsTokenPayload!
   assessmentForms(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormFiltersInput, orderBy: [AssessmentFormRawOrder!]): AssessmentFormsPayload!
+  assessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): AssessmentFormTemplateDraftPayload!
   assessmentFormTemplates(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormTemplateFiltersInput): AssessmentFormTemplatesPayload!
   assessmentFormTemplateVersions(input: AssessmentFormTemplateVersionsInput!): AssessmentFormTemplateVersionsPayload!
   assessmentFormToken(input: TokenInput!): AssessmentFormTokenPayload!
@@ -5939,6 +5941,7 @@ type Mutation {
   deleteAssessmentEmailSets(input: DeleteAssessmentEmailSetsInput!): DeleteAssessmentEmailSetsPayload!
   deleteAssessmentFormComments(input: DeleteAssessmentFormCommentsInput!): DeleteAssessmentFormCommentsPayload!
   deleteAssessmentForms(input: DeleteAssessmentFormsInput!): DeleteAssessmentFormsPayload!
+  deleteAssessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): DeleteAssessmentFormTemplateDraftPayload!
   deleteAssessmentFormTemplates(input: DeleteAssessmentFormTemplatesInput!): DeleteAssessmentFormTemplatesPayload!
   deleteAssessmentGroups(input: DeleteAssessmentGroupsInput!): DeleteAssessmentGroupsPayload!
   deleteAssessmentQuestionComments(input: DeleteAssessmentQuestionCommentsInput!): DeleteAssessmentQuestionCommentsPayload!
@@ -6103,6 +6106,7 @@ type Mutation {
   resolveAssessmentSectionComments(input: ResolveAssessmentSectionCommentsInput!): ResolveAssessmentSectionCommentsPayload!
   resolvePrivacyCenterAccessToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): ResolvePrivacyCenterAccessTokenPayload!
   restartSiloObjectClassifications(input: RestartSiloObjectClassificationsInput!): RestartSiloObjectClassificationsPayload!
+  restoreAssessmentFormTemplateVersion(input: RestoreAssessmentFormTemplateVersionInput!): RestoreAssessmentFormTemplateVersionPayload!
   restoreCustomFunction(input: RestoreCustomFunctionInput!): RestoreCustomFunctionPayload!
   restoreCustomFunctionVersion(input: RestoreCustomFunctionVersionInput!): RestoreCustomFunctionVersionPayload!
   restoreDataSilos(input: RestoreDataSilosInput!): RestoreDataSilosPayload!
@@ -6127,6 +6131,7 @@ type Mutation {
   rotateSombraRootKeys(dhEncrypted: String!): RotateSombraRootKeysPayload!
   runAuditor(input: AuditorRunInput!): RunAuditorPayload!
   runCustomFunction(input: RunCustomFunctionInput!, dhEncrypted: String): RunCustomFunctionPayload!
+  saveAssessmentFormTemplateDraft(input: SaveAssessmentFormTemplateDraftInput!): SaveAssessmentFormTemplateDraftPayload!
   saveComplianceReport(input: SaveComplianceReportInput!): SaveComplianceReportPayload!
   savePaVCompletionStatus(input: MarkBulkRequestsAsCompletedInput!): SavePaVCompletionStatusPayload!
   selectAssessmentQuestionAnswers(input: SelectAssessmentQuestionAnswerInput!): SelectAssessmentQuestionAnswersPayload!
@@ -7454,6 +7459,21 @@ type AssessmentFormTemplateAttributePreview {
   title: String!
 }
 
+type AssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  draft: AssessmentFormTemplateDraft
+}
+
+type AssessmentFormTemplateDraft {
+  id: ID!
+  content: String!
+  updatedAt: Date!
+}
+
+input AssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
+}
+
 input AssessmentFormTemplateFiltersInput {
   ids: [ID!]
   text: String
@@ -7487,6 +7507,7 @@ type AssessmentFormTemplateRaw {
   isLocked: Boolean!
   isArchived: Boolean!
   versionNumber: Int!
+  hasDraft: Boolean!
   createdAt: Date!
   updatedAt: Date!
   sections: [AssessmentSectionRaw!]!
@@ -13454,6 +13475,11 @@ input DeleteAssessmentFormsInput {
   ids: [ID!]!
 }
 
+type DeleteAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
 type DeleteAssessmentFormTemplatesPayload {
   clientMutationId: String
   success: Boolean!
@@ -18679,6 +18705,7 @@ type RequestDownloadAttempt {
   testRunId: String
   attemptElapsedMs: Float
   totalSizeBytes: Float
+  bytesDownloaded: Float
   totalNumFiles: Int
   filesCompleted: Int
   zipOutputBytes: Float
@@ -19396,6 +19423,15 @@ input RestartSiloObjectClassificationsInput {
   clearExistingClassifications: Boolean
 }
 
+type RestoreAssessmentFormTemplateVersionPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input RestoreAssessmentFormTemplateVersionInput {
+  id: ID!
+}
+
 type RestoreCustomFunctionPayload {
   clientMutationId: String
   customFunction: CustomFunction!
@@ -20023,6 +20059,17 @@ input SAMLSchemaInput {
   issuer: String
   audience: String
   acceptedClockSkewMs: Int
+}
+
+type SaveAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input SaveAssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
+  content: String!
+  versionNumber: Int!
 }
 
 type SaveComplianceReportPayload {
