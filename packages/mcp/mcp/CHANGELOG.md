@@ -1,5 +1,13 @@
 # @transcend-io/mcp
 
+## 2.6.11
+
+### Patch Changes
+
+- 4513c96: Add `admin_get_audit_transaction` to the Admin MCP server. It returns the full before and after state for every event in one audit transaction, reusing the list tool shaping helpers with a larger per-value cap.
+- Updated dependencies [4513c96]
+  - @transcend-io/mcp-server-admin@2.5.0
+
 ## 2.6.10
 
 ### Patch Changes
