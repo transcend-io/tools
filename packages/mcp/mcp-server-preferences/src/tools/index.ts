@@ -40,8 +40,10 @@ export function getPreferenceTools(clients: ToolClients): ToolDefinition[] {
     createPreferencesListWorkflowConfigsTool(clients),
     createPreferencesWriteWorkflowConfigsTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.Preferences,
+      productScope: AuditTrailProductScopeId.Preferences,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Preferences,
+    }),
   ];
 }

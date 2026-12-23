@@ -58,12 +58,11 @@ export interface UmbrellaToolClients extends PolicyToolClients {
 const EMBEDDED_GATE: ConfirmationGate = { policy: ConfirmationPolicy.Refuse };
 
 /**
- * Audit event tools ship in every domain server (each product-defaulted to
- * its own product), but the umbrella server must expose them exactly once,
- * as the Admin server's no-default variant. Other modules' copies are
- * skipped at registration instead of relying on first-wins duplicate
- * handling, which would keep whichever product-defaulted copy registered
- * first.
+ * Audit event tools ship in every domain server (each hard-scoped to its
+ * own product), but the umbrella server must expose them exactly once, as
+ * the Admin server's unscoped variant. Other modules' copies are skipped
+ * at registration instead of relying on first-wins duplicate handling,
+ * which would keep whichever scoped copy registered first.
  */
 const AUDIT_EVENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   'admin_list_audit_events',

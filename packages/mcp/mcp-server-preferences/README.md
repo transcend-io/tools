@@ -116,7 +116,7 @@ Call `preferences_list_partitions` first to discover valid Preference Store part
 - `preferences_write_option_values` — Create or update preference option values by slug
 - `preferences_list_workflow_configs` — List preference workflow configs (`preference-workflow-configs`)
 - `preferences_write_workflow_configs` — Create or update preference workflow configs by name
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to PREFERENCES events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (only PREFERENCES events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages

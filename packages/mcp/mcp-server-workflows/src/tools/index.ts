@@ -26,8 +26,10 @@ export function getWorkflowTools(clients: ToolClients): ToolDefinition[] {
     createWorkflowsWriteEmailTemplatesTool(clients),
     createWorkflowsWriteConfigsTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.DsrWorkflows,
+      productScope: AuditTrailProductScopeId.DsrWorkflows,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.DsrWorkflows,
+    }),
   ];
 }

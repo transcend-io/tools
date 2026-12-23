@@ -117,7 +117,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `assessments_export_template` — Export an assessment template
 - `assessments_list_groups` — List assessment groups
 - `assessments_create_group` — Create an assessment group
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to ASSESSMENTS events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (only ASSESSMENTS events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages

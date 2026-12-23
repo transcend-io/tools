@@ -123,10 +123,10 @@ describe('ToolRegistry', () => {
       'admin_get_audit_transaction',
       'admin_list_audit_events',
     ]);
-    // The Admin variant carries no product-default sentence; every other
+    // The Admin variant carries no product-scope sentence; every other
     // server's copy does. Its absence proves the Admin tool won dedupe.
     expect(registry.getTool('admin_list_audit_events')!.description).not.toContain(
-      'Pass product to search other products',
+      'product argument cannot widen the scope',
     );
   });
 

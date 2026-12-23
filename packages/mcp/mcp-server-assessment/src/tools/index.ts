@@ -48,8 +48,10 @@ export function getAssessmentTools(clients: ToolClients): ToolDefinition[] {
     createAssessmentsExportTemplateTool(clients),
     createAssessmentsPrefillTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.Assessments,
+      productScope: AuditTrailProductScopeId.Assessments,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Assessments,
+    }),
   ];
 }

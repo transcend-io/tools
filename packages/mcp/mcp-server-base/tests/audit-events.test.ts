@@ -37,8 +37,8 @@ describe('admin_list_audit_events', () => {
 
   const getTool = () => createListAuditEventsTool(deps);
 
-  const getToolWithDefaultProduct = () =>
-    createListAuditEventsTool(deps, { defaultProduct: AuditTrailProductScopeId.DsrWorkflows });
+  const getScopedTool = () =>
+    createListAuditEventsTool(deps, { productScope: AuditTrailProductScopeId.DsrWorkflows });
 
   beforeEach(() => {
     mockListAuditEvents.mockReset();
@@ -271,7 +271,7 @@ describe('admin_list_audit_events', () => {
   });
 
   it('defaults to the server product when no product is passed', async () => {
-    const result = (await getToolWithDefaultProduct().handler({})) as { dashboardUrl: string };
+    const result = (await getScopedTool().handler({})) as { dashboardUrl: string };
 
     const call = mockListAuditEvents.mock.calls[0][0] as {
       filterBy: Record<string, unknown>;
@@ -283,26 +283,38 @@ describe('admin_list_audit_events', () => {
     expect(filters).not.toHaveProperty('productScopes');
   });
 
-  it('explicit product wins over the default product', async () => {
-    await getToolWithDefaultProduct().handler({ product: AuditTrailProductScopeId.Consent });
-    let call = mockListAuditEvents.mock.calls[0][0] as {
+  it('accepts an explicit product matching the server scope', async () => {
+    await getScopedTool().handler({ product: AuditTrailProductScopeId.DsrWorkflows });
+    const call = mockListAuditEvents.mock.calls[0][0] as {
       filterBy: Record<string, unknown>;
     };
-    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeId.Consent]);
-
-    mockListAuditEvents.mockClear();
-    await getToolWithDefaultProduct().handler({ product: 'all' });
-    call = mockListAuditEvents.mock.calls[0][0] as {
-      filterBy: Record<string, unknown>;
-    };
-    expect(call.filterBy).not.toHaveProperty('productScopes');
+    expect(call.filterBy.productScopes).toEqual([AuditTrailProductScopeId.DsrWorkflows]);
   });
 
-  it('names the default product in the description only when one is set', () => {
-    expect(getToolWithDefaultProduct().description).toContain(
-      'Defaults to DSR_WORKFLOWS audit events. Pass product to search other products.',
+  it('rejects a different explicit product on a scoped server without querying', async () => {
+    await expect(
+      getScopedTool().handler({ product: AuditTrailProductScopeId.Consent }),
+    ).rejects.toThrow('only returns DSR_WORKFLOWS audit events');
+    expect(mockListAuditEvents).not.toHaveBeenCalled();
+  });
+
+  it('rejects product all on a scoped server without querying', async () => {
+    await expect(getScopedTool().handler({ product: 'all' })).rejects.toThrow(
+      'only returns DSR_WORKFLOWS audit events',
     );
-    expect(getTool().description).not.toContain('Pass product to search other products');
+    expect(mockListAuditEvents).not.toHaveBeenCalled();
+  });
+
+  it('names the product scope in the description only when one is set', () => {
+    expect(getScopedTool().description).toContain(
+      'This server only returns DSR_WORKFLOWS audit events; the product argument cannot widen the scope.',
+    );
+    expect(getTool().description).not.toContain('cannot widen the scope');
+  });
+
+  it('marks returned values as untrusted customer-written data', async () => {
+    const result = (await getTool().handler({})) as { untrustedDataWarning?: string };
+    expect(result.untrustedDataWarning).toContain('untrusted customer-written data');
   });
 
   it('rejects an unknown audit event code', () => {
@@ -373,6 +385,35 @@ describe('admin_get_audit_transaction', () => {
     expect(JSON.parse(url.searchParams.get('filters')!)).toEqual({
       transactionUuids: [transactionUuid],
     });
+  });
+
+  it('scopes the transaction lookup to the server product when one is set', async () => {
+    const transactionUuid = crypto.randomUUID();
+    mockListAuditEvents.mockResolvedValue({
+      nodes: [auditNode({ transactionUuid })],
+      pageInfo: { endCursor: null, hasNextPage: false, hasPreviousPage: false },
+    });
+
+    const scopedTool = createGetAuditTransactionTool(deps, {
+      productScope: AuditTrailProductScopeId.DsrWorkflows,
+    });
+    const result = (await scopedTool.handler({ transactionUuid })) as {
+      dashboardUrl: string;
+      untrustedDataWarning?: string;
+    };
+
+    expect(mockListAuditEvents).toHaveBeenCalledWith({
+      first: 100,
+      filterBy: {
+        transactionUuids: [transactionUuid],
+        productScopes: [AuditTrailProductScopeId.DsrWorkflows],
+      },
+    });
+    expect(new URL(result.dashboardUrl).searchParams.get('product')).toBe(
+      AuditTrailProductScopeId.DsrWorkflows,
+    );
+    expect(result.untrustedDataWarning).toContain('untrusted customer-written data');
+    expect(scopedTool.description).toContain('only returns DSR_WORKFLOWS events');
   });
 
   it('replaces custom function code JWTs and never emits saaSContext', async () => {

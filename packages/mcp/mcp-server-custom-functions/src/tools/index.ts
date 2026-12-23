@@ -26,8 +26,10 @@ export function getCustomFunctionsTools(clients: ToolClients): ToolDefinition[] 
     createCustomFunctionsPromoteVersionTool(clients),
     createCustomFunctionsTestRunTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.DeveloperTools,
+      productScope: AuditTrailProductScopeId.DeveloperTools,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.DeveloperTools,
+    }),
   ];
 }

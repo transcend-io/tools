@@ -26,8 +26,10 @@ export function getPolicyTools(clients: ToolClients | PolicyToolClients): ToolDe
     createPolicyPublishTool(policyClients),
     createPolicySetLiveTool(policyClients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.PrivacyCenter,
+      productScope: AuditTrailProductScopeId.PrivacyCenter,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.PrivacyCenter,
+    }),
   ];
 }

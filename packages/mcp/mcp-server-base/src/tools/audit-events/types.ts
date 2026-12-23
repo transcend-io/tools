@@ -90,8 +90,11 @@ export interface AuditEventsToolDeps {
 /** Per-server options for the audit events tool factories. */
 export interface AuditEventsToolOptions {
   /**
-   * Product scope slug this server defaults to when the caller passes no
-   * `product`. An explicit `product` always wins over this default.
+   * Hard product ceiling for this server: both audit tools only ever query
+   * this product. A caller-supplied `product` that differs (including
+   * `all`) is rejected, so a narrow domain server cannot widen into
+   * org-wide audit reads. Omit on servers that span every product by
+   * design (Admin, Config).
    */
-  defaultProduct?: AuditTrailProductScopeId;
+  productScope?: AuditTrailProductScopeId;
 }

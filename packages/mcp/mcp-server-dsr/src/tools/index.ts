@@ -44,8 +44,10 @@ export function getDSRTools(clients: ToolClients): ToolDefinition[] {
     createDsrListActionsTool(clients),
     createDsrWriteActionsTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.DsrWorkflows,
+      productScope: AuditTrailProductScopeId.DsrWorkflows,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.DsrWorkflows,
+    }),
   ];
 }

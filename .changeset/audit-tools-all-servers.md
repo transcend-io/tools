@@ -16,4 +16,4 @@
 "@transcend-io/mcp-server-workflows": minor
 ---
 
-Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server, product-defaulted to that server's product. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools with no product default. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope.
+Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.

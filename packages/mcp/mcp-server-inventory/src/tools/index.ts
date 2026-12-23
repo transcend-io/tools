@@ -64,8 +64,10 @@ export function getInventoryTools(clients: ToolClients): ToolDefinition[] {
     createInventoryWriteCustomFieldsTool(clients),
     createInventoryAnalyzeTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.DataInventory,
+      productScope: AuditTrailProductScopeId.DataInventory,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.DataInventory,
+    }),
   ];
 }

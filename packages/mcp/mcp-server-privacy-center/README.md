@@ -8,16 +8,16 @@ Requires **Node.js ≥ 22.12** (see `engines` in `package.json`).
 
 ## Tools
 
-| Tool                                 | What it does                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `privacy_center_get`                 | Read privacy center settings (same data as `transcend inventory pull` privacy-center section)     |
-| `privacy_center_write`               | Update settings; optional publish. Footer link sync can delete missing links                      |
-| `privacy_center_list_intl_messages`  | List intl messages                                                                                |
-| `privacy_center_write_intl_messages` | Create or update intl messages                                                                    |
-| `privacy_center_list_policies`       | List privacy center policy pages                                                                  |
-| `privacy_center_write_policies`      | Create or update privacy center policies                                                          |
-| `admin_list_audit_events`            | List audit trail events grouped by transaction (defaults to PRIVACY_CENTER events on this server) |
-| `admin_get_audit_transaction`        | Get one audit transaction with full before and after state                                        |
+| Tool                                 | What it does                                                                                  |
+| ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `privacy_center_get`                 | Read privacy center settings (same data as `transcend inventory pull` privacy-center section) |
+| `privacy_center_write`               | Update settings; optional publish. Footer link sync can delete missing links                  |
+| `privacy_center_list_intl_messages`  | List intl messages                                                                            |
+| `privacy_center_write_intl_messages` | Create or update intl messages                                                                |
+| `privacy_center_list_policies`       | List privacy center policy pages                                                              |
+| `privacy_center_write_policies`      | Create or update privacy center policies                                                      |
+| `admin_list_audit_events`            | List audit trail events grouped by transaction (only PRIVACY_CENTER events on this server)    |
+| `admin_get_audit_transaction`        | Get one audit transaction with full before and after state                                    |
 
 ## Run
 

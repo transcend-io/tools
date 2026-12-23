@@ -62,8 +62,10 @@ export function getConsentTools(clients: ToolClients): ToolDefinition[] {
     createConsentWriteConsentManagerTool(clients),
     createConsentWritePurposesTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.Consent,
+      productScope: AuditTrailProductScopeId.Consent,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Consent,
+    }),
   ];
 }

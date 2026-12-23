@@ -126,7 +126,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `inventory_list_custom_fields` — List custom fields (attribute keys and values) in `transcend.yml` shape
 - `inventory_write_custom_fields` — Create or update custom fields in bulk (matched by name)
 - `inventory_analyze` — Analyze inventory data
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to DATA_INVENTORY events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (only DATA_INVENTORY events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 ## Related packages

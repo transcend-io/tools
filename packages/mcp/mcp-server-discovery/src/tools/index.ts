@@ -28,8 +28,10 @@ export function getDiscoveryTools(clients: ToolClients): ToolDefinition[] {
     createDiscoveryListResultsTool(clients),
     createDiscoveryWriteResultsTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.DataInventory,
+      productScope: AuditTrailProductScopeId.DataInventory,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.DataInventory,
+    }),
   ];
 }

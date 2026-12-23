@@ -125,7 +125,7 @@ See [CONTRIBUTING.md](../../../CONTRIBUTING.md#mcp-servers) for workspace layout
 - `consent_write_sites` - Create or update consent sites by host (like the `consent-sites` section of `transcend.yml`)
 - `consent_write_consent_manager` — Create or update consent manager settings, experiences, UI variants and themes (the `consent-manager` section of `transcend.yml`)
 - `consent_write_purposes` — Create or update consent purposes and their preference topics (the `purposes` section of `transcend.yml`)
-- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (defaults to CONSENT events on this server)
+- `admin_list_audit_events` — List configuration audit trail events grouped by transaction (only CONSENT events on this server)
 - `admin_get_audit_transaction` — Get one audit transaction with full before and after state
 
 Analytics tools require the **ViewConsentManager** scope (included in this server's OAuth scopes). See [Consent Analytics Using GraphQL API](https://docs.transcend.io/docs/articles/consent-management/configuration/consent-stats-with-gql-api). `consent_list_roc_records` requires the **ViewManagedConsentDatabaseAdminApi** scope. `consent_list_sites` requires **ViewConsentManager** and `consent_write_sites` requires **ManageConsentManager**.

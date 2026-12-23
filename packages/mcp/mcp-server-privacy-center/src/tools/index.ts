@@ -28,8 +28,10 @@ export function getPrivacyCenterTools(clients: ToolClients): ToolDefinition[] {
     createPrivacyCenterListPoliciesTool(clients),
     createPrivacyCenterWritePoliciesTool(clients),
     createListAuditEventsTool(auditEventsDeps, {
-      defaultProduct: AuditTrailProductScopeId.PrivacyCenter,
+      productScope: AuditTrailProductScopeId.PrivacyCenter,
     }),
-    createGetAuditTransactionTool(auditEventsDeps),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.PrivacyCenter,
+    }),
   ];
 }
