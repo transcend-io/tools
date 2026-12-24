@@ -159,6 +159,10 @@ export enum ActionItemCode {
    */
   ConsentSiteTelemetryStale = 'CONSENT_SITE_TELEMETRY_STALE',
   /**
+   * - A Consent Manager deploy webhook is failing
+   */
+  ConsentDeployWebhookFailed = 'CONSENT_DEPLOY_WEBHOOK_FAILED',
+  /**
    * - Lookup processes have errored out and are no longer indexing
    */
   PluginsWithErrors = 'PLUGINS_WITH_ERRORS',
