@@ -1,5 +1,13 @@
 # @transcend-io/cli
 
+## 13.14.2
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+- Updated dependencies [7c44c5e]
+  - @transcend-io/privacy-types@8.0.1
+
 ## 13.14.1
 
 ### Patch Changes
