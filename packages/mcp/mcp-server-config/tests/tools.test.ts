@@ -38,13 +38,15 @@ function tempDir(): string {
 }
 
 describe('tool definitions', () => {
-  it('exposes the five tools', () => {
+  it('exposes the seven tools', () => {
     expect(tools.map((t) => t.name)).toEqual([
       'config_pull',
       'config_diff',
       'config_push',
       'config_preview_push',
       'config_get_schema',
+      'admin_list_audit_events',
+      'admin_get_audit_transaction',
     ]);
   });
 

@@ -36,6 +36,18 @@ const bannerContextMobileFixture: BannerContext = {
   signals: [],
 };
 
+const bannerContextReactNativeUiFixture: BannerContext = {
+  version: 1,
+  property: 'react-native-ui',
+  deploymentId: '9cdab947-7715-4789-8f28-b4ae2fdf9403',
+  experience: 'us-cpra',
+  variant: 'compact',
+  theme: 'dark',
+  locale: 'en-US',
+  layersSeen: ['banner'],
+  signals: [],
+};
+
 const decodeRight = (input: unknown): BannerContext => {
   const decoded = BannerContext.decode(input);
   if (isLeft(decoded)) throw new Error('Expected BannerContext to decode');
@@ -43,9 +55,12 @@ const decodeRight = (input: unknown): BannerContext => {
 };
 
 describe('BannerContext', () => {
-  it('decodes both fixtures', () => {
+  it('decodes all fixtures', () => {
     expect(decodeRight(bannerContextWebFixture)).toEqual(bannerContextWebFixture);
     expect(decodeRight(bannerContextMobileFixture)).toEqual(bannerContextMobileFixture);
+    expect(decodeRight(bannerContextReactNativeUiFixture)).toEqual(
+      bannerContextReactNativeUiFixture,
+    );
   });
 
   it('strips unknown top-level keys', () => {
@@ -142,7 +157,7 @@ describe('BannerContextOverridesDropped', () => {
 });
 
 describe('StoredBannerContext', () => {
-  it('decodes both fixtures', () => {
+  it('decodes all fixtures', () => {
     expect(StoredBannerContext.decode(bannerContextWebFixture)).toEqual({
       _tag: 'Right',
       right: bannerContextWebFixture,
@@ -150,6 +165,10 @@ describe('StoredBannerContext', () => {
     expect(StoredBannerContext.decode(bannerContextMobileFixture)).toEqual({
       _tag: 'Right',
       right: bannerContextMobileFixture,
+    });
+    expect(StoredBannerContext.decode(bannerContextReactNativeUiFixture)).toEqual({
+      _tag: 'Right',
+      right: bannerContextReactNativeUiFixture,
     });
   });
 

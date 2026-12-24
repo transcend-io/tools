@@ -158,4 +158,89 @@ describe('buildPendingUpdates', () => {
     expect(out['a@example.com']!.metadata).toEqual([{ key: 'signupSource', value: 'web' }]);
     expect(out['b@example.com']).not.toHaveProperty('metadata');
   });
+
+  it('stamps sourceSystem on every purpose only when provided', () => {
+    const withSource = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowA },
+      sourceSystem: 'Adobe',
+    });
+    expect(withSource['a@example.com']!.purposes![0]!).toEqual(
+      expect.objectContaining({ sourceSystem: 'Adobe' }),
+    );
+
+    const withoutSource = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowA },
+    });
+    expect(withoutSource['a@example.com']!.purposes![0]!).not.toHaveProperty('sourceSystem');
+  });
+
+  it('sends options.mergeRecordsOnConflict only when defined', () => {
+    const noMerge = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowA },
+    });
+    expect(noMerge['a@example.com']).not.toHaveProperty('options');
+
+    const mergeOnce = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowA },
+      mergeRecordsOnConflict: false,
+    });
+    expect(mergeOnce['a@example.com']!.options).toEqual({ mergeRecordsOnConflict: false });
+  });
+
+  it('maps locale and birthDate columns and omits empty values', () => {
+    const rowWithLocale = { ...rowA, localeCol: 'en-US', birthCol: '1990-05-17' };
+    const rowEmpty = { ...rowB, localeCol: '', birthCol: '' };
+    const out = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': rowWithLocale, 'b@example.com': rowEmpty },
+      localeColumn: 'localeCol',
+      birthDateColumn: 'birthCol',
+    });
+
+    expect(out['a@example.com']).toEqual(
+      expect.objectContaining({ locale: 'en-US', birthDate: '1990-05-17' }),
+    );
+    expect(out['b@example.com']).not.toHaveProperty('locale');
+    expect(out['b@example.com']).not.toHaveProperty('birthDate');
+  });
+
+  it('accepts YYYY-MM and MM-YYYY birth dates and rejects other formats', () => {
+    const ym = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': { ...rowA, birthCol: '1990-05' } },
+      birthDateColumn: 'birthCol',
+    });
+    expect(ym['a@example.com']).toEqual(expect.objectContaining({ birthDate: '1990-05' }));
+
+    const my = buildPendingUpdates({
+      ...baseParams,
+      safe: { 'a@example.com': { ...rowA, birthCol: '05-1990' } },
+      birthDateColumn: 'birthCol',
+    });
+    expect(my['a@example.com']).toEqual(expect.objectContaining({ birthDate: '05-1990' }));
+
+    expect(() =>
+      buildPendingUpdates({
+        ...baseParams,
+        safe: { 'a@example.com': { ...rowA, birthCol: '05/17/1990' } },
+        birthDateColumn: 'birthCol',
+      }),
+    ).toThrow(/Invalid birthDate/);
+  });
+
+  it('rejects full birth dates with a day outside 01-31', () => {
+    for (const bad of ['1990-02-99', '1990-05-00', '1990-05-32']) {
+      expect(() =>
+        buildPendingUpdates({
+          ...baseParams,
+          safe: { 'a@example.com': { ...rowA, birthCol: bad } },
+          birthDateColumn: 'birthCol',
+        }),
+      ).toThrow(/Invalid birthDate/);
+    }
+  });
 });

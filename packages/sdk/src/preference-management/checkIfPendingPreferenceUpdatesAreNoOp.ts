@@ -4,7 +4,7 @@ import {
   PreferenceTopicType,
 } from '@transcend-io/privacy-types';
 
-import type { PreferenceTopic } from './fetchAllPreferenceTopics.js';
+import type { PreferenceTopic } from './types.js';
 
 /**
  * Check if the pending set of updates are exactly the same as the current consent record.

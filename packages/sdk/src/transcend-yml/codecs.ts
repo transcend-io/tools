@@ -63,6 +63,10 @@ import {
   WebhookHeader,
   IsoCountryCodeCodec,
   IsoCountrySubdivisionCodeCodec,
+  AuditorColorScheme,
+  AuditorRegion,
+  FindingClass,
+  FindingSeverity,
 } from '@transcend-io/privacy-types';
 import { applyEnum, valuesOf } from '@transcend-io/type-utils';
 // eslint-disable-next-line eslint-comments/disable-enable-pair
@@ -1180,6 +1184,172 @@ export const ConsentSiteInput = t.intersection([
 /** Type override */
 export type ConsentSiteInput = t.TypeOf<typeof ConsentSiteInput>;
 
+/** A selector for an element on the page an auditor browser step acts on */
+export const ElementSelector = t.union([
+  t.type({
+    /** An element by its text */
+    text: t.string,
+  }),
+  t.type({
+    /** A button by its name */
+    buttonName: t.string,
+  }),
+  t.type({
+    /** A link by its name */
+    linkName: t.string,
+  }),
+  t.type({
+    /** Any link on the page */
+    randomLink: t.literal(true),
+  }),
+  t.type({
+    /** An element by its label */
+    label: t.string,
+  }),
+  t.type({
+    /** An element by its placeholder text */
+    placeholder: t.string,
+  }),
+  t.type({
+    /** An element by its alt text */
+    altText: t.string,
+  }),
+  t.type({
+    /** An element by a CSS selector */
+    selector: t.string,
+  }),
+]);
+
+/** Type override */
+export type ElementSelector = t.TypeOf<typeof ElementSelector>;
+
+/** A single step the auditor browser performs on the page under test */
+export const StepAction = t.union([
+  t.type({
+    /** Click an element */
+    action: t.literal('click'),
+    /** The element to click */
+    element: ElementSelector,
+  }),
+  t.type({
+    /** Type text into an element */
+    action: t.literal('type'),
+    /** The element to type into */
+    element: ElementSelector,
+    /** The text to type */
+    text: t.string,
+  }),
+  t.type({
+    /** Hover an element */
+    action: t.literal('hover'),
+    /** The element to hover */
+    element: ElementSelector,
+  }),
+  t.type({
+    /** Press a key */
+    action: t.literal('key'),
+    /** The key to press */
+    type: t.union([t.literal('Up'), t.literal('Down'), t.literal('Enter')]),
+  }),
+  t.type({
+    /** Navigate to a URL */
+    action: t.literal('navigate'),
+    /** The URL to navigate to */
+    url: t.string,
+  }),
+  t.type({
+    /** Scroll to a position on the page */
+    action: t.literal('scroll'),
+    /** Horizontal scroll offset in pixels */
+    x: t.number,
+    /** Vertical scroll offset in pixels */
+    y: t.number,
+  }),
+  t.type({
+    /** Scroll to a random position on the page */
+    action: t.literal('scrollRandomly'),
+  }),
+  t.type({
+    /** Wait before the next step */
+    action: t.literal('sleep'),
+    /** How long to wait in milliseconds */
+    duration: t.number,
+  }),
+]);
+
+/** Type override */
+export type StepAction = t.TypeOf<typeof StepAction>;
+
+/**
+ * Pass or fail rules checked against a Web Auditor run's failing findings.
+ * A run passes when it completes and none of these rules are violated.
+ */
+export const WebAuditorTestAssertions = t.partial({
+  /**
+   * Fail when any failing finding is more severe than this level.
+   * A finding at exactly this severity still passes.
+   */
+  'max-severity': valuesOf(FindingSeverity, 'FindingSeverity'),
+  /** Fail when any failing finding is in one of these finding classes */
+  'forbidden-finding-classes': t.array(valuesOf(FindingClass, 'FindingClass')),
+  /** Fail when the run has more failing findings than this count */
+  'max-failed-findings': t.number,
+});
+
+/** Type override */
+export type WebAuditorTestAssertions = t.TypeOf<typeof WebAuditorTestAssertions>;
+
+/** How often a Web Auditor test syncs to a schedule on the server */
+export const WebAuditorTestSchedule = t.intersection([
+  t.type({
+    /** How often to run, in whole days */
+    'frequency-days': t.number,
+  }),
+  t.partial({
+    /** ISO 8601 date and time of the first scheduled run. Defaults to now on push. */
+    'start-at': t.string,
+  }),
+]);
+
+/** Type override */
+export type WebAuditorTestSchedule = t.TypeOf<typeof WebAuditorTestSchedule>;
+
+/**
+ * Input to define a Web Auditor test: one scan of a URL with pass or fail assertions.
+ * An entry with a `schedule` block syncs to a Web Auditor schedule on push.
+ * An entry without one only runs through `transcend auditor test`.
+ */
+export const WebAuditorTestInput = t.intersection([
+  t.type({
+    /** Unique title of the test. Push matches existing schedules by title. */
+    title: t.string,
+    /** The URL to scan */
+    url: t.string,
+  }),
+  t.partial({
+    /** Region to run the scan in. Defaults to the server default when omitted. */
+    region: valuesOf(AuditorRegion, 'AuditorRegion'),
+    /** Device viewport to emulate. Defaults to `Desktop Chrome HiDPI` on push and run. */
+    'device-type': t.string,
+    /** Browser color scheme. Defaults to `light` on push and run. */
+    'color-scheme': valuesOf(AuditorColorScheme, 'AuditorColorScheme'),
+    /** Whether to send the Global Privacy Control signal. Defaults to false on push and run. */
+    'use-gpc': t.boolean,
+    /**
+     * Steps the browser performs on the page, in order.
+     * Defaults to a short random scroll on push and run when omitted.
+     */
+    'browser-steps': t.array(StepAction),
+    /** Sync this test to a server schedule. Omit to keep the test local to the file. */
+    schedule: WebAuditorTestSchedule,
+    /** Pass or fail rules checked after a run completes */
+    assertions: WebAuditorTestAssertions,
+  }),
+]);
+
+/** Type override */
+export type WebAuditorTestInput = t.TypeOf<typeof WebAuditorTestInput>;
+
 export const PartitionInput = t.intersection([
   t.type({
     /** Name of partition */
@@ -1366,6 +1536,8 @@ export const IntlMessageInput = t.intersection([
     targetReactIntlId: t.string,
     /** The description of the message */
     description: t.string,
+    /** The type of the message, such as `DATA_COLLECTION_TITLE` */
+    type: t.string,
     /** The default message to use */
     defaultMessage: t.string,
     /** The translations */
@@ -2220,6 +2392,10 @@ export const TranscendInput = t.partial({
    * Consent site definitions (hosts that Airgap discovers, with owners and teams)
    */
   'consent-sites': t.array(ConsentSiteInput),
+  /**
+   * Web Auditor test definitions (URL scans with pass or fail assertions)
+   */
+  'web-auditor-tests': t.array(WebAuditorTestInput),
   /**
    * Consent manager definition
    */

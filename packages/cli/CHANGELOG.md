@@ -1,5 +1,120 @@
 # @transcend-io/cli
 
+## 13.14.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/sdk@4.11.1
+
+## 13.14.0
+
+### Minor Changes
+
+- 8df4939: Add the `transcend auditor test` command: it runs each `web-auditor-tests` entry (or only the titles named with `--title`) through the Web Auditor, checks the results against each test's assertions, prints one summary line per test with a link to the run, optionally writes a JSON report with `--reportFile`, and exits non-zero when any test fails or errors, so CI can gate on audit results. If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 13.13.1
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [b4c3faf]
+  - @transcend-io/custom-function-types@0.2.1
+
+## 13.13.0
+
+### Minor Changes
+
+- 089e0ed: Extend `transcend inventory pull --merge`: preserve `<<parameters...>>` tokens in the existing file and schema-check the merged result before writing, union pulled `consentSites` hosts into `consent-manager.domains` (ports stripped), and add `--overlayFile` to carry `teams`, `owners`, and `attributes` from a second file onto rows with the same identity in any section that has one. Empty overlay label lists count as unset. This supports scheduled pulls that rebase an open bot pull request branch.
+
+## 13.12.1
+
+### Patch Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+- Updated dependencies [2073282]
+- Updated dependencies [029c013]
+  - @transcend-io/sdk@4.7.0
+  - @transcend-io/privacy-types@7.12.0
+
+## 13.12.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
+### Patch Changes
+
+- Updated dependencies [85ec645]
+  - @transcend-io/sdk@4.5.0
+  - @transcend-io/privacy-types@7.11.0
+
+## 13.11.1
+
+### Patch Changes
+
+- 4e1fc33: Preference uploads can now stamp a `sourceSystem` label on every purpose (`--sourceSystem`), set `options.mergeRecordsOnConflict` (`--mergeRecordsOnConflict`), and map CSV columns to the record `locale` and `birthDate` during `configure-preference-upload`.
+- Updated dependencies [4e1fc33]
+  - @transcend-io/sdk@4.4.1
+
+## 13.11.0
+
+### Minor Changes
+
+- 41539eb: Add `transcend inventory merge` to combine transcend.yml files with conflict detection, and `--merge` on `inventory pull` to sync pulled sections into an existing file.
+- 674e2bb: Opt-in directory-based preference uploads with worker pool, schema config, and chunked CSV handling. Single-file `--file` uploads keep the legacy interactive mapper.
+
+  ## Behavior changes for existing `--directory` users
+
+  If you already upload with `--directory` and change nothing, your commands keep working, but review these differences:
+  - **No schema yet, no pool:** when no `configure-preference-upload` config exists and `--regenerate` is not passed, each file falls back to the legacy per-file interactive upload with a deprecation warning, instead of exiting. Once a config exists (or with `--regenerate`), directory runs use the worker pool.
+  - **`--concurrency` changed meaning:** it previously set the number of in-process uploads (default 10). It now sets the number of worker processes (default: your CPU core count), and each process runs up to `--uploadConcurrency` uploads at once (default 25). An unchanged command can therefore send substantially more API traffic and hit rate limits sooner. Lower `--concurrency` or `--uploadConcurrency` to stay near your previous traffic.
+  - **Auto-chunking is on by default:** pool runs split CSVs larger than `--chunkSizeMB` (default 11 MB) into `<name>_chunk_*.csv` files written next to your originals. Originals stay on disk and are not uploaded. Pass `--chunkSizeMB 0` to disable chunking.
+
+  Receipts stay where they were: the default receipts folder remains `./receipts` unless you pass `--receiptFileDir`.
+
+  ## Migrating
+  1. Run `transcend consent configure-preference-upload` once to create the schema config, or pass `--regenerate` on the upload command, so directory runs use the worker pool instead of the legacy fallback.
+  2. Check your `--concurrency` and `--uploadConcurrency` values against the new meaning above.
+  3. Confirm `--receiptFileDir` (default `./receipts`), and pass `--chunkSizeMB 0` if you don't want chunk files written into your input directory.
+
+### Patch Changes
+
+- Updated dependencies [72ce8d3]
+  - @transcend-io/sdk@4.4.0
+
+## 13.10.2
+
+### Patch Changes
+
+- 95b6a7d: Adds internal preference-upload worker pool modules and upload plan helpers for upcoming directory upload wiring (no new CLI commands in this release). Preference batch uploads also retry 503 responses in place, honor rate-limit retry delay, and fail the whole batch on 401/403 instead of splitting into single-record requests.
+- Updated dependencies [95b6a7d]
+  - @transcend-io/sdk@4.3.3
+
+## 13.10.1
+
+### Patch Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+
+## 13.10.0
+
+### Minor Changes
+
+- 388b31b: Add `transcend consent configure-preference-upload` to interactively build a reusable FileFormatState column-mapping config for preference CSV uploads.
+
+## 13.9.6
+
+### Patch Changes
+
+- a1cc1ff: No user-facing CLI behavior yet; adds internal preference-upload CSV parsers for persisted file-format column mappings.
+- Updated dependencies [93bafd0]
+  - @transcend-io/airgap.js-types@14.10.1
+
 ## 13.9.5
 
 ### Patch Changes

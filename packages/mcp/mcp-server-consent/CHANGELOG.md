@@ -1,5 +1,44 @@
 # @transcend-io/mcp-server-consent
 
+## 1.8.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/mcp-server-base@5.1.0
+  - @transcend-io/sdk@4.12.0
+
+## 1.7.5
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/sdk@4.11.1
+
+## 1.7.4
+
+### Patch Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+- Updated dependencies [85ec645]
+  - @transcend-io/sdk@4.5.0
+  - @transcend-io/privacy-types@7.11.0
+
+## 1.7.3
+
+### Patch Changes
+
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+  - @transcend-io/mcp-server-base@5.0.0
+
 ## 1.7.2
 
 ### Patch Changes

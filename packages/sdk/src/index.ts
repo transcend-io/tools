@@ -27,6 +27,7 @@ export * from './preference-management/index.js';
 export * from './preference-upload/index.js';
 export * from './administration/index.js';
 export * from './consent/index.js';
+export * from './auditor/index.js';
 export * from './dsr-automation/index.js';
 export * from './assessments/index.js';
 export * from './code-intelligence/index.js';

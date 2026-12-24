@@ -844,6 +844,7 @@ enum DatabaseModelName {
   ConsentSitePathAirgapDataFlow
   ConsentSitePathAirgapCookie
   ConsentSiteAttributeValue
+  ConsentSitePathAttributeValue
   WorkflowPreferenceMappingConfig
   PurposeSubject
   PurposeDataPoint
@@ -881,6 +882,8 @@ enum DatabaseModelName {
   auditorFinding
   auditorRun
   auditorSchedule
+  auditorScheduleAssertion
+  auditorScheduleAssertionFindingClass
   auditorRunDataFlow
   auditorRunCookie
   backendCache
@@ -917,6 +920,8 @@ enum DatabaseModelName {
   assessmentSection
   assessmentEmailSet
   assessmentFormTemplate
+  assessmentFormTemplateDraft
+  assessmentFormTemplateVersion
   assessmentFormComment
   assessmentFormExternalAssignee
   assessmentSectionExternalAssignee
@@ -1185,6 +1190,7 @@ enum AttributeSupportedResourceType {
   auditorSchedule
   businessEntity
   consentSite
+  consentSitePath
   dataSubCategory
   dataPoint
   dataPointLevel
@@ -2058,6 +2064,29 @@ enum TrackerOverrideModule {
   YouTubePrivacyEnhancedMode
 }
 
+enum USStateIABSignal {
+  GPP_USCA
+  GPP_USVA
+  GPP_USCO
+  GPP_USUT
+  GPP_USCT
+  GPP_USFL
+  GPP_USMT
+  GPP_USOR
+  GPP_USTX
+  GPP_USDE
+  GPP_USIA
+  GPP_USNE
+  GPP_USNH
+  GPP_USNJ
+  GPP_USTN
+  GPP_USMN
+  GPP_USMD
+  GPP_USIN
+  GPP_USKY
+  GPP_USRI
+}
+
 enum AssessmentQuestionCommentType {
   INTERNAL
   RESPONDENT
@@ -2435,6 +2464,36 @@ enum ComplianceReportSnapshotType {
   AUTO_SAVE
   REPROCESS_SAVE
   PROMOTE_SAVE
+}
+
+enum ConditionalFormMatchMode {
+  ALL
+  ANY
+}
+
+enum ConditionalFormOperator {
+  EQUALS
+  NOT_EQUALS
+  IN
+  NOT_IN
+  IS_FILLED
+  IS_EMPTY
+}
+
+enum ConditionalFormValidationErrorCode {
+  EMPTY_FIELDS
+  UNKNOWN_IDENTIFIER
+  DUPLICATE_IDENTIFIER
+  EMPTY_RULE_GROUP
+  INVALID_DEPENDENCY_ORDER
+  INVALID_OPERATOR_VALUES
+  INVALID_SELECT_OPTION_VALUE
+  MISSING_UNIQUE_IDENTIFIER
+}
+
+enum ConditionalFormVisibilityAction {
+  SHOW
+  HIDE
 }
 
 enum ConnectorType {
@@ -2870,6 +2929,7 @@ enum DsrErrorCode {
   DRAFT_WORKFLOW_CONFIG
   DUPLICATE_OPEN_REQUEST
   OPEN_PARENT_REQUEST
+  IDENTIFIER_NOT_ALLOWED_ON_FORM
 }
 
 enum DsrRequestOutcome {
@@ -3255,6 +3315,7 @@ enum OpfsFirstRoutingReason {
   ANDROID_STREAMSAVER_CANCEL_RETRY
   STREAMSAVER_CANCEL_RETRY
   WEBKIT_STREAM_SAVER_FAILURE_RETRY
+  STREAM_SAVER_FAILURE_RETRY
   LARGE_ARCHIVE_OPFS_FIRST
 }
 
@@ -4602,6 +4663,12 @@ enum OrganizationTier {
   INTERNAL
 }
 
+enum PolicyEngineBundleOrderField {
+  CREATED_AT
+  BUNDLE_NAME
+  STATUS
+}
+
 enum PolicyEngineBundleStatus {
   ACTIVE
   INACTIVE
@@ -5493,7 +5560,9 @@ type Query {
   assessmentFormComments(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsPayload!
   assessmentFormCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsTokenPayload!
   assessmentForms(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormFiltersInput, orderBy: [AssessmentFormRawOrder!]): AssessmentFormsPayload!
+  assessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): AssessmentFormTemplateDraftPayload!
   assessmentFormTemplates(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormTemplateFiltersInput): AssessmentFormTemplatesPayload!
+  assessmentFormTemplateVersions(input: AssessmentFormTemplateVersionsInput!): AssessmentFormTemplateVersionsPayload!
   assessmentFormToken(input: TokenInput!): AssessmentFormTokenPayload!
   assessmentGroups(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentGroupFiltersInput): AssessmentGroupsPayload!
   assessmentGroupToken(input: TokenInput!): AssessmentGroupTokenPayload!
@@ -5543,6 +5612,7 @@ type Query {
   consentManagerConfigurationJson(id: ID!): ConsentManagerConfigurationJsonPayload!
   consentManagerTheme(input: AirgapBundleInput!): ConsentManagerThemePayload!
   consentManagerUIs(first: Int, offset: Int = 0, last: Int): ConsentManagerUIsPayload!
+  consentManagerUnpublishedChanges(id: ID!): ConsentManagerUnpublishedChangesPayload!
   consentPartitions(first: Int, offset: Int = 0, last: Int, filterBy: ConsentPartitionFiltersInput): ConsentPartitionsPayload!
   consentSdks(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: ConsentSdkFiltersInput): ConsentSdksPayload!
   consentServices(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentServicesInput): ConsentServicesPayload!
@@ -5633,7 +5703,7 @@ type Query {
   parentOrganizationTeams(first: Int, offset: Int = 0, last: Int, filterBy: ParentTeamFiltersInput, orderBy: [TeamOrder!]): ParentOrganizationTeamsPayload!
   plugins(first: Int, offset: Int = 0, last: Int, filterBy: PluginsFiltersInput): PluginsPayload!
   policyEngineBundle(id: ID!): PolicyEngineBundle!
-  policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput): PolicyEngineBundlesPayload!
+  policyEngineBundles(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleFilterInput, orderBy: [PolicyEngineBundleOrder!]): PolicyEngineBundlesPayload!
   policyEngineBundleVersion(id: ID!): PolicyEngineBundleVersion!
   policyEngineBundleVersions(first: Int, offset: Int = 0, last: Int, filterBy: PolicyEngineBundleVersionsFilterInput!): PolicyEngineBundleVersionsPayload!
   possibleDataSiloDependencies(first: Int, offset: Int = 0, last: Int, filterBy: PossibleDataSiloDependencyFilterInput!): PossibleDataSiloDependenciesPayload!
@@ -5871,6 +5941,7 @@ type Mutation {
   deleteAssessmentEmailSets(input: DeleteAssessmentEmailSetsInput!): DeleteAssessmentEmailSetsPayload!
   deleteAssessmentFormComments(input: DeleteAssessmentFormCommentsInput!): DeleteAssessmentFormCommentsPayload!
   deleteAssessmentForms(input: DeleteAssessmentFormsInput!): DeleteAssessmentFormsPayload!
+  deleteAssessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): DeleteAssessmentFormTemplateDraftPayload!
   deleteAssessmentFormTemplates(input: DeleteAssessmentFormTemplatesInput!): DeleteAssessmentFormTemplatesPayload!
   deleteAssessmentGroups(input: DeleteAssessmentGroupsInput!): DeleteAssessmentGroupsPayload!
   deleteAssessmentQuestionComments(input: DeleteAssessmentQuestionCommentsInput!): DeleteAssessmentQuestionCommentsPayload!
@@ -6009,6 +6080,7 @@ type Mutation {
   redactRequestFiles(input: RedactRequestFilesInput!): RedactRequestFilesPayload!
   refetchSubDataPointSample(input: RefetchSubDataPointSampleInput!): RefetchSubDataPointSamplePayload!
   rejectRequestDataSilos(input: RejectRequestDataSilosInput!): RejectRequestDataSilosPayload!
+  removeAirgapPrefixModulesFromAirgapBundle(input: RemoveAirgapPrefixModulesFromAirgapBundleInput!): RemoveAirgapPrefixModulesFromAirgapBundlePayload!
   removeDataSiloFromWorkflowConfig(input: WorkflowDataSiloInput!): RemoveDataSiloFromWorkflowConfigPayload!
   removeEnrichersFromWorkflowConfig(input: RemoveEnrichersFromWorkflowConfigInput!): RemoveEnrichersFromWorkflowConfigPayload!
   removeFileUploadsFromWorkflowConfig(input: RemoveFileUploadsFromWorkflowConfigInput!): RemoveFileUploadsFromWorkflowConfigPayload!
@@ -6034,6 +6106,7 @@ type Mutation {
   resolveAssessmentSectionComments(input: ResolveAssessmentSectionCommentsInput!): ResolveAssessmentSectionCommentsPayload!
   resolvePrivacyCenterAccessToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): ResolvePrivacyCenterAccessTokenPayload!
   restartSiloObjectClassifications(input: RestartSiloObjectClassificationsInput!): RestartSiloObjectClassificationsPayload!
+  restoreAssessmentFormTemplateVersion(input: RestoreAssessmentFormTemplateVersionInput!): RestoreAssessmentFormTemplateVersionPayload!
   restoreCustomFunction(input: RestoreCustomFunctionInput!): RestoreCustomFunctionPayload!
   restoreCustomFunctionVersion(input: RestoreCustomFunctionVersionInput!): RestoreCustomFunctionVersionPayload!
   restoreDataSilos(input: RestoreDataSilosInput!): RestoreDataSilosPayload!
@@ -6046,6 +6119,7 @@ type Mutation {
   retryProfileDataPoint(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointPayload!
   retryProfileDataPointSecondary(id: ID!, input: RetryProfileDataPointInput): RetryProfileDataPointSecondaryPayload!
   retryRequestDataSilo(id: ID!): RetryRequestDataSiloPayload!
+  retryRequestDataSiloErrors(id: ID!): RetryRequestDataSiloErrorsPayload!
   retryRequestEnricher(id: ID!): RetryRequestEnricherPayload!
   revealConsentIdentifierEncryptionKey(dhEncrypted: String!): RevealConsentIdentifierEncryptionKeyPayload!
   revealRootSombraSecret(dhEncrypted: String!): RevealRootSombraSecretPayload!
@@ -6057,6 +6131,7 @@ type Mutation {
   rotateSombraRootKeys(dhEncrypted: String!): RotateSombraRootKeysPayload!
   runAuditor(input: AuditorRunInput!): RunAuditorPayload!
   runCustomFunction(input: RunCustomFunctionInput!, dhEncrypted: String): RunCustomFunctionPayload!
+  saveAssessmentFormTemplateDraft(input: SaveAssessmentFormTemplateDraftInput!): SaveAssessmentFormTemplateDraftPayload!
   saveComplianceReport(input: SaveComplianceReportInput!): SaveComplianceReportPayload!
   savePaVCompletionStatus(input: MarkBulkRequestsAsCompletedInput!): SavePaVCompletionStatusPayload!
   selectAssessmentQuestionAnswers(input: SelectAssessmentQuestionAnswerInput!): SelectAssessmentQuestionAnswersPayload!
@@ -6112,6 +6187,7 @@ type Mutation {
   updateAction(input: UpdateActionInput!): UpdateActionPayload!
   updateActionItemCollection(input: UpdateActionItemCollectionInput!): UpdateActionItemCollectionPayload!
   updateActionItems(input: UpdateActionItemsInput!): UpdateActionItemsPayload!
+  updateAirgapPrefixModuleOnAirgapBundle(input: UpdateAirgapPrefixModuleOnAirgapBundleInput!): UpdateAirgapPrefixModuleOnAirgapBundlePayload!
   updateAiSetting(input: UpdateAiSettingInput!): UpdateAiSettingPayload!
   updateApiKey(input: UpdateApiKeyInput!): UpdateApiKeyPayload!
   updateAssessmentEmailSet(input: UpdateAssessmentEmailSetInput!): UpdateAssessmentEmailSetPayload!
@@ -6855,6 +6931,7 @@ input AirgapBundleVersionsInput {
   isTest: Boolean!
   cdn: AirgapCdn
   airgapNamespace: String
+  requireCoreModule: Boolean
 }
 
 type AirgapCookieOrDataFlowPreview {
@@ -7348,6 +7425,7 @@ type AssessmentFormRaw {
   retentionSchedule: RetentionSchedule
   attributeValues: [AttributeValue!]!
   isTriggerEnabled: Boolean!
+  templateVersionNumber: Int
   triggers: [AssessmentTriggerRaw!]!
   triggeredByForm: AssessmentFormPreview
   triggeredForms: [AssessmentFormPreview!]!
@@ -7379,6 +7457,21 @@ input AssessmentFormSyncRowsInput {
 type AssessmentFormTemplateAttributePreview {
   id: ID!
   title: String!
+}
+
+type AssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  draft: AssessmentFormTemplateDraft
+}
+
+type AssessmentFormTemplateDraft {
+  id: ID!
+  content: String!
+  updatedAt: Date!
+}
+
+input AssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
 }
 
 input AssessmentFormTemplateFiltersInput {
@@ -7413,6 +7506,8 @@ type AssessmentFormTemplateRaw {
   parentId: ID
   isLocked: Boolean!
   isArchived: Boolean!
+  versionNumber: Int!
+  hasDraft: Boolean!
   createdAt: Date!
   updatedAt: Date!
   sections: [AssessmentSectionRaw!]!
@@ -7427,6 +7522,47 @@ type AssessmentFormTemplatesPayload {
   clientMutationId: String
   nodes: [AssessmentFormTemplateRaw!]!
   totalCount: Int!
+}
+
+type AssessmentFormTemplateVersion {
+  id: ID!
+  versionNumber: Int!
+  title: String!
+  description: String!
+  sections: [AssessmentFormTemplateVersionSection!]!
+  creator: UserPreview
+  createdAt: Date!
+}
+
+type AssessmentFormTemplateVersionAnswerOption {
+  value: String!
+  index: Int!
+}
+
+type AssessmentFormTemplateVersionQuestion {
+  referenceId: String!
+  title: String!
+  description: String!
+  index: Int!
+  type: AssessmentQuestionType!
+  subType: AssessmentQuestionSubType!
+  isRequired: Boolean!
+  answerOptions: [AssessmentFormTemplateVersionAnswerOption!]!
+}
+
+type AssessmentFormTemplateVersionsPayload {
+  clientMutationId: String
+  nodes: [AssessmentFormTemplateVersion!]!
+}
+
+type AssessmentFormTemplateVersionSection {
+  title: String!
+  index: Int!
+  questions: [AssessmentFormTemplateVersionQuestion!]!
+}
+
+input AssessmentFormTemplateVersionsInput {
+  assessmentFormTemplateId: ID!
 }
 
 type AssessmentFormTokenPayload {
@@ -7936,6 +8072,13 @@ type AttributeBusinessEntityResource implements AttributeResourceInterface {
   headquarterSubDivision: String
 }
 
+type AttributeConsentSitePathResource implements AttributeResourceInterface {
+  resourceType: AttributeSupportedResourceType!
+  id: ID!
+  name: String!
+  path: String!
+}
+
 type AttributeConsentSiteResource implements AttributeResourceInterface {
   resourceType: AttributeSupportedResourceType!
   id: ID!
@@ -8180,8 +8323,22 @@ type AttributeVendorResource implements AttributeResourceInterface {
   saaSVendor: SaaSVendorPreview
 }
 
+enum AuditTrailProductScopeId {
+  DATA_INVENTORY
+  CONSENT
+  PREFERENCES
+  DSR_WORKFLOWS
+  PRIVACY_CENTER
+  ASSESSMENTS
+  SOMBRA
+  DEVELOPER_TOOLS
+  ADMINISTRATION
+}
+
 input AuditEventFiltersInput {
   codes: [AuditEventCode!]
+  productScopes: [AuditTrailProductScopeId!]
+  transactionUuids: [String!]
   actorUserIds: [ID!]
   actorApiKeyIds: [ID!]
   isAutomated: Boolean
@@ -8253,6 +8410,8 @@ input AuditEventFiltersInput {
   createdAtBefore: Date
   createdAtAfter: Date
   filterMessageProperties: [MessageProperties!]
+  text: String
+  textCodes: [AuditEventCode!]
 }
 
 type AuditEventPreviewRaw {
@@ -8545,6 +8704,8 @@ type AuditorSchedule {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
   attributeValues: [AttributeValue!]!
 }
 
@@ -8557,6 +8718,8 @@ input AuditorScheduleInput {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
 }
 
 type AuditorSchedulesPayload {
@@ -8568,6 +8731,7 @@ type AuditorSchedulesPayload {
 input AuditorSchedulesFiltersInput {
   id: ID
   urlToScan: String
+  title: String
   text: String
 }
 
@@ -9653,6 +9817,70 @@ input ComponentStylesInput {
   footerLink: String
 }
 
+type ConditionalFormCondition {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormConditionGroup {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormCondition!]!
+}
+
+input ConditionalFormConditionGroupInput {
+  match: ConditionalFormMatchMode!
+  rules: [ConditionalFormConditionInput!]!
+}
+
+input ConditionalFormConditionInput {
+  dependsOnIdentifierId: ID!
+  operator: ConditionalFormOperator!
+  values: [String!]
+}
+
+type ConditionalFormRequiredRule {
+  required: Boolean!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormRequiredRuleInput {
+  required: Boolean!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalFormVisibilityRule {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroup!
+}
+
+input ConditionalFormVisibilityRuleInput {
+  action: ConditionalFormVisibilityAction!
+  when: ConditionalFormConditionGroupInput!
+}
+
+type ConditionalIdentifierFormConfig {
+  fields: [ConditionalIdentifierFormField!]!
+}
+
+input ConditionalIdentifierFormConfigInput {
+  fields: [ConditionalIdentifierFormFieldInput!]!
+}
+
+type ConditionalIdentifierFormField {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRule
+  requiredRules: ConditionalFormRequiredRule
+}
+
+input ConditionalIdentifierFormFieldInput {
+  identifierId: ID!
+  required: Boolean!
+  visibilityRules: ConditionalFormVisibilityRuleInput
+  requiredRules: ConditionalFormRequiredRuleInput
+}
+
 type ConfiguredSombra implements SombraInterface {
   id: ID!
   publicKeyECDH: String
@@ -9879,6 +10107,17 @@ type ConsentManagerUIsPayload {
   totalCount: Int!
 }
 
+type ConsentManagerUnpublishedChangesPayload {
+  clientMutationId: String
+  consentManagerUnpublishedChanges: ConsentManagerUnpublishedChanges!
+}
+
+type ConsentManagerUnpublishedChanges {
+  id: ID!
+  production: Boolean!
+  test: Boolean!
+}
+
 type ConsentPartition {
   id: ID!
   name: String!
@@ -10075,6 +10314,12 @@ type ConsentSitePath {
 input ConsentSitePathOrder {
   field: ConsentSitePathOrderField!
   direction: OrderDirection!
+}
+
+type ConsentSitePathPreview {
+  id: ID!
+  name: String!
+  path: String!
 }
 
 type ConsentSitePathsPayload {
@@ -12991,6 +13236,8 @@ type DataSubject implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
 }
 
@@ -13042,6 +13289,8 @@ interface DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
 }
 
@@ -13062,6 +13311,8 @@ type DataSubjectInternal implements DataSubjectInterface {
   responseType: String
   actions: [Action!]!
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfig
+  saleOfInfoFormIdentifiers: [SaleOfInfoFormIdentifier!]
   supportsAuthorizedAgent: Boolean!
   displayOrder: Int!
   attributeValues: [AttributeValue!]!
@@ -13236,6 +13487,11 @@ type DeleteAssessmentFormsPayload {
 
 input DeleteAssessmentFormsInput {
   ids: [ID!]!
+}
+
+type DeleteAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
 }
 
 type DeleteAssessmentFormTemplatesPayload {
@@ -16635,6 +16891,11 @@ input PolicyEngineBundleFilterInput {
   showArchived: Boolean
 }
 
+input PolicyEngineBundleOrder {
+  field: PolicyEngineBundleOrderField!
+  direction: OrderDirection!
+}
+
 type PolicyEngineBundlesPayload {
   clientMutationId: String
   nodes: [PolicyEngineBundle!]!
@@ -18079,6 +18340,16 @@ input RemoveAirgapPrefixModuleFromAirgapBundleInput {
   airgapPrefixModuleId: ID!
 }
 
+type RemoveAirgapPrefixModulesFromAirgapBundlePayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input RemoveAirgapPrefixModulesFromAirgapBundleInput {
+  airgapBundleId: ID!
+  airgapPrefixModuleIds: [ID!]!
+}
+
 type RemoveDataSiloFromWorkflowConfigPayload {
   clientMutationId: String
   success: Boolean!
@@ -18448,6 +18719,7 @@ type RequestDownloadAttempt {
   testRunId: String
   attemptElapsedMs: Float
   totalSizeBytes: Float
+  bytesDownloaded: Float
   totalNumFiles: Int
   filesCompleted: Int
   zipOutputBytes: Float
@@ -19165,6 +19437,15 @@ input RestartSiloObjectClassificationsInput {
   clearExistingClassifications: Boolean
 }
 
+type RestoreAssessmentFormTemplateVersionPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input RestoreAssessmentFormTemplateVersionInput {
+  id: ID!
+}
+
 type RestoreCustomFunctionPayload {
   clientMutationId: String
   customFunction: CustomFunction!
@@ -19301,6 +19582,12 @@ type RetryRequestDataSiloPayload {
   requestDataSilo: RequestDataSilo!
 }
 
+type RetryRequestDataSiloErrorsPayload {
+  clientMutationId: String
+  requestDataSilo: RequestDataSilo!
+  count: Int!
+}
+
 type RetryRequestEnricherPayload {
   clientMutationId: String
   requestEnricher: RequestEnricher!
@@ -19433,6 +19720,7 @@ type RocCollectionContextSchema {
   origin: String
   receivedAt: String
   deploymentId: String
+  bannerContext: String
 }
 
 type RocPreferenceSchema {
@@ -19758,6 +20046,19 @@ type SaaSVendorPreview {
   catalogs: [SaaSVendorAttachedCatalog!]
 }
 
+type SaleOfInfoFormIdentifier {
+  id: ID!
+  name: String!
+  type: IdentifierType!
+  displayTitle: DefinedMessage
+  displayDescription: DefinedMessage
+  validationErrorMessage: DefinedMessage
+  placeholder: String!
+  regex: String!
+  selectOptions: [String!]!
+  isUniqueOnPreferenceStore: Boolean!
+}
+
 type SAMLSchema {
   entryPoint: String!
   cert: String!
@@ -19772,6 +20073,17 @@ input SAMLSchemaInput {
   issuer: String
   audience: String
   acceptedClockSkewMs: Int
+}
+
+type SaveAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input SaveAssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
+  content: String!
+  versionNumber: Int!
 }
 
 type SaveComplianceReportPayload {
@@ -21899,6 +22211,11 @@ input UpdateActionItemsRollupInput {
   isAggregate: Boolean
 }
 
+type UpdateAirgapPrefixModuleOnAirgapBundlePayload {
+  clientMutationId: String
+  airgapBundleAirgapPrefixModule: AirgapBundleAirgapPrefixModule!
+}
+
 input UpdateAirgapPrefixModuleOnAirgapBundleInput {
   airgapBundleId: ID!
   airgapPrefixModuleId: ID!
@@ -22050,6 +22367,7 @@ input UpdateAssessmentFormTemplateInput {
   isLocked: Boolean
   assessmentEmailSetId: ID
   triggers: [AssessmentTriggerInput!]
+  createNewVersion: Boolean
 }
 
 input UpdateAssessmentFormTemplateRetentionScheduleInput {
@@ -22187,8 +22505,16 @@ type UpdateAuditorSchedulePayload {
 
 input UpdateAuditorScheduleInput {
   id: ID!
+  title: String
+  urlToScan: String
+  colorScheme: ColorScheme
+  deviceType: String
+  browserSteps: String
+  scheduleStartAt: Date
+  scheduleFrequency: String
   useGPC: Boolean
   region: AuditorGQLRegionEnum
+  assertions: String
 }
 
 type UpdateBusinessEntitiesPayload {
@@ -23725,6 +24051,7 @@ input UpdateSubjectInput {
   displayOrder: Int
   actions: [RequestAction!]
   saleOfInfoRegionList: [String!]
+  saleOfInfoFormSettings: ConditionalIdentifierFormConfigInput
   loginInstructions: String
   disabledInstructions: String
   missingPreferenceRecordBehavior: MissingPreferenceRecordBehavior

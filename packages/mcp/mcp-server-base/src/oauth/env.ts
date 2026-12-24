@@ -7,6 +7,9 @@ export const MCP_SKIP_CONFIRMATION_ENV = 'MCP_SKIP_CONFIRMATION';
 /** Environment variable that registers tools marked `experimental: true` when set to `1`. */
 export const TRANSCEND_MCP_EXPERIMENTAL_ENV = 'TRANSCEND_MCP_EXPERIMENTAL';
 
+/** Environment variable that stops OAuth sign-in from launching a browser when set to `1`. */
+export const TRANSCEND_MCP_NO_BROWSER_ENV = 'TRANSCEND_MCP_NO_BROWSER';
+
 /**
  * Returns true when test-only environment overrides are enabled.
  * Requires `ALLOW_TEST_OVERRIDES=1`; unset or any other value is treated as disabled.
@@ -29,6 +32,14 @@ export function skipConfirmation(): boolean {
  */
 export function experimentalToolsEnabled(): boolean {
   return process.env[TRANSCEND_MCP_EXPERIMENTAL_ENV] === '1';
+}
+
+/**
+ * Returns true when OAuth sign-in must not launch a browser.
+ * Requires `TRANSCEND_MCP_NO_BROWSER=1`; unset or any other value lets it open.
+ */
+export function browserLaunchDisabled(): boolean {
+  return process.env[TRANSCEND_MCP_NO_BROWSER_ENV] === '1';
 }
 
 /**

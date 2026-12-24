@@ -1,5 +1,123 @@
 # @transcend-io/mcp
 
+## 2.7.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/mcp-server-base@5.1.0
+  - @transcend-io/mcp-server-admin@2.7.0
+  - @transcend-io/mcp-server-assessment@2.4.0
+  - @transcend-io/mcp-server-config@0.6.0
+  - @transcend-io/mcp-server-consent@1.8.0
+  - @transcend-io/mcp-server-custom-functions@0.6.0
+  - @transcend-io/mcp-server-discovery@1.4.0
+  - @transcend-io/mcp-server-dsr@2.5.0
+  - @transcend-io/mcp-server-inventory@1.6.0
+  - @transcend-io/mcp-server-preferences@0.12.0
+  - @transcend-io/mcp-server-privacy-center@0.5.0
+  - @transcend-io/mcp-server-workflows@1.5.0
+
+## 2.6.12
+
+### Patch Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+- Updated dependencies [b6a9a33]
+  - @transcend-io/mcp-server-admin@2.6.0
+  - @transcend-io/mcp-server-assessment@2.3.4
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/mcp-server-config@0.5.6
+  - @transcend-io/mcp-server-consent@1.7.5
+  - @transcend-io/mcp-server-custom-functions@0.5.4
+  - @transcend-io/mcp-server-discovery@1.3.4
+  - @transcend-io/mcp-server-docs@0.10.3
+  - @transcend-io/mcp-server-dsr@2.4.4
+  - @transcend-io/mcp-server-inventory@1.5.4
+  - @transcend-io/mcp-server-policy@0.4.4
+  - @transcend-io/mcp-server-preferences@0.11.4
+  - @transcend-io/mcp-server-privacy-center@0.4.4
+  - @transcend-io/mcp-server-workflows@1.4.4
+
+## 2.6.11
+
+### Patch Changes
+
+- 4513c96: Add `admin_get_audit_transaction` to the Admin MCP server. It returns the full before and after state for every event in one audit transaction, reusing the list tool shaping helpers with a larger per-value cap.
+- Updated dependencies [4513c96]
+  - @transcend-io/mcp-server-admin@2.5.0
+
+## 2.6.10
+
+### Patch Changes
+
+- f82199c: Add `admin_list_audit_events` to the Admin MCP server. It lists configuration audit trail events grouped by transaction, with product, event type, actor, channel, date, and resource filters. Add the `viewAuditEvents` scope to the Admin server OAuth scopes in the SDK.
+- Updated dependencies [f82199c]
+  - @transcend-io/mcp-server-admin@2.4.0
+
+## 2.6.9
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [3d8bcf0]
+  - @transcend-io/mcp-server-base@5.0.3
+
+## 2.6.8
+
+### Patch Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+- Updated dependencies [029c013]
+  - @transcend-io/mcp-server-config@0.5.5
+
+## 2.6.7
+
+### Patch Changes
+
+- d1c9d91: Add `TRANSCEND_MCP_NO_BROWSER=1` to log the OAuth sign-in URL instead of opening a browser. The MCP test config sets it, so tests no longer open real browser tabs.
+- Updated dependencies [d1c9d91]
+  - @transcend-io/mcp-server-base@5.0.2
+
+## 2.6.6
+
+### Patch Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+- Updated dependencies [85ec645]
+  - @transcend-io/mcp-server-consent@1.7.4
+
+## 2.6.5
+
+### Patch Changes
+
+- 3515d74: Allow React 18 as the optional `react` peer, alongside React 19.
+- Updated dependencies [3515d74]
+  - @transcend-io/mcp-server-base@5.0.1
+
+## 2.6.4
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@5.0.0
+- @transcend-io/mcp-server-consent@1.7.3
+- @transcend-io/mcp-server-admin@2.3.3
+- @transcend-io/mcp-server-assessment@2.3.3
+- @transcend-io/mcp-server-config@0.5.4
+- @transcend-io/mcp-server-custom-functions@0.5.3
+- @transcend-io/mcp-server-discovery@1.3.3
+- @transcend-io/mcp-server-docs@0.10.2
+- @transcend-io/mcp-server-dsr@2.4.3
+- @transcend-io/mcp-server-inventory@1.5.3
+- @transcend-io/mcp-server-policy@0.4.3
+- @transcend-io/mcp-server-preferences@0.11.3
+- @transcend-io/mcp-server-privacy-center@0.4.3
+- @transcend-io/mcp-server-workflows@1.4.3
+
 ## 2.6.3
 
 ### Patch Changes

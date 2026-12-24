@@ -4,6 +4,7 @@ export enum TranscendYamlCheckRule {
   ConsentSitesInDomains = 'consentSitesInDomains',
   UniqueConsentSiteHosts = 'uniqueConsentSiteHosts',
   UniqueTrackers = 'uniqueTrackers',
+  DataCollectionTagsMatchMessages = 'dataCollectionTagsMatchMessages',
 }
 
 export enum TranscendPullResource {
@@ -38,4 +39,5 @@ export enum TranscendPullResource {
   SystemDiscovery = 'systemDiscovery',
   PreferenceWorkflowConfigs = 'preferenceWorkflowConfigs',
   WorkflowConfigs = 'workflowConfigs',
+  WebAuditorTests = 'webAuditorTests',
 }

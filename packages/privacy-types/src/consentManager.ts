@@ -170,6 +170,20 @@ export type SignedIabAgreementOption =
   (typeof SignedIabAgreementOption)[keyof typeof SignedIabAgreementOption];
 
 /**
+ * Options for consent auditing (anonymous visitor record of consent)
+ *
+ * On
+ * Off
+ */
+export const AuditConsentOption = {
+  On: 'on',
+  Off: 'off',
+} as const;
+
+/** Override type */
+export type AuditConsentOption = (typeof AuditConsentOption)[keyof typeof AuditConsentOption];
+
+/**
  * Describes whether listed countries/country subdivisions are included in an experience
  */
 export const RegionsOperator = {

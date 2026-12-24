@@ -1,4 +1,5 @@
 import {
+  AuditConsentOption,
   ConsentPrecedenceOption,
   UnknownRequestPolicy,
   TelemetryPartitionStrategy,
@@ -37,6 +38,8 @@ export interface ConsentManager {
     telemetryPartitioning: TelemetryPartitionStrategy;
     /** Signed IAB agreement */
     signedIabAgreement: SignedIabAgreementOption;
+    /** Consent auditing (anonymous visitor record of consent) */
+    auditConsent: AuditConsentOption;
     /** Sync groups */
     syncGroups: string;
     /** Partition parameter */

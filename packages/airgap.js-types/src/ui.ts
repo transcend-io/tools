@@ -371,7 +371,7 @@ const BannerContextRequired = t.type({
   /** Schema version. Any number decodes, so the shape can be incremented. */
   version: t.number,
   /** Client surface that collected consent. */
-  property: t.union([t.literal('web'), t.literal('mobile')]),
+  property: t.union([t.literal('web'), t.literal('mobile'), t.literal('react-native-ui')]),
   /** Consent UI deployment id. */
   deploymentId: t.string,
   /** Experience slug or name shown to the user. */

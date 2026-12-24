@@ -46,7 +46,9 @@ const toolByName = (name: string) => allTools.find((t) => t.name === name)!;
 
 describe('MCP Tool Annotations', () => {
   it('defines all umbrella tools across domain packages', () => {
-    expect(allTools.length).toBe(EXPECTED_UMBRELLA_TOOL_COUNT);
+    // Audit event tools are defined once per domain server by design, so
+    // count unique names: the umbrella registry serves each name once.
+    expect(new Set(allTools.map((tool) => tool.name)).size).toBe(EXPECTED_UMBRELLA_TOOL_COUNT);
   });
 
   it('every tool has annotations with readOnlyHint, destructiveHint, and idempotentHint', () => {

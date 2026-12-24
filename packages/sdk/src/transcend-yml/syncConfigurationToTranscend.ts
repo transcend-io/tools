@@ -16,6 +16,7 @@ import {
   syncDataCategories,
   syncConsentManager,
   syncConsentSites,
+  syncWebAuditorTests,
   syncCookies,
   syncDataFlows,
   syncDataSubject,
@@ -109,6 +110,7 @@ export async function syncConfigurationToTranscend(
     preflights,
     cookies,
     'consent-sites': consentSites,
+    'web-auditor-tests': webAuditorTests,
     'consent-manager': consentManager,
     'data-silos': dataSilos,
     'data-flows': dataFlows,
@@ -326,6 +328,15 @@ export async function syncConfigurationToTranscend(
     const consentSitesSuccess = await syncConsentSites(client, consentSites, { logger });
     if (!consentSitesSuccess) {
       recordError('consent-sites', 'Failed to sync consent sites');
+    }
+  }
+
+  // Sync Web Auditor tests. Entries without a schedule block sync nothing,
+  // and duplicate titles throw out of the sync (matching consent sites).
+  if (webAuditorTests) {
+    const webAuditorTestsSuccess = await syncWebAuditorTests(client, webAuditorTests, { logger });
+    if (!webAuditorTestsSuccess) {
+      recordError('web-auditor-tests', 'Failed to sync Web Auditor tests');
     }
   }
 

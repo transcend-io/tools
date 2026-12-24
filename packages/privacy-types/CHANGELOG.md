@@ -1,5 +1,36 @@
 # @transcend-io/privacy-types
 
+## 8.0.0
+
+### Major Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+
+## 7.13.0
+
+### Minor Changes
+
+- f82199c: Add the audit event code and audit trail product scope enums to `@transcend-io/privacy-types`, so MCP tools and other consumers share one source for them.
+
+## 7.12.0
+
+### Minor Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 7.11.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
+## 7.10.0
+
+### Minor Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- c948bd7: Add `DsrErrorCode.IdentifierNotAllowedOnForm` (`IDENTIFIER_NOT_ALLOWED_ON_FORM`) and its canonical `DSR_ERROR_MESSAGE` builder for Privacy Center form-policy rejections.
+
 ## 7.9.0
 
 ### Minor Changes

@@ -169,6 +169,25 @@ export {
 } from './tools/helpers.js';
 export { toolInputSchema } from './tools/input-schema.js';
 
+export {
+  createGetAuditTransactionTool,
+  GetAuditTransactionSchema,
+} from './tools/audit-events/get-audit-transaction.js';
+export type { GetAuditTransactionInput } from './tools/audit-events/get-audit-transaction.js';
+export {
+  createListAuditEventsTool,
+  ListAuditEventsSchema,
+} from './tools/audit-events/list-audit-events.js';
+export type { ListAuditEventsInput } from './tools/audit-events/list-audit-events.js';
+export { createListAuditEventsExecutor } from './tools/audit-events/execute-list-audit-events.js';
+export type {
+  AuditEventNode,
+  AuditEventsToolDeps,
+  AuditEventsToolOptions,
+  ListAuditEventsArgs,
+  ListAuditEventsResult,
+} from './tools/audit-events/types.js';
+
 export type {
   PromptArgument,
   PromptDefinition,

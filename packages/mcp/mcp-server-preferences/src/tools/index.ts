@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createPreferencesAppendIdentifiersTool } from './preferences_append_identifiers.js';
 import { createPreferencesDeleteTool } from './preferences_delete.js';
@@ -14,6 +22,10 @@ import { createPreferencesWritePartitionsTool } from './preferences_write_partit
 import { createPreferencesWriteWorkflowConfigsTool } from './preferences_write_workflow_configs.js';
 
 export function getPreferenceTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createPreferencesListPartitionsTool(clients),
     createPreferencesQueryTool(clients),
@@ -27,5 +39,11 @@ export function getPreferenceTools(clients: ToolClients): ToolDefinition[] {
     createPreferencesWriteOptionValuesTool(clients),
     createPreferencesListWorkflowConfigsTool(clients),
     createPreferencesWriteWorkflowConfigsTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Preferences,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Preferences,
+    }),
   ];
 }
