@@ -414,6 +414,68 @@ describe('web-auditor-tests', () => {
     ]);
   });
 
+  it('does not send scheduleStartAt on update when YAML omits start-at', async () => {
+    const existing = buildSchedule({
+      id: 'schedule-existing',
+      title: 'Existing test',
+      scheduleStartAt: '2027-01-05T09:00:00.000Z',
+    });
+    const { client, updates } = buildFakeClient([existing]);
+
+    const result = await syncConfigurationToTranscend(
+      {
+        'web-auditor-tests': [
+          {
+            title: 'Existing test',
+            url: 'https://example.com/updated',
+            schedule: { 'frequency-days': 7 },
+          },
+        ],
+      },
+      client,
+      {},
+    );
+
+    expect(result.success).toBe(true);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toHaveProperty('scheduleStartAt');
+    expect(updates[0]).toMatchObject({
+      id: 'schedule-existing',
+      urlToScan: 'https://example.com/updated',
+      scheduleFrequency: String(7 * ONE_DAY_MS),
+    });
+  });
+
+  it('clears stored assertions on update when YAML omits assertions', async () => {
+    const existing = buildSchedule({
+      id: 'schedule-existing',
+      title: 'Existing test',
+      assertions: JSON.stringify({
+        maxSeverity: 'Low',
+        forbiddenFindingClasses: ['UnexpectedCookieStored'],
+      }),
+    });
+    const { client, updates } = buildFakeClient([existing]);
+
+    const result = await syncConfigurationToTranscend(
+      {
+        'web-auditor-tests': [
+          {
+            title: 'Existing test',
+            url: 'https://example.com',
+            schedule: { 'frequency-days': 7, 'start-at': '2027-01-05T09:00:00Z' },
+          },
+        ],
+      },
+      client,
+      {},
+    );
+
+    expect(result.success).toBe(true);
+    expect(updates).toHaveLength(1);
+    expect(JSON.parse(updates[0]!.assertions!)).toEqual({});
+  });
+
   it('keeps a pulled test intact on a pull then push round trip', async () => {
     const source = buildFakeClient([
       buildSchedule({
