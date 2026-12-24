@@ -22,10 +22,3 @@ describe('audit enums in @transcend-io/privacy-types', () => {
     );
   });
 });
-
-// No drift case for `AuditTrailProductScopeId`: its values are dashboard
-// `?product=` / audit tool `product` values, not a GraphQL enum on staging.
-// The `productScopes` / `transactionUuids` filters the audit tools send are
-// still pending on the backend, so the staging schema has no such enum to
-// match against (the refresh in this PR removed the anticipatory snapshot
-// enum). Re-add a case here once staging exposes the enum.
