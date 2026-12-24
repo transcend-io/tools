@@ -6,13 +6,15 @@ These tools read and write files on your machine, so they run over `stdio` only.
 
 ## Tools
 
-| Tool                  | What it does                                                                                                            |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `config_pull`         | Writes the organization configuration to an absolute `.yml` path. Returns counts.                                       |
-| `config_diff`         | Dry-run preview: pull live state, diff the file, return a fenced diff for chat. Read-only.                              |
-| `config_push`         | Pushes a `.yml` file to Transcend. Run `config_diff` first. Needs confirmation with a change summary.                   |
-| `config_preview_push` | Structured dry-run summary and diff (like `transcend inventory push --dry-run`). Read-only.                             |
-| `config_get_schema`   | Section catalog by default; pass `resources` for partial schema, or `includeFullSchema` for the full file (very large). |
+| Tool                          | What it does                                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `config_pull`                 | Writes the organization configuration to an absolute `.yml` path. Returns counts.                                       |
+| `config_diff`                 | Dry-run preview: pull live state, diff the file, return a fenced diff for chat. Read-only.                              |
+| `config_push`                 | Pushes a `.yml` file to Transcend. Run `config_diff` first. Needs confirmation with a change summary.                   |
+| `config_preview_push`         | Structured dry-run summary and diff (like `transcend inventory push --dry-run`). Read-only.                             |
+| `config_get_schema`           | Section catalog by default; pass `resources` for partial schema, or `includeFullSchema` for the full file (very large). |
+| `admin_list_audit_events`     | List audit trail events grouped by transaction                                                                          |
+| `admin_get_audit_transaction` | Get one audit transaction with full before and after state                                                              |
 
 ## Run
 
@@ -24,7 +26,7 @@ Auth works like the other MCP servers. See the [MCP README](../README.md).
 
 ## OAuth scopes
 
-By default the server requests every scope that the pull and push paths can need.
+By default the server requests every scope that the pull and push paths can need. It also requests `ViewAuditEvents` for the audit tools.
 
 Set `TRANSCEND_CONFIG_RESOURCES` to a comma-separated list of section names (for example
 `dataSilos,purposes,consentManager`) to narrow OAuth sign-in and reject pull/push calls for

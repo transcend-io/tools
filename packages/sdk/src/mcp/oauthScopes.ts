@@ -11,6 +11,7 @@ const CONFIG_OAUTH_SCOPES: ScopeName[] = [
   ...new Set([
     ...Object.values(TR_PULL_RESOURCE_SCOPE_MAP).flat(),
     ...Object.values(TR_PUSH_RESOURCE_SCOPE_MAP).flat(),
+    ScopeName.ViewAuditEvents,
   ]),
 ].sort();
 
@@ -32,6 +33,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewAssignedAssessments,
     ScopeName.ManageAssessments,
     ScopeName.ManageAssignedAssessments,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Config]: CONFIG_OAUTH_SCOPES,
   [TranscendMcpServer.Consent]: [
@@ -45,11 +47,13 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageConsentManagerDeveloperSettings,
     ScopeName.ViewPreferenceStoreSettings,
     ScopeName.ManagePreferenceStoreSettings,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.CustomFunctions]: [
     ScopeName.ViewCustomFunction,
     ScopeName.ManageCustomFunction,
     ScopeName.ConnectDataSilos,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Discovery]: [
     ScopeName.ViewDataMap,
@@ -59,6 +63,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewPrompts,
     ScopeName.ViewPromptRuns,
     ScopeName.ExecutePrompt,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Dsr]: [
     ScopeName.ViewRequests,
@@ -74,6 +79,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageRequestIdentities,
     ScopeName.ViewDataSubjectRequestSettings,
     ScopeName.ManageDataSubjectRequestSettings,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Inventory]: [
     ScopeName.ViewDataMap,
@@ -90,7 +96,10 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageDataSubjectRequestSettings,
     ScopeName.ViewGlobalAttributes,
     ScopeName.ManageGlobalAttributes,
+    ScopeName.ViewAuditEvents,
   ],
+  // No ViewAuditEvents: the Policy server has no audit tools until Seneca
+  // policy bundles emit audit events to scope them by.
   [TranscendMcpServer.Policy]: [
     ScopeName.ViewPolicyEngineBundles,
     ScopeName.ActivatePolicyEngineBundles,
@@ -105,6 +114,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewDataSubjectRequestSettings,
     ScopeName.ViewDataMap,
     ScopeName.ManageWorkflows,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.PrivacyCenter]: [
     ScopeName.ViewPrivacyCenter,
@@ -113,8 +123,13 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageIntlMessages,
     ScopeName.ViewPolicies,
     ScopeName.ManagePolicies,
+    ScopeName.ViewAuditEvents,
   ],
-  [TranscendMcpServer.Workflows]: [ScopeName.ViewEmailTemplates, ScopeName.ManageEmailTemplates],
+  [TranscendMcpServer.Workflows]: [
+    ScopeName.ViewEmailTemplates,
+    ScopeName.ManageEmailTemplates,
+    ScopeName.ViewAuditEvents,
+  ],
 };
 
 /** npm package name for each domain MCP server. */

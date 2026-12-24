@@ -17,6 +17,8 @@ const EXPECTED_TOOL_NAMES = [
   'dsr_write_enrichers',
   'dsr_list_actions',
   'dsr_write_actions',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 describe('DSR Tools', () => {
@@ -58,9 +60,9 @@ describe('DSR Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 14 tools with expected names', () => {
+  it('registers exactly 16 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(16);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

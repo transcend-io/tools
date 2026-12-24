@@ -1,9 +1,9 @@
+import { ListAuditEventsSchema } from '@transcend-io/mcp-server-base';
 import { AuditEventCode, AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { AuditEventNode } from '../src/graphql.js';
 import { getAdminTools } from '../src/tools.js';
-import { ListAuditEventsSchema } from '../src/tools/admin_list_audit_events.js';
 
 const JWT = 'eyJhbGciOiJIUzI1NiJ9.eyJzb21icmFJZCI6InNvbWJyYS0xIn0.signaturepart';
 
