@@ -198,8 +198,11 @@ export type AuditEventCode = (typeof AuditEventCode)[keyof typeof AuditEventCode
 
 /**
  * Workspace product domains for the unified Audit Trail (`?product=...`).
- * Values match the GraphQL `AuditTrailProductScopeId` enum exactly, so one
- * value works in dashboard URLs and API filters.
+ * One value identifies the product in dashboard URLs and in the MCP audit
+ * tools' `product` argument and per-server scope. The GraphQL
+ * `productScopes` filter the audit tools send these values as has not
+ * landed on staging yet, so `schema.graphql` has no
+ * `AuditTrailProductScopeId` enum for them to match.
  */
 export const AuditTrailProductScopeId = {
   DataInventory: 'DATA_INVENTORY',
