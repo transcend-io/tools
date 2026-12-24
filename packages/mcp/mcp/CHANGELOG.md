@@ -1,5 +1,11 @@
 # @transcend-io/mcp
 
+## 2.7.1
+
+### Patch Changes
+
+- 3ea70f5: Clarify that `AuditTrailProductScopeId` values are dashboard and MCP audit tool product values. The GraphQL `productScopes` filter has not landed on staging yet, so there is no matching GraphQL enum in the committed schema. No runtime change.
+
 ## 2.7.0
 
 ### Minor Changes
