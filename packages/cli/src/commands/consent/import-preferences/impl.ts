@@ -66,13 +66,35 @@ interface PartReport {
   validationSummary?: Record<string, unknown>;
 }
 
+/**
+ * Lifecycle status returned by the preference import control API.
+ *
+ * Values mirror the backend `PreferenceImportStatus` enum.
+ */
+export enum PreferenceImportStatus {
+  Uploading = 'UPLOADING',
+  NeedsInput = 'NEEDS_INPUT',
+  Ready = 'READY',
+  Queued = 'QUEUED',
+  Processing = 'PROCESSING',
+  Paused = 'PAUSED',
+  Completed = 'COMPLETED',
+  CompletedWithErrors = 'COMPLETED_WITH_ERRORS',
+  Failed = 'FAILED',
+  Cancelled = 'CANCELLED',
+}
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024 * 1024;
 const ROWS_PER_PART = 5000;
 const PROFILE_ROW_LIMIT = 1000;
 const MAX_STORED_ISSUES = 1000;
 const MAX_PART_ATTEMPTS = 3;
 const DEFAULT_REPORT_NAME = 'preference-import-report.json';
-const TERMINAL_FAILURE_STATUSES = new Set(['CompletedWithErrors', 'Failed', 'Cancelled']);
+const TERMINAL_FAILURE_STATUSES = new Set([
+  PreferenceImportStatus.CompletedWithErrors,
+  PreferenceImportStatus.Failed,
+  PreferenceImportStatus.Cancelled,
+]);
 
 /**
  * Escape one CSV field. Quote only when the value needs it.
@@ -429,21 +451,16 @@ export async function importPreferences(
   const parts: PartReport[] = [];
   const acc = createAccumulator();
   let importId: string | undefined;
+  let sombraBaseUrl: string | undefined;
   let needsInput = false;
 
   const uploadPart = async (partCsv: string, partNumber: number): Promise<PartUploadResponse> => {
-    const sombraBaseUrl = await resolveSombraBaseUrl({
-      transcendUrl: baseUrl,
-      auth,
-      sombraAuth,
-      sombraUrl: this.process.env.SOMBRA_URL,
-    });
     // Parts upload sequentially in v1. Uploads stay sequential so part
     // order and retry state remain simple. Concurrency can come later.
     for (let attempt = 0; attempt < MAX_PART_ATTEMPTS; attempt += 1) {
       let response: Response;
       try {
-        response = await fetchFn(`${sombraBaseUrl}/v1/preference-import/part`, {
+        response = await fetchFn(`${sombraBaseUrl!}/v1/preference-import/part`, {
           method: 'POST',
           headers: {
             ...authHeader,
@@ -476,6 +493,22 @@ export async function importPreferences(
   };
 
   if (!dryRun) {
+    // Resolve the Sombra URL once, before creating the import, so a
+    // misconfigured org fails fast instead of orphaning the import and
+    // every part upload avoids a redundant organization lookup.
+    try {
+      sombraBaseUrl = await resolveSombraBaseUrl({
+        transcendUrl: baseUrl,
+        auth,
+        sombraAuth,
+        sombraUrl: this.process.env.SOMBRA_URL,
+      });
+    } catch (error) {
+      fail(
+        2,
+        `Could not resolve the Sombra URL: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     const createBody: Record<string, unknown> = {
       fileName: path.basename(file),
       byteSize,
@@ -631,7 +664,7 @@ export async function importPreferences(
       parts,
       importId,
       status,
-      needsInput: needsInput || status === 'NeedsInput',
+      needsInput: needsInput || status === PreferenceImportStatus.NeedsInput,
       valid: validation === null ? !needsInput : acc.issueCount === 0 && !needsInput,
     };
     const reportPath = reportFile ?? path.join(this.process.cwd(), DEFAULT_REPORT_NAME);
@@ -667,7 +700,7 @@ export async function importPreferences(
     exit(2);
   }
 
-  let completeStatus: string | undefined;
+  let completeStatus: PreferenceImportStatus | undefined;
   {
     let completeResponse!: Response;
     try {
@@ -688,13 +721,15 @@ export async function importPreferences(
         `Failed to complete import ${importId}: ${await describeHttpFailure(completeResponse)}`,
       );
     }
-    const completed = (await readJsonSafe(completeResponse)) as { status?: string } | undefined;
+    const completed = (await readJsonSafe(completeResponse)) as
+      | { status?: PreferenceImportStatus }
+      | undefined;
     completeStatus = completed?.status;
   }
 
-  if (needsInput || completeStatus === 'NeedsInput') {
+  if (needsInput || completeStatus === PreferenceImportStatus.NeedsInput) {
     needsInput = true;
-    await writeReport(completeStatus ?? 'NeedsInput');
+    await writeReport(completeStatus ?? PreferenceImportStatus.NeedsInput);
     fail(
       2,
       `Import ${importId} needs input. Nothing was written. ` +
@@ -706,7 +741,7 @@ export async function importPreferences(
   if (!wait) {
     this.logger.info(
       colors.green(
-        `Import ${importId} is ${completeStatus ?? 'Ready'}. ` +
+        `Import ${importId} is ${completeStatus ?? PreferenceImportStatus.Ready}. ` +
           'Track progress in the Transcend dashboard Imports page.',
       ),
     );
@@ -720,7 +755,7 @@ export async function importPreferences(
   for (;;) {
     let statusBody:
       | {
-          status?: string;
+          status?: PreferenceImportStatus;
           totalRows?: number;
           succeededRows?: number;
           failedRows?: number;
@@ -756,7 +791,7 @@ export async function importPreferences(
             `skipped ${statusBody.skippedRows ?? 0} of ${statusBody.totalRows ?? totalRows}).`,
         ),
       );
-      if (status === 'Completed') {
+      if (status === PreferenceImportStatus.Completed) {
         this.logger.info(colors.green(`Import ${importId} completed.`));
         if (reportFile) {
           await writeReport(status);
@@ -767,7 +802,7 @@ export async function importPreferences(
         await writeReport(status);
         fail(4, `Import ${importId} ended with status ${status}. See the report for details.`);
       }
-      if (status === 'NeedsInput') {
+      if (status === PreferenceImportStatus.NeedsInput) {
         needsInput = true;
         await writeReport(status);
         fail(

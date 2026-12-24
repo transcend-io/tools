@@ -55,4 +55,4 @@ ${examples}
 - \`0\`: Dry run valid, import ready, or waited import completed.
 - \`2\`: Usage, config, validation, or upload error. The import needs input when it was created.
 - \`3\`: Timed out waiting for the import to finish.
-- \`4\`: Waited import ended in CompletedWithErrors, Failed, or Cancelled.`;
+- \`4\`: Waited import ended in COMPLETED_WITH_ERRORS, FAILED, or CANCELLED.`;

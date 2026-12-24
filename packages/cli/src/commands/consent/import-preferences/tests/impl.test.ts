@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildContextForTest } from '../../../../lib/tests/helpers/buildContextForTest.js';
 import {
   importPreferences,
+  PreferenceImportStatus,
   type ImportPreferencesCommandFlags,
   type ImportPreferencesDeps,
 } from '../impl.js';
@@ -63,6 +64,8 @@ interface FakeFetchOptions {
   completeStatus?: string;
   /** Fail the first part upload with a 500 */
   failFirstPartWith500?: boolean;
+  /** Fail Sombra URL resolution */
+  failSombraResolve?: boolean;
   /** Status poll sequence for GET status calls */
   statusSequence?: string[];
 }
@@ -83,7 +86,12 @@ function buildDeps(options: {
   const server = options.server ?? {};
   const writes = new Map<string, string>();
   const sleepFn = vi.fn(async () => undefined);
-  const resolveSombraBaseUrl = vi.fn(async () => 'https://sombra.example.com');
+  const resolveSombraBaseUrl = vi.fn(async () => {
+    if (server.failSombraResolve) {
+      throw new Error('no sombra configured');
+    }
+    return 'https://sombra.example.com';
+  });
   let partAttempts = 0;
   let statusIndex = 0;
 
@@ -92,7 +100,10 @@ function buildDeps(options: {
       const url = String(input);
       const method = init?.method ?? 'GET';
       if (method === 'POST' && url.endsWith('/v1/preference-imports')) {
-        return jsonResponse({ importId: 'import-1', status: 'Uploading', partition: 'us' }, 201);
+        return jsonResponse(
+          { importId: 'import-1', status: PreferenceImportStatus.Uploading, partition: 'us' },
+          201,
+        );
       }
       if (url.includes('/v1/preference-import/part')) {
         partAttempts += 1;
@@ -111,17 +122,17 @@ function buildDeps(options: {
         });
       }
       if (method === 'POST' && url.endsWith('/complete')) {
-        return jsonResponse({ status: server.completeStatus ?? 'Ready' });
+        return jsonResponse({ status: server.completeStatus ?? PreferenceImportStatus.Ready });
       }
       if (method === 'GET') {
-        const sequence = server.statusSequence ?? ['Completed'];
+        const sequence = server.statusSequence ?? [PreferenceImportStatus.Completed];
         const status = sequence[Math.min(statusIndex, sequence.length - 1)]!;
         statusIndex += 1;
         return jsonResponse({
           status,
           partCount: 1,
           totalRows: 2,
-          succeededRows: status === 'Completed' ? 2 : 0,
+          succeededRows: status === PreferenceImportStatus.Completed ? 2 : 0,
           failedRows: 0,
           skippedRows: 0,
         });
@@ -248,9 +259,11 @@ describe('importPreferences', () => {
 
   it('live run creates once, posts sequenced parts with headers, then completes', async () => {
     const csv = buildCsv(5001);
-    const { deps, fetchImpl } = buildDeps({ csv });
+    const { deps, fetchImpl, resolveSombraBaseUrl } = buildDeps({ csv });
 
     await importPreferences.call(ctx, baseFlags, deps);
+
+    expect(resolveSombraBaseUrl).toHaveBeenCalledTimes(1);
 
     const calls = fetchImpl.mock.calls.map(([input, init]) => ({
       url: String(input),
@@ -286,6 +299,20 @@ describe('importPreferences', () => {
     expect(ctx.exit).not.toHaveBeenCalled();
   });
 
+  it('sombra URL resolution failure exits 2 before creating the import', async () => {
+    const { deps, fetchImpl, resolveSombraBaseUrl } = buildDeps({
+      server: { failSombraResolve: true },
+    });
+
+    await expect(importPreferences.call(ctx, baseFlags, deps)).rejects.toMatchObject({
+      code: 2,
+    });
+
+    expect(resolveSombraBaseUrl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(ctx.stderr).toContain('no sombra configured');
+  });
+
   it('live run with configId sends the saved config id and skips local validation', async () => {
     const { deps, fetchImpl } = buildDeps({});
 
@@ -307,7 +334,7 @@ describe('importPreferences', () => {
   it('needs input still uploads every part, completes, exits 2, and prints the import id', async () => {
     const { deps, fetchImpl, writes } = buildDeps({
       csv: buildCsv(5001),
-      server: { needsInput: true, completeStatus: 'NeedsInput' },
+      server: { needsInput: true, completeStatus: PreferenceImportStatus.NeedsInput },
     });
 
     await expect(importPreferences.call(ctx, baseFlags, deps)).rejects.toMatchObject({
@@ -337,19 +364,21 @@ describe('importPreferences', () => {
 
   it('wait polls until Completed and exits 0', async () => {
     const { deps, sleepFn } = buildDeps({
-      server: { statusSequence: ['Processing', 'Completed'] },
+      server: {
+        statusSequence: [PreferenceImportStatus.Processing, PreferenceImportStatus.Completed],
+      },
     });
 
     await importPreferences.call(ctx, { ...baseFlags, wait: true }, deps);
 
     expect(sleepFn).toHaveBeenCalledWith(10_000);
-    expect(`${ctx.stdout}${ctx.stderr}`).toContain('completed');
+    expect(`${ctx.stdout}${ctx.stderr}`).toContain(PreferenceImportStatus.Completed);
     expect(ctx.exit).not.toHaveBeenCalled();
   });
 
   it('wait with CompletedWithErrors exits 4 and writes a report', async () => {
     const { deps, writes } = buildDeps({
-      server: { statusSequence: ['CompletedWithErrors'] },
+      server: { statusSequence: [PreferenceImportStatus.CompletedWithErrors] },
     });
 
     await expect(
@@ -360,7 +389,9 @@ describe('importPreferences', () => {
   });
 
   it('wait timeout exits 3', async () => {
-    const { deps } = buildDeps({ server: { statusSequence: ['Processing'] } });
+    const { deps } = buildDeps({
+      server: { statusSequence: [PreferenceImportStatus.Processing] },
+    });
 
     await expect(
       importPreferences.call(ctx, { ...baseFlags, wait: true, timeoutMinutes: 0 }, deps),
