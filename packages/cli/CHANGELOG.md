@@ -1,5 +1,13 @@
 # @transcend-io/cli
 
+## 13.14.3
+
+### Patch Changes
+
+- 15508b7: Example command dates from `getExampleDate` now parse `MM/DD/YYYY` inputs as UTC calendar dates. Ranges such as January 1 to March 1 stay in order on machines east of UTC instead of shifting a day earlier in UTC.
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
 ## 13.14.2
 
 ### Patch Changes
