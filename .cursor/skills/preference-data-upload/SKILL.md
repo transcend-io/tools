@@ -1,429 +1,371 @@
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-
-## Table of Contents
-
-- [Preference Data Upload Pipeline](#preference-data-upload-pipeline)
-  - [Prerequisites](#prerequisites)
-  - [Phase 1: Receive & Transform Raw Data](#phase-1-receive--transform-raw-data)
-    - [1.1 Set up working directory](#11-set-up-working-directory)
-    - [1.2 Ask the user](#12-ask-the-user)
-    - [1.3 Write the transform script](#13-write-the-transform-script)
-    - [1.4 Run and verify counts](#14-run-and-verify-counts)
-  - [Phase 2: Chunk Large Files](#phase-2-chunk-large-files)
-    - [2.1 Verify chunk counts](#21-verify-chunk-counts)
-  - [Phase 3: Generate & Validate Config](#phase-3-generate--validate-config)
-    - [3.1 Run interactive config](#31-run-interactive-config)
-    - [3.2 Validate the config](#32-validate-the-config)
-  - [Phase 4: Test Upload](#phase-4-test-upload)
-    - [4.1 Ask the user](#41-ask-the-user)
-    - [4.2 Run test upload](#42-run-test-upload)
-    - [4.3 Generate verification links](#43-generate-verification-links)
-    - [4.4 API verification script](#44-api-verification-script)
-  - [Phase 5: Full Upload](#phase-5-full-upload)
-    - [5.1 Key flags for production uploads](#51-key-flags-for-production-uploads)
-    - [5.2 Copy config and run](#52-copy-config-and-run)
-    - [5.3 Monitor progress](#53-monitor-progress)
-    - [5.4 Resumability](#54-resumability)
-  - [Phase 6: Error Analysis & Cleanup](#phase-6-error-analysis--cleanup)
-  - [Phase 7: Executive Summary](#phase-7-executive-summary)
-
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
-
 ---
-
 name: preference-data-upload
-description: End-to-end workflow for uploading preference data to Transcend via the CLI. Covers receiving raw files, running transformation scripts, chunking, interactive config generation, test uploads with verification, and full production uploads. Use when the user mentions uploading preferences, preference migration, consent data upload, airtable upload, or bulk preference import.
-
+description: End-to-end workflow for bulk uploading preference data to the Transcend Preference Store with the CLI. Covers transforming raw files, chunking, column mapping config, test uploads with verification, full production uploads, and error recovery. Use when the user mentions uploading preferences, preference migration, consent data upload, or bulk preference import.
 ---
 
-# Preference Data Upload Pipeline
+# Preference Data Upload
 
-End-to-end workflow for uploading preference/consent data to Transcend's preference store via the CLI.
+Upload preference data from raw CSV files to the Transcend Preference Store.
+
+```
+transform -> chunk -> configure mapping -> test upload -> full upload -> summary
+```
+
+## Safety Rules
+
+- **Keep customer data out of this repo.** It is public, and `working/` at the repo root is not git-ignored. Create the project directory outside the checkout.
+- **Never pass the API key as a flag.** Export `TRANSCEND_API_KEY` so the key stays out of shell history and logs.
+- **Get user approval before each real upload.** Show the partition, the row count, and the dry run totals first.
+- **Use one receipts directory per partition and batch.** See [Resume a run](#53-resume-a-run) for why.
 
 ## Prerequisites
 
-- Transcend CLI built and available (`pnpm build` then `pnpm start <command>`)
-- A valid `TRANSCEND_API_KEY` with scopes: `Manage Preference Store`, `View Preference Store`
-- The partition UUID for the target preference store
-- The `--transcendUrl` for the org (e.g. `https://api.us.transcend.io` for US-backed)
+Install the published CLI, or build it from this repo:
 
-## Phase 1: Receive & Transform Raw Data
+```bash
+npm install -g @transcend-io/cli
 
-### 1.1 Set up working directory
+# Or, from the repo root:
+pnpm install && pnpm exec turbo run build --filter=@transcend-io/cli
+transcend() { node "<absolute-path-to-repo>/packages/cli/dist/bin/cli.mjs" "$@"; }
+```
+
+Do not use `pnpm -F @transcend-io/cli start`. It runs from `packages/cli`, so relative paths resolve to the wrong place.
+
+Set these variables in every shell that runs the commands below:
+
+```bash
+export TRANSCEND_API_KEY="<api-key>"
+export TRANSCEND_API_URL="https://api.us.transcend.io" # EU-hosted: https://api.transcend.io
+export PARTITION="<partition-id>"
+export PROJECT="<absolute-path-outside-the-repo>/<project-name>"
+```
+
+The API key needs these scopes:
+
+| Scope                                     | Configure | Upload | Verify |
+| ----------------------------------------- | --------- | ------ | ------ |
+| `View Preference Store Settings`          | Yes       | Yes    | Yes    |
+| `View Identity Verification Settings`     | Yes       | Yes    | Yes    |
+| `View Managed Consent Database Admin API` |           | Yes    | Yes    |
+| `Modify User Stored Preferences`          |           | Yes    |        |
+
+For self-hosted Sombra, also pass `--sombraAuth` to the upload and verify commands.
+
+If a flag here does not match the CLI, trust `transcend consent upload-preferences --help`.
+
+## Phase 1: Transform Raw Data
+
+### 1.1 Set up the project directory
 
 ```
-working/<project-name>/
-├── raw/                  # Original files from customer (never modify)
-├── exclusions/           # Block/suppression lists
-├── transform.py          # or transform.ts — transformation script
+$PROJECT/
+├── raw/                  # Original files (never modify)
+├── exclusions/           # Block or suppression lists
+├── transform.py          # or transform.ts
 ├── output/
-│   ├── batch_a/          # Chunked files for first-pass upload
-│   ├── batch_b/          # Chunked files for second-pass (if split timestamps)
-│   ├── test/             # Small subset for test uploads
-│   └── all_chunks/       # Symlinks to all chunks (for config scanning)
-└── README.md             # Document the pipeline for this project
+│   ├── full/batch_a/     # Transform output, before chunking
+│   ├── full/batch_b/     # Second pass, only if timestamps are split
+│   ├── batch_a/          # Chunks to upload first
+│   ├── batch_b/          # Chunks to upload second
+│   ├── all_chunks/       # Symlinks to every chunk, for the config scan
+│   ├── test/             # Small sample for the test upload
+│   └── preference-upload-schema.json   # Written in Phase 3
+└── receipts/             # Upload receipts and combined logs
 ```
 
 ### 1.2 Ask the user
 
-- **Language preference**: Python (pandas) or TypeScript for the transform script?
-- **Source files**: What are the raw input files and their schemas?
-- **Exclusion list**: Is there a block/suppression list to filter out?
-- **Column mappings**: Which columns map to email, name, country, purposes, timestamps?
-- **Timestamp splitting**: Do any records have multiple consent timestamps that need splitting across batches?
-- **Duplicate handling**: How should duplicate emails within a single source be handled?
-  - **Keep last** (default): `df.sort_values('timestamp').drop_duplicates(subset='email_lower', keep='last')`
-  - **Keep first**: Keep the earliest record
-  - **Skip dedup**: Let the uploader handle it (it appends `___<index>` and API resolves by timestamp — works but generates warnings)
+- **Source files**: What are the input files and their columns?
+- **Identifiers**: Which columns identify a person (email, phone, customer ID)? Which are unique in the Preference Store?
+- **Purposes and preferences**: Which columns map to which purposes or preference topics?
+- **Timestamp**: Which column records when the preference was last updated, and in which time zone?
+- **Exclusions**: Is there a block or suppression list?
+- **Split timestamps**: Does any record have several consent dates that need separate uploads?
+- **Duplicates**: When one person has several rows, which row wins? Default: the latest timestamp.
 
 ### 1.3 Write the transform script
 
 The script must:
 
-1. Load and deduplicate the exclusion list (lowercase + strip emails)
-2. Read source files with `dtype=str` (Python) to preserve original values
-3. Rename columns to the standardized schema
-4. Clean placeholder values (`[none]`, whitespace) in name/country fields
-5. Filter out excluded emails
-6. Filter out records with no valid timestamp
-7. **Deduplicate by email** within each source (sort by timestamp, keep last)
-8. Handle timestamp splitting (batch_a = earliest consent, batch_b = later consent)
-9. Merge overlapping records across sources (e.g. Marketo + Iterable country merge)
-10. Write `output/batch_a/batch_a.csv` and `output/batch_b/batch_b.csv`
-11. Run sanity checks: no exclusion leaks, print record counts
+1. Read every column as a string (`dtype=str` in pandas) to preserve leading zeros and IDs.
+2. Normalize identifiers and the exclusion list the same way (trim, and lowercase emails). Then remove excluded people.
+3. Clean placeholder values such as `[none]`.
+4. Drop and count rows that have no unique identifier or no valid timestamp. One such row fails its whole file during upload.
+5. Write timestamps as ISO 8601 with a time zone, for example `2024-05-01T00:00:00Z`. A date-time without a zone is read in the local time zone of the machine.
+6. Merge records for the same person across sources.
+7. Deduplicate (see below).
+8. Split rows with several consent dates: earliest date in `batch_a`, later date in `batch_b`.
+9. Write `output/full/batch_a/batch_a.csv` and, if needed, `output/full/batch_b/batch_b.csv`. Use the same columns in every file.
+10. Print row counts for each step, and assert that no excluded person remains.
 
-**Target output columns** (adjust per project):
+Example output columns:
 
 ```
-email, firstName, lastName, <source>_country, <purpose>_Subscribed,
-<purpose>_consent_date, timestamp
+email, phone, customerId, country, <purpose>_subscribed, timestamp
 ```
 
-**Purpose column values**: `True`, `False`, or empty string (empty = no preference, will map to null).
+Use `True`, `False`, or an empty string for purpose values. An empty string means no preference, and the upload omits that purpose.
+
+If a column maps to a preference topic, the same row also needs a `True` or `False` value for the parent purpose. Otherwise the file fails.
+
+**Deduplicate on the primary key.** The uploader keys each row by its first non-empty unique identifier. It checks `email` first, then the other unique identifiers in alphabetical order. When two rows in one file share that key:
+
+- Identical rows: the uploader skips the second row.
+- Different rows: the uploader sends both. It logs `Duplicate primary key` and adds an `___<row index>` suffix in the receipts.
+
+Do not depend on the second case. Requests run in parallel, so the upload order is not guaranteed. Keep one row per person in each batch.
 
 ### 1.4 Run and verify counts
 
 ```bash
-cd working/<project-name>
-python3 transform.py   # or: npx ts-node transform.ts
+cd "$PROJECT" && python3 transform.py
 ```
 
-Cross-reference output counts with customer-provided numbers. Account for:
-
-- Exclusion list removals
-- Records with no timestamp (dropped)
-- Duplicate emails across sources (merged, not double-counted)
-- Timestamp splits creating batch_b rows
+Reconcile the output with the source counts. Explain every difference: exclusions, dropped rows, merged duplicates, and `batch_b` splits.
 
 ## Phase 2: Chunk Large Files
 
-Files over ~10MB should be chunked for parallel upload. The `chunk-csv` command defaults to 10MB chunks.
+The uploader runs one worker process per file, so chunks allow parallel uploads. Skip `batch_b` if it does not exist.
 
 ```bash
-pnpm start admin chunk-csv \
-  --directory ./working/<project-name>/output/batch_a/ \
-  --chunkSizeMB 10
-
-pnpm start admin chunk-csv \
-  --directory ./working/<project-name>/output/batch_b/ \
-  --chunkSizeMB 10
+transcend admin chunk-csv --directory "$PROJECT/output/full/batch_a" --outputDir "$PROJECT/output/batch_a" --viewerMode
+transcend admin chunk-csv --directory "$PROJECT/output/full/batch_b" --outputDir "$PROJECT/output/batch_b" --viewerMode
 ```
 
-After chunking, move the originals out so they don't get scanned/uploaded:
+Chunks are about 10MB by default (`--chunkSizeMB`) and are named `batch_a_chunk_0001.csv`. A rerun replaces earlier chunks of the same source file.
+
+Verify the counts before you continue. Count CSV records, not lines, because quoted fields can contain newlines:
 
 ```bash
-mv output/batch_a/batch_a.csv output/batch_a_original.csv
-mv output/batch_b/batch_b.csv output/batch_b_original.csv
+count_rows() {
+  python3 -c '
+import csv, glob, sys
+total = 0
+for path in glob.glob(sys.argv[1] + "/*.csv"):
+    with open(path, newline="") as f:
+        total += sum(1 for _ in csv.DictReader(f))
+print(sys.argv[1], total)' "$1"
+}
+for dir in full/batch_a batch_a full/batch_b batch_b; do count_rows "$PROJECT/output/$dir"; done
 ```
 
-Create symlink directory for config scanning and test subset:
+Each chunk directory must match its `full/` directory. Do not upload until they match.
+
+Link every chunk into one directory for the config scan, and write a 100-row test file:
 
 ```bash
-mkdir -p output/all_chunks output/test
+mkdir -p "$PROJECT/output/all_chunks" "$PROJECT/output/test"
+find "$PROJECT/output/batch_a" "$PROJECT/output/batch_b" -name '*_chunk_*.csv' \
+  -exec ln -sf {} "$PROJECT/output/all_chunks/" \;
 
-# Symlink all chunks
-for f in output/batch_a/batch_a_chunk_*.csv; do ln -s "../$f" output/all_chunks/; done
-for f in output/batch_b/batch_b_chunk_*.csv; do ln -s "../$f" output/all_chunks/; done
-
-# Test subset
-head -101 output/batch_a/batch_a_chunk_0001.csv > output/test/test_100.csv
-cp output/batch_a/batch_a_chunk_0001.csv output/test/
+python3 -c '
+import csv, itertools, sys
+with open(sys.argv[1], newline="") as src, open(sys.argv[2], "w", newline="") as dst:
+    csv.writer(dst).writerows(itertools.islice(csv.reader(src), 101))' \
+  "$PROJECT/output/batch_a/batch_a_chunk_0001.csv" "$PROJECT/output/test/test_100.csv"
 ```
 
-### 2.1 Verify chunk counts
+Add rows for the corner cases that the user wants to check.
 
-**IMPORTANT**: Always verify row counts after chunking using `test_csv_count.sh`:
+## Phase 3: Configure the Column Mapping
+
+### 3.1 Run the interactive config
+
+This command needs an interactive terminal. Ask the user to run it, and tell them which answers to pick:
 
 ```bash
-bash test_csv_count.sh -H ./working/<project-name>/output/batch_a/
-bash test_csv_count.sh -H ./working/<project-name>/output/batch_b/
+transcend consent configure-preference-upload --directory "$PROJECT/output/all_chunks"
 ```
 
-Cross-reference totals against the transform script output:
+| Step | Prompt                | Answer                                                                      |
+| ---- | --------------------- | --------------------------------------------------------------------------- |
+| 1    | Identifier columns    | Every column that identifies a person                                       |
+| 2    | Identifier names      | The matching Transcend identifier. At least one must be unique              |
+| 3    | Timestamp column      | The last-updated column. `[NONE]` stamps each record with the upload time   |
+| 4    | Purpose columns       | Every purpose and preference topic column                                   |
+| 5    | Locale and birth date | Optional. Pick `(none)` if the data has neither                             |
+| 6    | Purpose values        | Opted in, opted out, or null for each value. Check each suggested default   |
+| 7    | Metadata columns      | Columns to store as metadata. The CLI ignores the columns you do not select |
 
-| Batch   | Expected Records | Actual Records | Chunks |
-| ------- | ---------------- | -------------- | ------ |
-| batch_a | X                | X              | N      |
-| batch_b | X                | X              | N      |
-| Total   | X                | X              | N      |
+Empty strings and values such as `null`, `none`, and `n/a` map to null automatically.
 
-Do NOT proceed to upload until counts match.
+The command writes `preference-upload-schema.json` to the parent of `--directory`. Here that is `$PROJECT/output/`. The upload command looks in the parent of its own `--directory`, so `test`, `batch_a`, and `batch_b` all share this file. For any other layout, pass `--schemaFilePath` to both commands.
 
-> **Known issue — auto-chunk re-chunking**: The upload command has a built-in auto-chunk
-> (default 11MB) that re-processes files. Since `chunk-csv` defaults to 10MB, some chunks
-> land slightly over 10MB. The upload's 11MB threshold avoids re-chunking these. If you
-> still see re-chunking, pass `--chunkSizeMB 0` to the upload command to disable it.
-> Re-chunking creates duplicate files with `_chunk_0001` suffix that must be cleaned up.
-
-## Phase 3: Generate & Validate Config
-
-### 3.1 Run interactive config
-
-```bash
-pnpm start consent configure-preference-upload \
-  --auth $TRANSCEND_API_KEY \
-  --partition <partition-uuid> \
-  --directory ./working/<project-name>/output/all_chunks/ \
-  --transcendUrl <transcend-url>
-```
-
-The interactive flow walks through 6 steps:
-
-1. **Identifier columns** — select email + any secondary identifiers (firstName, lastName)
-2. **Identifier mapping** — map each to org identifier names, mark which are unique
-3. **Timestamp column** — select the column used for "last preference update"
-4. **Purpose columns** — select which columns map to purposes/preferences
-5. **Value mapping** — map each unique value to opted-in/opted-out/null. Empty strings auto-map to null (no preference). `True`/`False` defaults are auto-detected.
-6. **Metadata columns** — select which remaining columns to INCLUDE as metadata (unselected are ignored)
+A rerun keeps existing mappings. To start over, move the old file away first.
 
 ### 3.2 Validate the config
 
-Read the generated `preference-upload-schema.json` and verify:
+Read `preference-upload-schema.json` and check these keys:
 
-- **columnToIdentifier**: correct names, `email` marked as unique
-- **timestampColumn**: points to the right column
-- **columnToPurposeName**: each purpose column maps to correct org purpose, valueMapping includes `"": null` for empty strings
-- **columnToMetadata**: country columns or other useful metadata included
-- **columnsToIgnore**: consent date columns or other non-upload columns excluded
+- `columnToIdentifier`: correct names, and `isUniqueOnPreferenceStore` is `true` for at least one
+- `timestampColumn`: the correct column
+- `columnToPurposeName`: the correct purpose or preference, and a correct `valueMapping` for every value
+- `columnToMetadata` and `columnsToIgnore`: every other column is in the intended list
+- `localeColumn` and `birthDateColumn`: set only if the data has them
 
-Compare against any previous upload's config if available.
+Show the mapping to the user and get their confirmation. A reversed `valueMapping` opts people in against their choice.
 
 ## Phase 4: Test Upload
 
-### 4.1 Ask the user
+### 4.1 Dry run
 
-- **Test size**: How many records? (default: 100)
-- **Corner cases**: Any specific scenarios to verify? (e.g. empty purpose values, records with only one consent type, overlapping source records)
-- **Verification links**: Generate Transcend dashboard links for spot-checking
-
-### 4.2 Run test upload
-
-**Important**: The upload command does NOT have a `--file` flag. It processes all CSV files in `--directory`. To upload only a specific file, ensure it's the only CSV in the directory.
-
-Move extra files out of the test directory before uploading:
+The command uploads every CSV in `--directory`, so `test/` must contain only the test file.
 
 ```bash
-cp output/preference-upload-schema.json output/test/
-# If batch_a_chunk_0001.csv is also in test/, move it out temporarily
-mv output/test/batch_a_chunk_0001.csv output/test/batch_a_chunk_0001.csv.bak
-```
-
-First do a dry run:
-
-```bash
-pnpm start consent upload-preferences \
-  --auth $TRANSCEND_API_KEY \
-  --partition <partition-uuid> \
-  --directory ./working/<project-name>/output/test/ \
-  --transcendUrl <transcend-url> \
-  --concurrency 1 \
+transcend consent upload-preferences \
+  --partition "$PARTITION" \
+  --directory "$PROJECT/output/test" \
+  --receiptFileDir "$PROJECT/receipts/test" \
+  --skipWorkflowTriggers \
+  --viewerMode \
   --dryRun
 ```
 
-Verify: `PendingSafe` should equal total rows, `PendingConflicts: 0`, `Skipped: 0`.
+`--viewerMode` turns off the interactive dashboard, so agents can run the command.
 
-Then upload for real (drop `--dryRun`):
+If the command warns `No config file found`, stop it. It has fallen back to the legacy interactive upload.
 
-```bash
-pnpm start consent upload-preferences \
-  --auth $TRANSCEND_API_KEY \
-  --partition <partition-uuid> \
-  --directory ./working/<project-name>/output/test/ \
-  --transcendUrl <transcend-url> \
-  --concurrency 1
-```
+Check the totals in the `All done` line:
 
-Restore the chunk file after test:
+- `PendingSafe` + `PendingConflicts` + `Skipped` equals the number of rows.
+- `Skipped` counts identical duplicates and records that already match the store.
+- `PendingConflicts` counts rows that disagree with an existing record. The upload overwrites those records unless you pass `--skipConflictUpdates`. Ask the user which one they want.
 
-```bash
-mv output/test/batch_a_chunk_0001.csv.bak output/test/batch_a_chunk_0001.csv
-```
+### 4.2 Upload the test file
 
-### 4.3 Generate verification links
+After the user approves, run the same command without `--dryRun`.
 
-Extract sample emails and build dashboard URLs. URLs must be URL-encoded:
+### 4.3 Verify the records
 
-```
-https://app.transcend.io/preference-store/user-preferences?filters=%7B%22identifiers%22%3A%5B%7B%22name%22%3A%22email%22%2C%22value%22%3A%22<url-encoded-email>%22%7D%5D%7D
-```
-
-Note: `@` encodes to `%40`. Do NOT use raw JSON in the URL — it won't work.
-
-Pick emails covering these scenarios:
-
-- Has both purposes opted-in
-- Has one opted-in, one empty (should show no preference for the empty one)
-- Has both opted-out
-- Has mixed (one opted-in, one opted-out)
-- Has metadata (country) populated, especially split-source metadata (different countries)
-- From each data source if multiple
-
-### 4.4 API verification script
-
-Create a verification script to query the API directly and validate results programmatically:
+Pick people who cover each case: opted in, opted out, mixed, empty value, metadata present, and each data source. Pull their records:
 
 ```bash
-#!/usr/bin/env bash
-SOMBRA_URL="https://multi-tenant.sombra.us.transcend.io"  # adjust for EU
-PARTITION="<partition-uuid>"
-
-query_email() {
-  local email="$1" label="$2"
-  echo "=== $label: $email ==="
-  curl -s "${SOMBRA_URL}/v1/preferences/${PARTITION}/query" \
-    -H "Authorization: Bearer ${TRANSCEND_API_KEY}" \
-    -H "Content-Type: application/json" \
-    -d "{\"filter\":{\"identifiers\":[{\"name\":\"email\",\"value\":\"${email}\"}]},\"limit\":1}" \
-    | python3 -m json.tool 2>/dev/null || echo "(failed to parse)"
-  echo ""
-}
-
-query_email "user@example.com" "BOTH_OPTED_IN"
-# ... add more scenarios
+transcend consent pull-consent-preferences \
+  --partition "$PARTITION" \
+  --identifiers "email:user1@example.com,email:user2@example.com" \
+  --noShouldChunk \
+  --file "$PROJECT/output/verify.csv"
 ```
 
-Run: `TRANSCEND_API_KEY=<key> bash verify_upload.sh`
+Keep `--noShouldChunk`. The default mode adds timestamp filters, and the API does not allow those together with identifier filters. If the command writes no file, it found no matching records.
 
-Check that for each record:
+Compare `verify.csv` with the source rows:
 
-- `purposes` array has correct `enabled` values
-- Empty source values result in purpose being **absent** (not `enabled: false`)
-- `identifiers` include email, firstName, lastName
-- `metadata` has correct country values
-- `timestamp` matches source CSV
-- `decryptionStatus` is `DECRYPTED`, `confirmed` is `true`
+- Each purpose column has the expected `true` or `false`.
+- A purpose with an empty source value is blank, not `false`. It can hold a value if the person already had a record.
+- Identifiers, metadata, and `timestamp` match the source.
 
-Present results to user and ask them to verify before proceeding.
+For a visual check, build Admin Dashboard links. The filter must be URL-encoded JSON:
+
+```bash
+python3 -c '
+import json, sys, urllib.parse
+partition, name, value = sys.argv[1:]
+filters = {"partition": partition, "identifiers": [{"name": name, "value": value}]}
+print("https://app.transcend.io/preference-store/user-preferences?filters=" + urllib.parse.quote(json.dumps(filters)))' \
+  "$PARTITION" email user1@example.com
+```
+
+Show the results to the user. Get their approval before the full upload.
 
 ## Phase 5: Full Upload
 
-### 5.1 Key flags for production uploads
+### 5.1 Choose the flags
 
-> **Important**: For large uploads (>1M records), dry-run and per-record verification
-> dramatically slow uploads. For production runs of this scale, skip `--dryRun` and
-> verify via sampling after completion.
+| Flag                        | Default            | When to use it                                                                                                            |
+| --------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `--skipWorkflowTriggers`    | Off                | Use for bulk imports, unless the user wants a workflow to run for each record                                             |
+| `--skipExistingRecordCheck` | Off                | Use only for the first load into an empty partition. It is much faster, but it turns off conflict and no-change detection |
+| `--skipConflictUpdates`     | Off                | Use to keep existing records when they disagree with the file. It has no effect with `--skipExistingRecordCheck`          |
+| `--sourceSystem`            | Server default     | Use to label where the data came from (max 128 characters)                                                                |
+| `--mergeRecordsOnConflict`  | Server default, on | Pass `--noMergeRecordsOnConflict` to stop merges when an identifier already belongs to another record                     |
+| `--forceTriggerWorkflows`   | Off                | Rare. Every row must already have a record, so do not combine it with `--skipExistingRecordCheck`                         |
+| `--chunkSizeMB`             | `11`               | Pass `0` for files that you already chunked                                                                               |
+| `--concurrency`             | CPU cores          | Worker processes, at most one per file                                                                                    |
+| `--uploadConcurrency`       | `25`               | Parallel requests per worker                                                                                              |
+| `--maxChunkSize`            | `25`               | Records per request                                                                                                       |
 
-Critical flags:
+Maximum records in flight = `concurrency` x `uploadConcurrency` x `maxChunkSize`. With 10 workers and the defaults, that is 6,250.
 
-- **`--skipExistingRecordCheck`**: ALWAYS use for initial uploads or when the partition is empty/nearly empty. Without this, the uploader downloads existing preferences for every identifier in the file to check for conflicts — extremely slow on large datasets.
-- **`--skipWorkflowTriggers`**: ALWAYS use for bulk imports. Without this, every record triggers workflows on the Transcend side, adding massive overhead and contributing to rate limiting. Only omit if workflows must fire per-record.
-- **`--chunkSizeMB 0`**: Use when files are already pre-chunked to skip auto-chunking.
-- **`--concurrency`**: Omit to auto-detect from CPU cores (typically 10-12). Each worker also makes `--uploadConcurrency` (default 75) parallel API requests with `--maxChunkSize` (default 25) records each. Total records in flight = `concurrency × uploadConcurrency × maxChunkSize`.
+### 5.2 Run the upload
 
-### 5.2 Copy config and run
+This example is for a first load into an empty partition. For any other load, remove `--skipExistingRecordCheck` and do a dry run first.
 
 ```bash
-cp output/preference-upload-schema.json output/batch_a/
-cp output/preference-upload-schema.json output/batch_b/
+upload_batch() {
+  transcend consent upload-preferences \
+    --partition "$PARTITION" \
+    --directory "$PROJECT/output/$1" \
+    --receiptFileDir "$PROJECT/receipts/$1" \
+    --skipExistingRecordCheck \
+    --skipWorkflowTriggers \
+    --chunkSizeMB 0 \
+    --viewerMode
+}
 
-# Upload batch_a first (earliest timestamps)
-pnpm start consent upload-preferences \
-  --auth $TRANSCEND_API_KEY \
-  --partition <partition-uuid> \
-  --directory ./working/<project-name>/output/batch_a/ \
-  --transcendUrl <transcend-url> \
-  --skipExistingRecordCheck \
-  --skipWorkflowTriggers \
-  --chunkSizeMB 0
-
-# Then batch_b (later timestamps, overwrites where needed)
-pnpm start consent upload-preferences \
-  --auth $TRANSCEND_API_KEY \
-  --partition <partition-uuid> \
-  --directory ./working/<project-name>/output/batch_b/ \
-  --transcendUrl <transcend-url> \
-  --skipExistingRecordCheck \
-  --skipWorkflowTriggers \
-  --chunkSizeMB 0
+upload_batch batch_a
 ```
 
-### 5.3 Monitor progress
+Check the `batch_a` results and fix its errors. Then upload the later timestamps:
 
-The upload command shows a live dashboard with progress, throughput, and errors. Watch for:
+```bash
+upload_batch batch_b
+```
 
-- **Rate limit retries**: Normal, the CLI handles these automatically
-- **Unmapped value errors**: Indicates a value in the data not covered by the config — will hard-error in non-interactive worker mode
-- **Network errors**: Transient, retried automatically up to 5 times
-- **"Duplicate primary key" warnings**: Indicates duplicate emails within a single chunk file. The uploader handles these by uploading both with `___<index>` suffix; the API resolves by timestamp. Harmless but indicates the transform script could improve dedup.
+Do not run the two batches at the same time. `batch_b` must land after `batch_a`. Do not pass `--skipExistingRecordCheck` for `batch_b` if you need conflict detection against `batch_a`.
 
-### 5.4 Resumability
+### 5.3 Resume a run
 
-The upload command writes receipt files. If interrupted, re-running the same command will resume from where it left off, skipping already-uploaded chunks.
+To resume, run the same command again with the same `--receiptFileDir`. The uploader skips records that the receipts mark as successful, and it retries the failed ones. After a crash it can resend a few recent records, because it saves progress about every 1,000 records (`--uploadLogInterval`).
 
-## Phase 6: Error Analysis & Cleanup
+Receipts are matched by CSV file name only: `<receiptFileDir>/<csv name>-receipts.json`. They do not record the partition or the file contents. This causes two traps:
 
-If errors occur during upload:
+- **Another partition**: old receipts make the uploader skip people who were never uploaded there. Use a new receipts directory.
+- **Changed CSV data**: people already marked successful keep their old values. Use a new receipts directory to upload the corrected rows.
 
-1. Check the logs directory for detailed error output:
-   - `<directory>/logs/worker-N.err.log` — per-worker error logs
-   - `<directory>/../receipts/combined-errors.log` — aggregated errors
-   - `<directory>/../receipts/combined-all.log` — full output with stack traces
-2. Common issues:
-   - **Unmapped values**: Add missing mappings to `preference-upload-schema.json` and re-run
-   - **Unmapped columns**: Ensure all CSV columns are accounted for in the config as either identifiers, purposes, metadata, timestamp, or `columnsToIgnore`
-   - **Invalid identifiers**: Check for malformed emails in source data
-   - **Rate limits**: Reduce `--concurrency` or `--uploadConcurrency` and retry
-3. Failed chunks can be re-uploaded by re-running the command (receipt-based resumption skips completed chunks)
+The default receipts directory is `./receipts` in the current directory, so always pass `--receiptFileDir`.
 
-## Phase 7: Executive Summary
+## Phase 6: Fix Errors
 
-After upload completes, produce a summary including:
+| File                                   | Contents                         |
+| -------------------------------------- | -------------------------------- |
+| `<receiptFileDir>/failing-updates.csv` | Every failed record. Start here  |
+| `<receiptFileDir>/combined-errors.log` | Errors from all workers          |
+| `<receiptFileDir>/combined-warns.log`  | Warnings, such as duplicate keys |
+| `<receiptFileDir>/combined-info.log`   | Progress messages                |
+| `<receiptFileDir>/combined-all.log`    | All worker output                |
+| `<directory>/logs/worker-<n>.err.log`  | Raw error output from one worker |
+
+The next run clears the worker logs and replaces the combined files. Copy them first if you need them.
+
+| Error                                      | Cause and fix                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `has no mapping in the config`             | A value or column is not in the config. Rerun Phase 3 on all the chunks                                       |
+| `do not have any unique identifier values` | Drop or fix those rows in the transform. The whole file fails until you do                                    |
+| `timestamp column ... missing or invalid`  | Fix those timestamps in the transform. The whole file fails until you do                                      |
+| `Invalid email format`                     | The email has no `@`, or it contains `/`. Fix the source value                                                |
+| Status 401 or 403                          | The upload of that file stops. Check the key, its scopes, and that the Preference Store is set up             |
+| Status 429 or 5xx                          | The CLI retries up to 5 times, then marks the batch as failed. Lower `--concurrency` or `--uploadConcurrency` |
+| Other failed requests                      | The CLI splits the batch in half until it isolates the bad record. Read the message in `failing-updates.csv`  |
+
+After a config fix or a temporary error, resume with the same command. After a data fix, use a new receipts directory.
+
+## Phase 7: Summary
+
+Give the user this summary. Use counts only, with no personal data:
 
 ```markdown
-# Preference Upload Summary — <Project Name>
+# Preference Upload Summary: <project name>
 
-## Source Data
-
-- **Sources**: <list sources and record counts>
-- **Exclusion list**: <count> emails filtered
-- **Records dropped** (no timestamp): <count>
-
-## Upload Results
-
-- **batch_a**: <count> records across <N> chunks
-- **batch_b**: <count> records across <N> chunks
-- **Total unique emails**: <count>
-- **Errors**: <count> (detail any persistent failures)
-
-## Configuration
-
-- **Purposes mapped**: <list>
-- **Identifiers**: <list>
-- **Metadata**: <list>
-
-## Verification
-
-- **Test upload**: <count> records verified via dashboard
-- **Sample checks**: <list verification links and results>
-
-## Timing
-
-- Transform: ~Xm
-- Chunking: ~Xm
-- Config generation: ~Xm
-- Upload batch_a: ~Xh Xm
-- Upload batch_b: ~Xh Xm
+- **Sources**: <files and row counts>
+- **Removed**: <count> excluded, <count> without a timestamp or identifier, <count> duplicates
+- **Uploaded**: batch_a <count> records in <n> chunks, batch_b <count> records in <n> chunks
+- **Failed**: <count> (<reasons>)
+- **Mapping**: identifiers <list>, purposes <list>, metadata <list>
+- **Flags**: <flags that changed behavior>
+- **Verified**: <count> sample records matched the source
+- **Follow-ups**: <open items, or none>
 ```
 
-Post the summary as a comment on the associated Linear ticket.
+Then ask the user whether to delete the raw files, chunks, receipts, and logs. They all contain personal data.
