@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.13.1
+
+### Patch Changes
+
+- 5b27ee8: Stop inventory push from resetting Web Auditor schedule start times when transcend.yml omits `start-at`, and clear stored schedule assertions when the test omits an assertions block.
+
 ## 4.13.0
 
 ### Minor Changes
