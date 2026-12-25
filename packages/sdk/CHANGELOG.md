@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.13.2
+
+### Patch Changes
+
+- 57e8c2e: Update the consent manager deploy mutations to send the bundle environment using the schema's `ConsentEnvironment` type. Existing `TEST` and `PRODUCTION` deploys are unchanged.
+
 ## 4.13.1
 
 ### Patch Changes
