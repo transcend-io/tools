@@ -56,8 +56,8 @@ export async function syncWebAuditorTests(
     await mapSeries(scheduledTests, async (test) => {
       const schedule = test.schedule!;
       const existing = existingByTitle.get(test.title);
-      const fields = buildAuditorScheduleFields(test, schedule);
       if (existing) {
+        const fields = buildAuditorScheduleFields(test, schedule, { isUpdate: true });
         logger.info(`Updating Web Auditor schedule "${test.title}"...`);
         await makeGraphQLRequest(client, UPDATE_AUDITOR_SCHEDULE, {
           variables: {
@@ -69,6 +69,7 @@ export async function syncWebAuditorTests(
           logger,
         });
       } else {
+        const fields = buildAuditorScheduleFields(test, schedule);
         logger.info(`Creating Web Auditor schedule "${test.title}"...`);
         await makeGraphQLRequest(client, CREATE_AUDITOR_SCHEDULE, {
           variables: {
