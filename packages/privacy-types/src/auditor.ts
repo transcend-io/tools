@@ -28,6 +28,20 @@ export const FindingClass = {
   TwitterAds: 'TwitterAds',
   /** A finding that just has a description attached */
   Other: 'Other',
+  /** Inventory tracker row is marked needs review */
+  TrackerNeedsReview: 'TrackerNeedsReview',
+  /** A non-essential request was sent before any interaction */
+  PreConsentTracking: 'PreConsentTracking',
+  /** A non-essential purpose is on before any interaction */
+  PermissiveDefault: 'PermissiveDefault',
+  /** No regime or a regime with no purposes */
+  RegimeMismatch: 'RegimeMismatch',
+  /** Third-party host loads before airgap.js or the tag is mis-ordered */
+  AirgapLoadOrder: 'AirgapLoadOrder',
+  /** Airgap reports trackers but does not block */
+  ReportOnlyMode: 'ReportOnlyMode',
+  /** Cross-origin iframe or HttpOnly cookie the scanner cannot regulate */
+  UnregulatableTracker: 'UnregulatableTracker',
 } as const;
 
 /** Override type for FindingClass */

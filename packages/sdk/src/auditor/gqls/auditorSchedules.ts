@@ -25,6 +25,10 @@ export interface TranscendAuditorScheduleGql {
   region?: AuditorRegion | null;
   /** Test assertions for each run, as a JSON string. Null when not set. */
   assertions?: string | null;
+  /** Consent site linked for inventory site checks, when set */
+  consentSiteId?: string | null;
+  /** Location preset JSON for geo emulation, when set */
+  emulatedLocation?: string | null;
 }
 
 /** Full response from the AUDITOR_SCHEDULES query */
@@ -54,6 +58,8 @@ export const AUDITOR_SCHEDULES = gql`
         useGPC
         region
         assertions
+        consentSiteId
+        emulatedLocation
       }
     }
   }

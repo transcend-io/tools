@@ -1314,6 +1314,15 @@ export const WebAuditorTestSchedule = t.intersection([
 /** Type override */
 export type WebAuditorTestSchedule = t.TypeOf<typeof WebAuditorTestSchedule>;
 
+/** Location preset injected before airgap.js loads */
+export const WebAuditorTestLocation = t.union([
+  t.literal('US-CA'),
+  t.literal('IE'),
+]);
+
+/** Type override */
+export type WebAuditorTestLocation = t.TypeOf<typeof WebAuditorTestLocation>;
+
 /**
  * Input to define a Web Auditor test: one scan of a URL with pass or fail assertions.
  * An entry with a `schedule` block syncs to a Web Auditor schedule on push.
@@ -1344,6 +1353,16 @@ export const WebAuditorTestInput = t.intersection([
     schedule: WebAuditorTestSchedule,
     /** Pass or fail rules checked after a run completes */
     assertions: WebAuditorTestAssertions,
+    /**
+     * When true, match the URL to a consent site and run inventory and site checks.
+     * Requires a matching deployed consent site in the organization.
+     */
+    'consent-site-checks': t.boolean,
+    /**
+     * Location preset for the scan (US-CA or IE). Sets geo before airgap.js loads.
+     * Implies the matching auditor region when `region` is omitted.
+     */
+    location: WebAuditorTestLocation,
   }),
 ]);
 

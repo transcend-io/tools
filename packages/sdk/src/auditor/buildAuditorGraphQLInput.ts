@@ -9,6 +9,7 @@ import type {
   StepAction,
   WebAuditorTestAssertions,
   WebAuditorTestInput,
+  WebAuditorTestLocation,
   WebAuditorTestSchedule,
 } from '../transcend-yml/codecs.js';
 
@@ -41,6 +42,10 @@ export interface AuditorGraphQLRunFields {
   useGPC: boolean;
   /** Region to run in, when set */
   region?: AuditorRegion;
+  /** When true, resolve the scan URL to a consent site and run site checks */
+  consentSiteChecks?: boolean;
+  /** Location preset JSON string for geo emulation */
+  emulatedLocation?: string;
 }
 
 /** Test assertions in the shape the server stores as a JSON string */
@@ -85,14 +90,90 @@ export function convertAssertionsToGql(
  * @param test - The test definition from transcend.yml
  * @returns The shared GraphQL fields
  */
+const LOCATION_PRESET_JSON: Record<WebAuditorTestLocation, string> = {
+  'US-CA': JSON.stringify({
+    country: 'US',
+    countryRegion: 'CA',
+    locale: 'en-US',
+    timezoneId: 'America/Los_Angeles',
+  }),
+  IE: JSON.stringify({
+    country: 'IE',
+    locale: 'en-IE',
+    timezoneId: 'Europe/Dublin',
+  }),
+};
+
+const LOCATION_TO_AUDITOR_REGION: Record<WebAuditorTestLocation, AuditorRegion> = {
+  'US-CA': 'California',
+  IE: 'Ireland',
+};
+
+/**
+ * Map stored emulated location JSON back to a YAML location preset when it matches.
+ *
+ * @param emulatedLocation - JSON string from the server
+ * @returns US-CA, IE, or undefined when the value is custom or missing
+ */
+export function decodeWebAuditorTestLocation(
+  emulatedLocation: string | null | undefined,
+): WebAuditorTestLocation | undefined {
+  if (!emulatedLocation) {
+    return undefined;
+  }
+  const normalized = emulatedLocation.trim();
+  for (const [preset, json] of Object.entries(LOCATION_PRESET_JSON) as [
+    WebAuditorTestLocation,
+    string,
+  ][]) {
+    if (normalized === json) {
+      return preset;
+    }
+  }
+  try {
+    const parsed = JSON.parse(normalized) as { country?: string; countryRegion?: string };
+    if (parsed.country === 'US' && parsed.countryRegion === 'CA') {
+      return 'US-CA';
+    }
+    if (parsed.country === 'IE' && !parsed.countryRegion) {
+      return 'IE';
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Build GraphQL fields for consent site checks and geo emulation from YAML.
+ *
+ * @param test - The test definition from transcend.yml
+ * @returns consentSiteChecks and emulatedLocation when set
+ */
+export function buildConsentSiteTestGraphQLFields(
+  test: WebAuditorTestInput,
+): Pick<AuditorGraphQLRunFields, 'consentSiteChecks' | 'emulatedLocation' | 'region'> {
+  const location = test.location;
+  const region =
+    test.region ?? (location !== undefined ? LOCATION_TO_AUDITOR_REGION[location] : undefined);
+  return {
+    ...(test['consent-site-checks'] !== undefined
+      ? { consentSiteChecks: test['consent-site-checks'] }
+      : {}),
+    ...(location !== undefined ? { emulatedLocation: LOCATION_PRESET_JSON[location] } : {}),
+    ...(region !== undefined ? { region } : {}),
+  };
+}
+
 export function buildAuditorRunFields(test: WebAuditorTestInput): AuditorGraphQLRunFields {
+  const consentFields = buildConsentSiteTestGraphQLFields(test);
   return {
     urlToScan: test.url,
     colorScheme: test['color-scheme'] ?? DEFAULT_AUDITOR_COLOR_SCHEME,
     deviceType: test['device-type'] ?? DEFAULT_AUDITOR_DEVICE_TYPE,
     browserSteps: JSON.stringify(test['browser-steps'] ?? DEFAULT_AUDITOR_BROWSER_STEPS),
     useGPC: test['use-gpc'] ?? false,
-    ...(test.region !== undefined ? { region: test.region } : {}),
+    ...consentFields,
   };
 }
 

@@ -64,6 +64,7 @@ import {
   ONE_DAY_MS,
   type AssessmentRule,
 } from '../index.js';
+import { decodeWebAuditorTestLocation } from '../auditor/buildAuditorGraphQLInput.js';
 import { buildDeletionDependenciesInput } from './buildDeletionDependencies.js';
 /* eslint-disable max-lines */
 import {
@@ -1465,10 +1466,13 @@ export async function pullTranscendConfiguration(
           scheduleFrequency,
           scheduleStartAt,
           assertions,
+          consentSiteId,
+          emulatedLocation,
         }): WebAuditorTestInput => {
           const frequencyDays = Math.round(Number(scheduleFrequency) / ONE_DAY_MS);
           const parsedBrowserSteps = parseStoredJson(browserSteps) as StepAction[] | undefined;
           const parsedAssertions = parseWebAuditorAssertions(assertions);
+          const location = decodeWebAuditorTestLocation(emulatedLocation);
           return {
             title: title!,
             url: urlToScan,
@@ -1487,6 +1491,8 @@ export async function pullTranscendConfiguration(
                 }
               : undefined,
             assertions: parsedAssertions,
+            ...(consentSiteId ? { 'consent-site-checks': true } : {}),
+            ...(location ? { location } : {}),
           };
         },
       );

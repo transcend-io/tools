@@ -4,6 +4,7 @@ import { GraphQLClient } from 'graphql-request';
 import { makeGraphQLRequest, NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import type { WebAuditorTestInput } from '../transcend-yml/codecs.js';
 import { buildAuditorScheduleFields } from './buildAuditorGraphQLInput.js';
+import { warnSiteCheckAssertionMismatch } from './warnSiteCheckAssertionMismatch.js';
 import { fetchAllAuditorSchedules } from './fetchAllAuditorSchedules.js';
 import { CREATE_AUDITOR_SCHEDULE, UPDATE_AUDITOR_SCHEDULE } from './gqls/auditorSchedules.js';
 
@@ -54,6 +55,7 @@ export async function syncWebAuditorTests(
     );
 
     await mapSeries(scheduledTests, async (test) => {
+      warnSiteCheckAssertionMismatch(test, logger);
       const schedule = test.schedule!;
       const existing = existingByTitle.get(test.title);
       if (existing) {

@@ -5,6 +5,7 @@ import { GraphQLClient } from 'graphql-request';
 import { makeGraphQLRequest, NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import type { WebAuditorTestInput } from '../transcend-yml/codecs.js';
 import { buildAuditorRunFields } from './buildAuditorGraphQLInput.js';
+import { warnSiteCheckAssertionMismatch } from './warnSiteCheckAssertionMismatch.js';
 import { evaluateAuditorAssertions } from './evaluateAuditorAssertions.js';
 import {
   AUDITOR_FINDINGS,
@@ -130,6 +131,8 @@ export async function runWebAuditorTest(
     sleep = sleepPromise,
     now = Date.now,
   } = options;
+
+  warnSiteCheckAssertionMismatch(test, logger);
 
   const { runAuditor } = await makeGraphQLRequest<TranscendCliRunAuditorResponse>(
     client,
