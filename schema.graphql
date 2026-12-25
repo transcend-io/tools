@@ -661,6 +661,7 @@ enum DatabaseModelName {
   ActionItemUser
   AirgapCookieUser
   AirgapCookieTeam
+  ConsentSiteConsentService
   ConsentSiteUser
   ConsentSiteTeam
   ConsentSitePathUser
@@ -955,6 +956,8 @@ enum DatabaseModelName {
   FailedLoginAttempt
   userAuthFactor
   userAuthFactorChallenge
+  userAuthFactorTotp
+  userAuthRecoveryCode
   userDevice
   featureDefinition
   feature
@@ -1085,6 +1088,10 @@ enum DatabaseModelName {
   consentUiTheme
   consentUiThemeVersion
   ProfileDataPointPreferenceMapping
+  preferenceImportConfig
+  preferenceImport
+  preferenceImportPart
+  preferenceImportRowError
 }
 
 enum RequestStatus {
@@ -1162,6 +1169,12 @@ enum TelemetryPartitionStrategy {
 enum ConsentBundleType {
   PRODUCTION
   TEST
+}
+
+enum ConsentEnvironment {
+  TEST
+  STAGING
+  PRODUCTION
 }
 
 enum ConsentUiUserFlow {
@@ -4571,6 +4584,7 @@ enum FeatureDefinitionName {
   LLM_UNSTRUCTURED
   MAX_SYNC_DOMAIN_COUNT
   MOBILE_CONSENT_APPS
+  MANAGED_PREFERENCE_IMPORT
   PREFERENCE_STORE
   PRIVACY_CENTER
   PROMPTS
@@ -5848,6 +5862,8 @@ type Mutation {
   cloneWorkflowConfig(input: WorkflowConfigIdInput!): CloneWorkflowConfigPayload!
   compileRequest(id: ID!): CompileRequestPayload!
   completeDropIntake(input: CompleteDropIntakeInput!): CompleteDropIntakePayload!
+  completeLoginRecoveryCodeChallenge(input: CompleteLoginRecoveryCodeChallengeInput!, publicKey: String!): CompleteLoginRecoveryCodeChallengePayload!
+  completeLoginTotpChallenge(input: CompleteLoginTotpChallengeInput!, publicKey: String!): CompleteLoginTotpChallengePayload!
   completePreferenceManagementOnboarding: CompletePreferenceManagementOnboardingPayload!
   consentPreferences(first: Int, input: ConsentPreferencesInput!, dhEncrypted: String!): ConsentPreferencesPayload!
   createActionItemCollection(input: CreateActionItemCollectionInput!): CreateActionItemCollectionPayload!
@@ -9211,14 +9227,16 @@ type Certificate {
 
 type ChangePasswordPayload {
   clientMutationId: String
-  user: CurrentUser!
+  user: CurrentUser
   decryptionContext: DecryptionContext
+  pendingLoginChallenge: PendingLoginChallenge
 }
 
 input ChangePasswordInput {
   newPassword: String!
   token: String!
   policyAgreementResponse: PolicyAgreementResponseInput
+  allowPendingLoginChallenge: Boolean
 }
 
 type ChangePasswordResult {
@@ -9557,6 +9575,30 @@ type CompleteDropIntakePayload {
 
 input CompleteDropIntakeInput {
   dropRunId: ID!
+}
+
+type CompleteLoginRecoveryCodeChallengePayload {
+  clientMutationId: String
+  user: CurrentUser!
+  decryptionContext: DecryptionContext
+}
+
+input CompleteLoginRecoveryCodeChallengeInput {
+  challengeId: ID!
+  challengeToken: String!
+  recoveryCode: String!
+}
+
+type CompleteLoginTotpChallengePayload {
+  clientMutationId: String
+  user: CurrentUser!
+  decryptionContext: DecryptionContext
+}
+
+input CompleteLoginTotpChallengeInput {
+  challengeId: ID!
+  challengeToken: String!
+  code: String!
 }
 
 type CompletePreferenceManagementOnboardingPayload {
@@ -9979,6 +10021,8 @@ type ConsentManager {
   id: ID!
   name: String!
   off: Boolean!
+  isTestEnabled: Boolean!
+  isStagingEnabled: Boolean!
   versionLocked: Boolean!
   autoAddServicesToDataInventory: Boolean!
   state: BundleDeployStatus!
@@ -9986,6 +10030,7 @@ type ConsentManager {
   bundleURL: String!
   deploymentId: String
   testBundleURL: String!
+  stagingBundleURL: String!
   onboardingStatus: ConsentManagerOnboardingStatus!
   lastDeployedAt: Date
   lastTelemetrySync: Date
@@ -14064,8 +14109,8 @@ type DeployConsentManagerBundlePayload {
 }
 
 input DeployConsentManagerInput {
-  bundleType: ConsentBundleType
-  bundleTypes: [ConsentBundleType!]
+  bundleType: ConsentEnvironment
+  bundleTypes: [ConsentEnvironment!]
 }
 
 type DeployDraftVersionForPrivacyCenterPayload {
@@ -15875,8 +15920,9 @@ input LogEmailReplyInput {
 
 type LoginPayload {
   clientMutationId: String
-  user: CurrentUser!
+  user: CurrentUser
   decryptionContext: DecryptionContext
+  pendingLoginChallenge: PendingLoginChallenge
 }
 
 input LoginDetailsInput {
@@ -15887,6 +15933,7 @@ input LoginDetailsInput {
 input LoginInput {
   email: String!
   password: String!
+  allowPendingLoginChallenge: Boolean
 }
 
 type LoginMethod {
@@ -16761,6 +16808,11 @@ type ParentPrivacyCenter {
 input ParentTeamFiltersInput {
   ids: [ID!]
   text: String
+}
+
+type PendingLoginChallenge {
+  challengeId: ID!
+  challengeToken: String!
 }
 
 type PlaceRequestOnHoldPayload {
@@ -21412,6 +21464,7 @@ type SyncedConsentManager {
   configuration: SyncedConsentManagerBundleConfig!
   bundleURL: String!
   testBundleURL: String!
+  stagingBundleURL: String!
   tcfUiBundleURL: String!
 }
 
@@ -22624,6 +22677,8 @@ input UpdateConsentManagerInput {
   useModules: Boolean
   useIabFramework: Boolean
   versionLocked: Boolean
+  isTestEnabled: Boolean
+  isStagingEnabled: Boolean
   autoAddServicesToDataInventory: Boolean
   webhookUrl: String
   headers: [CustomHeaderInput!]
