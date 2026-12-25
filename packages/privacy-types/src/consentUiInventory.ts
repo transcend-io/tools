@@ -24,6 +24,8 @@ export const ConsentUiUserFlow = {
   Modal: 'MODAL',
   /** Banner and modal flow */
   BannerAndModal: 'BANNER_AND_MODAL',
+  /** In-context progressive consent prompt */
+  Progressive: 'PROGRESSIVE',
 } as const;
 
 /** Type override */

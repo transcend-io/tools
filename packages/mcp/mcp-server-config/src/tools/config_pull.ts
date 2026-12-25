@@ -81,7 +81,7 @@ export function createConfigPullTool(clients: ToolClients) {
     name: 'config_pull',
     description:
       'Pull organization configuration from Transcend into a transcend.yml file on disk. ' +
-      'Same output as `transcend inventory pull`. Returns per-section counts, never the file ' +
+      'Same as `transcend inventory pull`. Returns per-section counts, never the file ' +
       'contents. Read the file to see it. Use config_get_schema to learn the file format.',
     category: 'Config',
     readOnly: false,
