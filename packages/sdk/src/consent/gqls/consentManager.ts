@@ -188,7 +188,7 @@ export const UPDATE_CONSENT_MANAGER_DEPLOYMENT_WEBHOOK = gql`
 export const UPDATE_CONSENT_MANAGER_TO_LATEST = gql`
   mutation TranscendCliUpdateConsentManagerToLatest(
     $airgapBundleId: ID!
-    $bundleType: ConsentBundleType!
+    $bundleType: ConsentEnvironment!
   ) {
     updateConsentManagerToLatestVersion(id: $airgapBundleId, input: { bundleType: $bundleType }) {
       clientMutationId
@@ -197,7 +197,10 @@ export const UPDATE_CONSENT_MANAGER_TO_LATEST = gql`
 `;
 
 export const DEPLOY_CONSENT_MANAGER = gql`
-  mutation TranscendCliDeployConsentManager($airgapBundleId: ID!, $bundleType: ConsentBundleType!) {
+  mutation TranscendCliDeployConsentManager(
+    $airgapBundleId: ID!
+    $bundleType: ConsentEnvironment!
+  ) {
     deployConsentManagerBundle(id: $airgapBundleId, input: { bundleType: $bundleType }) {
       clientMutationId
     }
