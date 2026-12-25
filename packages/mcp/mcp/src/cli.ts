@@ -13,6 +13,7 @@ import {
   resolveMcpGraphqlUrl,
   readSombraEnvConfig,
   runMcpHttp,
+  runOAuthLoginCommand,
   SimpleLogger,
   type AuthCredentials,
 } from '@transcend-io/mcp-server-base';
@@ -59,6 +60,7 @@ function createToolRegistry(
   auth: AuthCredentials | null,
   sombraUrl: string | undefined,
   sombraCustomerKey: string | undefined,
+  requireMultiTenantSombra: boolean,
   graphqlUrl: string,
   dashboardUrl: string,
   allowlist: McpServerAllowlist,
@@ -67,6 +69,7 @@ function createToolRegistry(
   const restClient = createTranscendRestClient(auth, graphqlClient, {
     sombraUrl,
     sombraCustomerKey,
+    requireMultiTenantSombra,
   });
   return new ToolRegistry(
     {
@@ -91,6 +94,12 @@ function resolveStartupAllowlist(): McpServerAllowlist {
 }
 
 async function main(): Promise<void> {
+  const loginCommandExitCode = await runOAuthLoginCommand();
+  if (loginCommandExitCode !== undefined) {
+    process.exitCode = loginCommandExitCode;
+    return;
+  }
+
   const allowlist = resolveStartupAllowlist();
   const serverOptions = buildServerOptions(allowlist);
   const config = parseTransportArgs();
@@ -106,6 +115,12 @@ async function main(): Promise<void> {
       {
         name: 'transcend-mcp',
         version: VERSION,
+        // Only used when --public-url / TRANSCEND_MCP_PUBLIC_URL is set (OAuth discovery).
+        authorizationServerUrl: graphqlUrl,
+        scopesSupported: resolveUmbrellaOAuthScopes(
+          allowlist,
+          parseConfigResourceAllowlistFromEnv(),
+        ),
         createServer: async (auth) => {
           logger.info('Creating unified MCP server for new HTTP session...', {
             sombraUrl: sombraUrl ?? '(lazy GraphQL resolve)',
@@ -119,6 +134,7 @@ async function main(): Promise<void> {
             auth,
             sombraUrl,
             sombraCustomerKey,
+            Boolean(config.publicUrl),
             graphqlUrl,
             dashboardUrl,
             allowlist,
@@ -152,6 +168,7 @@ async function main(): Promise<void> {
     auth,
     sombraUrl,
     sombraCustomerKey,
+    false,
     graphqlUrl,
     dashboardUrl,
     allowlist,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkConsentSitesHaveOwners,
   checkConsentSitesInDomains,
+  checkDataCollectionTagsMatchMessages,
   checkTranscendInput,
   checkUniqueConsentSiteHosts,
   checkUniqueTrackers,
@@ -172,6 +173,118 @@ describe('checkUniqueTrackers', () => {
   });
 });
 
+describe('checkDataCollectionTagsMatchMessages', () => {
+  const matchingInput = {
+    messages: [
+      { id: 'msg-openai', defaultMessage: 'OpenAI', type: 'DATA_COLLECTION_TITLE' },
+      { id: 'msg-prism', defaultMessage: 'Prism', type: 'DATA_COLLECTION_TITLE' },
+    ],
+    'data-silos': [
+      {
+        title: 'Warehouse',
+        integrationName: 'database',
+        datapoints: [
+          { key: 'users', 'data-collection-tag': 'OpenAI' },
+          { key: 'events', 'data-collection-tag': 'Prism' },
+          { key: 'logs' },
+        ],
+      },
+    ],
+  };
+
+  it('passes when every datapoint tag matches a message defaultMessage', () => {
+    expect(checkDataCollectionTagsMatchMessages(matchingInput)).toEqual([]);
+  });
+
+  it('passes when there is no messages section', () => {
+    expect(
+      checkDataCollectionTagsMatchMessages({
+        'data-silos': [
+          {
+            title: 'Warehouse',
+            integrationName: 'database',
+            datapoints: [{ key: 'users', 'data-collection-tag': 'Anything' }],
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails with the datapoint path when a tag matches no message', () => {
+    const findings = checkDataCollectionTagsMatchMessages({
+      messages: [{ id: 'msg-openai', defaultMessage: 'OpenAI' }],
+      'data-silos': [
+        {
+          title: 'Warehouse',
+          integrationName: 'database',
+          datapoints: [
+            { key: 'users', 'data-collection-tag': 'OpenAI' },
+            { key: 'events' },
+            { key: 'logs', 'data-collection-tag': 'Stale Name' },
+          ],
+        },
+        {
+          title: 'CRM',
+          integrationName: 'salesforce',
+          datapoints: [{ key: 'accounts', 'data-collection-tag': 'openai' }],
+        },
+      ],
+    });
+    expect(findings.map((finding) => finding.path)).toEqual([
+      'data-silos[0].datapoints[2]',
+      'data-silos[1].datapoints[0]',
+    ]);
+    expect(findings.every((finding) => finding.severity === 'error')).toBe(true);
+    expect(findings.every((finding) => finding.rule === 'dataCollectionTagsMatchMessages')).toBe(
+      true,
+    );
+    expect(findings[0]?.message).toContain('"Stale Name"');
+  });
+
+  it('fails when two messages differ only by case', () => {
+    const findings = checkDataCollectionTagsMatchMessages({
+      messages: [
+        { id: 'msg-1', defaultMessage: 'OpenAI' },
+        { id: 'msg-2', defaultMessage: 'openai' },
+      ],
+      'data-silos': [
+        {
+          title: 'Warehouse',
+          integrationName: 'database',
+          datapoints: [{ key: 'users', 'data-collection-tag': 'OpenAI' }],
+        },
+      ],
+    });
+    expect(findings).toEqual([
+      {
+        rule: 'dataCollectionTagsMatchMessages',
+        severity: 'error',
+        path: 'messages[1]',
+        message:
+          'Message defaultMessage "openai" differs only by case from messages[0] ("OpenAI"). Data collection tags match by exact text, so only one spelling can match.',
+      },
+    ]);
+  });
+
+  it('passes when two messages have the exact same defaultMessage', () => {
+    expect(
+      checkDataCollectionTagsMatchMessages({
+        messages: [
+          { id: 'msg-1', defaultMessage: 'OpenAI' },
+          { id: 'msg-2', defaultMessage: 'OpenAI' },
+        ],
+        'data-silos': [
+          {
+            title: 'Warehouse',
+            integrationName: 'database',
+            datapoints: [{ key: 'users', 'data-collection-tag': 'OpenAI' }],
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe('parseTranscendYamlCheckRules', () => {
   it('parses a comma list and drops duplicates', () => {
     expect(
@@ -205,5 +318,22 @@ describe('checkTranscendInput', () => {
         TranscendYamlCheckRule.ConsentSitesInDomains,
       ]),
     ).toHaveLength(2);
+  });
+
+  it('runs the data collection tag rule when requested', () => {
+    const findings = checkTranscendInput(
+      {
+        messages: [{ id: 'msg-1', defaultMessage: 'OpenAI' }],
+        'data-silos': [
+          {
+            title: 'Warehouse',
+            integrationName: 'database',
+            datapoints: [{ key: 'users', 'data-collection-tag': 'Stale Name' }],
+          },
+        ],
+      },
+      [TranscendYamlCheckRule.DataCollectionTagsMatchMessages],
+    );
+    expect(findings.map((finding) => finding.path)).toEqual(['data-silos[0].datapoints[0]']);
   });
 });

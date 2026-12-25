@@ -16,6 +16,8 @@ const EXPECTED_TOOL_NAMES = [
   'preferences_write_option_values',
   'preferences_list_workflow_configs',
   'preferences_write_workflow_configs',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 describe('Preferences Tools', () => {
@@ -52,9 +54,9 @@ describe('Preferences Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 12 tools with expected names', () => {
+  it('registers exactly 14 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(12);
+    expect(tools).toHaveLength(14);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

@@ -5,7 +5,7 @@ export { generateBootstrapScss } from './generateBootstrapScss';
 export { generatePrimitiveTs } from './generatePrimitiveTs';
 export { generateSemanticTs } from './generateSemanticTs';
 export { readTokenDir } from './readTokenDir';
-export { serializeObj } from './serializeObj';
+export { safeKey, serializeObj } from './serializeObj';
 export { valueToCss, isTypographyComposite, typographyToCssObj } from './valueToCss';
 export type { AnnotatedValue, TokenRef } from './serializeObj';
 export type { PrimitiveGroup } from './buildPrimitives';

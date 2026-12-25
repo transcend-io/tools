@@ -31,11 +31,14 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend request cron pull-identifiers`](#transcend-request-cron-pull-identifiers)
   - [`transcend request cron mark-identifiers-completed`](#transcend-request-cron-mark-identifiers-completed)
   - [`transcend consent build-xdi-sync-endpoint`](#transcend-consent-build-xdi-sync-endpoint)
+  - [`transcend consent configure-preference-upload`](#transcend-consent-configure-preference-upload)
   - [`transcend consent deploy`](#transcend-consent-deploy)
+  - [`transcend consent init`](#transcend-consent-init)
   - [`transcend consent generate-access-tokens`](#transcend-consent-generate-access-tokens)
   - [`transcend consent pull-consent-metrics`](#transcend-consent-pull-consent-metrics)
   - [`transcend consent pull-consent-preferences`](#transcend-consent-pull-consent-preferences)
   - [`transcend consent preview-deploy`](#transcend-consent-preview-deploy)
+  - [`transcend consent rollback`](#transcend-consent-rollback)
   - [`transcend consent update-consent-manager`](#transcend-consent-update-consent-manager)
   - [`transcend consent upload-consent-preferences`](#transcend-consent-upload-consent-preferences)
   - [`transcend consent upload-cookies-from-csv`](#transcend-consent-upload-cookies-from-csv)
@@ -48,8 +51,10 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend custom-functions run`](#transcend-custom-functions-run)
   - [`transcend custom-functions push`](#transcend-custom-functions-push)
   - [`transcend custom-functions list`](#transcend-custom-functions-list)
+  - [`transcend auditor test`](#transcend-auditor-test)
   - [`transcend inventory pull`](#transcend-inventory-pull)
   - [`transcend inventory push`](#transcend-inventory-push)
+  - [`transcend inventory merge`](#transcend-inventory-merge)
   - [`transcend inventory check`](#transcend-inventory-check)
   - [`transcend inventory scan-packages`](#transcend-inventory-scan-packages)
   - [`transcend inventory discover-silos`](#transcend-inventory-discover-silos)
@@ -1797,6 +1802,31 @@ transcend consent build-xdi-sync-endpoint \
   --transcendUrl=https://api.us.transcend.io
 ```
 
+### `transcend consent configure-preference-upload`
+
+```txt
+USAGE
+  transcend consent configure-preference-upload (--auth value) [--transcendUrl value] (--directory value) [--schemaFilePath value]
+  transcend consent configure-preference-upload --help
+
+Interactively configure the column mapping for preference CSV uploads.
+
+Scans ALL CSV files in the given directory to discover every column header
+and every unique value per column, then walks through an interactive editor
+to build the full mapping config (identifiers, ignored columns, timestamp,
+purposes/preferences and their value mappings).
+
+The resulting config JSON is reused by 'upload-preferences' so subsequent
+uploads run fully non-interactively.
+
+FLAGS
+      --auth             The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "View Preference Store Settings", "View Identity Verification Settings"
+     [--transcendUrl]    URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                           [default = https://api.transcend.io]
+      --directory        Path to the directory of CSV files to scan for column headers and unique values
+     [--schemaFilePath]  Path to the config JSON file. Defaults to <directory>/../preference-upload-schema.json
+  -h  --help             Print help information and exit
+```
+
 ### `transcend consent deploy`
 
 ```txt
@@ -1859,6 +1889,60 @@ transcend admin generate-api-keys \
   --file=./transcend-api-keys.json
 transcend consent deploy --auth=./transcend-api-keys.json
 ```
+
+### `transcend consent init`
+
+```txt
+USAGE
+  transcend consent init (--auth value) [--file value] [--transcendUrl value] [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--debug] [--force]
+  transcend consent init --help
+
+Pulls consent-manager, consent-sites, data-flows, cookies, and purposes from your Transcend organization and writes them to a transcend.yml file.
+
+Use this to start managing Consent Manager configuration in git without hand-writing YAML sections.
+
+The API key needs read scopes for each pulled resource (see the inventory pull documentation).
+
+FLAGS
+      --auth              The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
+     [--file]             Path for the generated transcend.yml                                                                                                                                                                                                                        [default = ./transcend.yml]
+     [--transcendUrl]     URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                          [default = https://api.transcend.io]
+     [--trackerStatuses]  Cookie tracker statuses to include when pulling cookies. Defaults to all statuses.                                                                                                                                                                          [LIVE|NEEDS_REVIEW, separator = ,]
+     [--pageSize]         Page size when paginating the Transcend API                                                                                                                                                                                                                 [default = 50]
+     [--debug]            Include debug logs while pulling configuration                                                                                                                                                                                                              [default = false]
+     [--force]            Overwrite an existing file at --file                                                                                                                                                                                                                        [default = false]
+  -h  --help              Print help information and exit
+```
+
+#### Examples
+
+**Scaffold ./transcend.yml for the organization tied to the API key**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY"
+```
+
+**Write to a custom path**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY" --file=./config/transcend.yml
+```
+
+**Replace an existing transcend.yml**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY" --force
+```
+
+#### Scopes
+
+| Resource         | Key in `transcend.yml` | Description                                                                            | Scopes                                               | Link                                                                                                                             |
+| ---------------- | ---------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `dataFlows`      | `data-flows`           | Consent Manager Data Flow definitions.                                                 | View Data Flows                                      | [Consent Management -> Data Flows](https://app.transcend.io/consent-manager/data-flows/approved)                                 |
+| `cookies`        | `cookies`              | Consent Manager Cookie definitions.                                                    | View Data Flows                                      | [Consent Management -> Cookies](https://app.transcend.io/consent-manager/cookies/approved)                                       |
+| `consentSites`   | `consent-sites`        | Consent Manager Site definitions (hosts that Airgap discovers), with owners and teams. | View Consent Manager                                 | [Consent Management -> Domains](https://app.transcend.io/consent-manager/domains)                                                |
+| `consentManager` | `consent-manager`      | Consent Manager general settings, including domain list.                               | View Consent Manager                                 | [Consent Management -> Developer Settings](https://app.transcend.io/consent-manager/developer-settings)                          |
+| `purposes`       | `purposes`             | Consent purposes and related preference management topics.                             | View Consent Manager, View Preference Store Settings | [Consent Management -> Regional Experiences -> Purposes](https://app.transcend.io/consent-manager/regional-experiences/purposes) |
 
 ### `transcend consent generate-access-tokens`
 
@@ -2195,6 +2279,48 @@ transcend consent preview-deploy --auth="$TRANSCEND_API_KEY" --json
 transcend consent preview-deploy --auth="$TRANSCEND_API_KEY" --transcendUrl=https://api.us.transcend.io
 ```
 
+### `transcend consent rollback`
+
+```txt
+USAGE
+  transcend consent rollback (--auth value) (--bundleTypes PRODUCTION|TEST) (--version value) [--dryRun] [--transcendUrl value]
+  transcend consent rollback --help
+
+Roll the Consent Manager bundle back to the module versions of an earlier deploy. You must pass the bundle types and the airgap.js version to roll back to. Every target is looked up before anything changes, so a missing version changes nothing.
+
+FLAGS
+      --auth           The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Manage Consent Manager Developer Settings"
+      --bundleTypes    The bundle types to roll back. Required, there is no default.                                                                                                                                      [PRODUCTION|TEST, separator = ,]
+      --version        The airgap.js version to roll back to. It must be an earlier deploy of each bundle type.
+     [--dryRun]        Look up the rollback targets and print them without rolling back                                                                                                                                   [default = false]
+     [--transcendUrl]  URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported. [default = https://api.transcend.io]
+  -h  --help           Print help information and exit
+```
+
+#### Examples
+
+**Roll the TEST bundle back to an earlier airgap.js version**
+
+```sh
+transcend consent rollback --auth="$TRANSCEND_API_KEY" --bundleTypes=TEST --version=1.2.3
+```
+
+**Check what a PRODUCTION rollback would do without changing anything**
+
+```sh
+transcend consent rollback --auth="$TRANSCEND_API_KEY" --bundleTypes=PRODUCTION --version=1.2.3 --dryRun
+```
+
+**Specifying the backend URL, needed for US hosted backend infrastructure**
+
+```sh
+transcend consent rollback \
+  --auth="$TRANSCEND_API_KEY" \
+  --bundleTypes=TEST,PRODUCTION \
+  --version=1.2.3 \
+  --transcendUrl=https://api.us.transcend.io
+```
+
 ### `transcend consent update-consent-manager`
 
 ```txt
@@ -2437,33 +2563,56 @@ transcend consent upload-data-flows-from-csv \
 
 ```txt
 USAGE
-  transcend consent upload-preferences (--auth value) (--partition value) [--sombraAuth value] [--transcendUrl value] [--file value] [--directory value] [--dryRun] [--skipExistingRecordCheck] [--receiptFileDir value] [--skipWorkflowTriggers] [--forceTriggerWorkflows] [--skipConflictUpdates] [--isSilent] [--attributes value] [--receiptFilepath value] [--concurrency value]
+  transcend consent upload-preferences (--auth value) (--partition value) [--sombraAuth value] [--transcendUrl value] [--file value] [--directory value] [--receiptFilepath value] [--dryRun] [--skipExistingRecordCheck] [--receiptFileDir value] [--schemaFilePath value] [--skipWorkflowTriggers] [--forceTriggerWorkflows] [--skipConflictUpdates] [--sourceSystem value] [--mergeRecordsOnConflict] [--isSilent] [--attributes value] [--concurrency value] [--uploadConcurrency value] [--maxChunkSize value] [--rateLimitRetryDelay value] [--uploadLogInterval value] [--downloadIdentifierConcurrency value] [--maxRecordsToReceipt value] [--regenerate] [--chunkSizeMB value] [--viewerMode]
   transcend consent upload-preferences --help
 
 Upload preference management data to your Preference Store.
 
-This command prompts you to map the shape of the CSV to the shape of the Transcend API. There is no requirement for the shape of the incoming CSV, as the script will handle the mapping process.
+Requires a config file (generated by 'configure-preference-upload') that maps
+CSV columns to identifiers, purposes, and preferences. If no config exists,
+pass --regenerate to run the interactive configure flow first.
 
-The script will also produce a JSON cache file that allows for the mappings to be preserved between runs.
+Large files are automatically chunked into smaller pieces (controlled by
+--chunkSizeMB) before uploading.
+
+Parallel preference uploader (Node 22+ ESM/TS)
+-----------------------------------------------------------------------------
+- Spawns a pool of child *processes* (not threads) to run uploads in parallel.
+- Shows a live dashboard in the parent terminal with progress per worker.
+- Creates per-worker log files and (optionally) opens OS terminals to tail them.
+- Uses the same module as both parent and child; the child mode is toggled
+  by the presence of a CLI flag ('--as-child').
 
 FLAGS
-      --auth                      The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Modify User Stored Preferences", "View Managed Consent Database Admin API", "View Preference Store Settings"
-      --partition                 The partition key to download consent preferences to
-     [--sombraAuth]               The Sombra internal key, use for additional authentication when self-hosting Sombra
-     [--transcendUrl]             URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                                 [default = https://api.transcend.io]
-     [--file]                     Path to the CSV file to load preferences from
-     [--directory]                Path to the directory of CSV files to load preferences from
-     [--dryRun]                   Whether to do a dry run only - will write results to receiptFilepath without updating Transcend                                                                                                                                                                    [default = false]
-     [--skipExistingRecordCheck]  Whether to skip the check for existing records. SHOULD ONLY BE USED FOR INITIAL UPLOAD                                                                                                                                                                             [default = false]
-     [--receiptFileDir]           Directory path where the response receipts should be saved                                                                                                                                                                                                         [default = ./receipts]
-     [--skipWorkflowTriggers]     Whether to skip workflow triggers when uploading to preference store                                                                                                                                                                                               [default = false]
-     [--forceTriggerWorkflows]    Whether to force trigger workflows for existing consent records                                                                                                                                                                                                    [default = false]
-     [--skipConflictUpdates]      Whether to skip uploading of any records where the preference store and file have a hard conflict                                                                                                                                                                  [default = false]
-     [--isSilent/--noIsSilent]    Whether to skip sending emails in workflows                                                                                                                                                                                                                        [default = true]
-     [--attributes]               Attributes to add to any DSR request if created. Comma-separated list of key:value pairs.                                                                                                                                                                          [default = Tags:transcend-cli,Source:transcend-cli]
-     [--receiptFilepath]          Store resulting, continuing where left off                                                                                                                                                                                                                         [default = ./preference-management-upload-receipts.json]
-     [--concurrency]              The concurrency to use when uploading in parallel                                                                                                                                                                                                                  [default = 10]
-  -h  --help                      Print help information and exit
+      --auth                                                The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Modify User Stored Preferences", "View Managed Consent Database Admin API", "View Preference Store Settings", "View Identity Verification Settings"
+      --partition                                           The partition key to download consent preferences to
+     [--sombraAuth]                                         The Sombra internal key, use for additional authentication when self-hosting Sombra
+     [--transcendUrl]                                       URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                                                                                                                                                                                             [default = https://api.transcend.io]
+     [--file]                                               Path to a single CSV file (legacy interactive mapping). Prefer --directory with a configure-preference-upload config.
+     [--directory]                                          Path to the directory of CSV files to load preferences from
+     [--receiptFilepath]                                    Receipt file path when using --file (legacy single-file upload)
+     [--dryRun]                                             Whether to do a dry run only - will write results to receiptFileDir (or to receiptFilepath when using --file) without updating Transcend                                                                                                                                                                                                                                                                                       [default = false]
+     [--skipExistingRecordCheck]                            Whether to skip the check for existing records. SHOULD ONLY BE USED FOR INITIAL UPLOAD                                                                                                                                                                                                                                                                                                                                         [default = false]
+     [--receiptFileDir]                                     Directory path where the response receipts should be saved. Defaults to ./receipts
+     [--schemaFilePath]                                     The path to the column-mapping config created by 'configure-preference-upload'. Defaults to <directory>/../preference-upload-schema.json
+     [--skipWorkflowTriggers]                               Whether to skip workflow triggers when uploading to preference store                                                                                                                                                                                                                                                                                                                                                           [default = false]
+     [--forceTriggerWorkflows]                              Whether to force trigger workflows for existing consent records                                                                                                                                                                                                                                                                                                                                                                [default = false]
+     [--skipConflictUpdates]                                Whether to skip uploading of any records where the preference store and file have a hard conflict                                                                                                                                                                                                                                                                                                                              [default = false]
+     [--sourceSystem]                                       Label stamped as sourceSystem on every purpose entry (max 128 chars). When not set, the server stamps its default UNKNOWN label.
+     [--mergeRecordsOnConflict/--noMergeRecordsOnConflict]  Whether to merge records when an identifier already belongs to an existing record. When not set, the server default (true) applies.
+     [--isSilent/--noIsSilent]                              Whether to skip sending emails in workflows                                                                                                                                                                                                                                                                                                                                                                                    [default = true]
+     [--attributes]                                         Attributes to add to any DSR request if created. Comma-separated list of key:value pairs.                                                                                                                                                                                                                                                                                                                                      [default = Tags:transcend-cli,Source:transcend-cli]
+     [--concurrency]                                        The number of concurrent processes to use to upload the files. When this is not set, it defaults to the number of CPU cores available on the machine. e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. Changed in 13.x: this previously set the number of in-process uploads (default 10); total concurrent requests are now bounded by concurrency * uploadConcurrency.
+     [--uploadConcurrency]                                  When uploading preferences to v1/preferences - this is the number of concurrent requests made at any given time by a single process.This is NOT the batch size—it's how many batch *tasks* run in parallel. The number of total concurrent requests is maxed out at concurrency * uploadConcurrency.                                                                                                                           [default = 25]
+     [--maxChunkSize]                                       When uploading preferences to v1/preferences - this is the maximum number of records to put in a single request.The number of total concurrent records being put in at any one time is is maxed out at maxChunkSize * concurrency * uploadConcurrency.                                                                                                                                                                         [default = 25]
+     [--rateLimitRetryDelay]                                When uploading preferences to v1/preferences - this is the number of milliseconds to wait before retrying a request that was rate limited. This is only used if the request is rate limited by the Transcend API. If the request fails for any other reason, it will not be retried.                                                                                                                                           [default = 3000]
+     [--uploadLogInterval]                                  When uploading preferences to v1/preferences - this is the number of records after which to log progress. Output will be logged to console and also to the receipt file. Setting this value lower will allow for you to more easily pick up where you left off. Setting this value higher can avoid excessive i/o operations slowing down the upload. Default is a good optimization for most cases.                           [default = 1000]
+     [--downloadIdentifierConcurrency]                      When downloading identifiers for the upload - this is the number of concurrent requests to make. This is only used if the records are not already cached in the preference store.                                                                                                                                                                                                                                              [default = 30]
+     [--maxRecordsToReceipt]                                When writing out successful and pending records to the receipt file - this is the maximum number of records to write out. This is to avoid the receipt file getting too large for JSON.parse/stringify.                                                                                                                                                                                                                        [default = 10]
+     [--regenerate]                                         Force re-generation of the schema config file before uploading. Runs the interactive configure flow even if a config already exists.                                                                                                                                                                                                                                                                                           [default = false]
+     [--chunkSizeMB]                                        Auto-chunk threshold in MB. Any CSV file larger than this will be split into smaller files before uploading. Set to 0 to disable.                                                                                                                                                                                                                                                                                              [default = 11]
+     [--viewerMode]                                         Run in non-interactive viewer mode (no attach UI, auto-artifacts)                                                                                                                                                                                                                                                                                                                                                              [default = false]
+  -h  --help                                                Print help information and exit
 ```
 
 A sample CSV can be found [here](./examples/cli-upload-preferences-example.csv). In this example, `Sales` and `Marketing` are two custom Purposes, and `SalesCommunications` and `MarketingCommunications` are Preference Topics. During the interactive CLI prompt, you can map these columns to the slugs stored in Transcend!
@@ -3002,11 +3151,41 @@ FLAGS
 
 Use `--json` in automation to emit safe structured metadata for every Custom Function. Signed code and context tokens are never included in the JSON output.
 
+### `transcend auditor test`
+
+```txt
+USAGE
+  transcend auditor test (--auth value) [--transcendUrl value] [--file value] [--title value]... [--concurrency value] [--timeoutMinutes value] [--reportFile value]
+  transcend auditor test --help
+
+Runs each selected `web-auditor-tests` entry through the Web Auditor, waits for the run to finish, and checks its assertions against the failing findings. Prints one summary line per test with a link to the run. Exits non-zero when any test fails or errors, so CI can gate on audit results. Tests with a `schedule` block do not need one to run here: every entry in the file can run on demand.
+
+FLAGS
+      --auth             The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Execute Auditor"
+     [--transcendUrl]    URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported. [default = https://api.transcend.io]
+     [--file]            Path to the YAML file that defines the Web Auditor tests                                                                                                                                           [default = ./transcend.yml]
+     [--title]...        Only run the test with this title. Repeat the flag or separate titles with commas to run several tests.                                                                                            [separator = ,]
+     [--concurrency]     How many tests may run at the same time                                                                                                                                                            [default = 3]
+     [--timeoutMinutes]  How long to wait for one run to finish, in minutes                                                                                                                                                 [default = 10]
+     [--reportFile]      Write a JSON report of the results to this path
+  -h  --help             Print help information and exit
+```
+
+#### Run Web Auditor tests
+
+```sh
+transcend auditor test --file ./transcend.yml
+```
+
+Define tests under `web-auditor-tests` in transcend.yml. Each entry names a URL to scan and may carry `assertions` that the run must satisfy. This command runs every entry (or only the ones named by `--title`), waits for each run to finish, and checks the assertions against the failing findings. A test with a `schedule` block also syncs to a Web Auditor schedule on `inventory push`; a test without one only runs here.
+
+One summary line prints per test, with a link to the run in the Admin Dashboard and the reasons any assertions failed. The command exits non-zero when any test fails or errors, so CI can gate on audit results. Pass `--reportFile` to write a JSON report with per-test outcomes and failing finding counts by class and severity. Pass `--concurrency` to change how many runs proceed at once (default 3) and `--timeoutMinutes` to change how long to wait for one run (default 10).
+
 ### `transcend inventory pull`
 
 ```txt
 USAGE
-  transcend inventory pull (--auth value) [--resources all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs] [--file value] [--transcendUrl value] [--dataSiloIds value]... [--integrationNames value]... [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--skipDatapoints] [--skipSubDatapoints] [--includeGuessedCategories] [--debug] [--dryRun]
+  transcend inventory pull (--auth value) [--resources all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs|webAuditorTests] [--file value] [--transcendUrl value] [--dataSiloIds value]... [--integrationNames value]... [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--skipDatapoints] [--skipSubDatapoints] [--includeGuessedCategories] [--debug] [--dryRun] [--merge] [--overlayFile value]
   transcend inventory pull --help
 
 Generates a transcend.yml by pulling the configuration from your Transcend instance.
@@ -3018,20 +3197,24 @@ This command can be helpful if you are looking to:
 - Copy your data into another instance
 - Generate a transcend.yml file as a starting point to maintain parts of your data inventory in code.
 
+With `--merge`, `<<parameters...>>` tokens in the existing file are preserved verbatim and the merged file is schema-checked before writing. When `consentSites` is among the pulled resources, every site host is unioned into `consent-manager.domains` (ports stripped). `--overlayFile` carries `teams`, `owners`, and `attributes` from a second file onto rows with the same identity in any section that has one, for scheduled pulls that rebase an open pull request branch.
+
 FLAGS
       --auth                       The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
-     [--resources]                 The different resource types to pull in. Defaults to dataSilos,enrichers,templates,apiKeys.                                                                                                                                                                 [all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs, separator = ,]
-     [--file]                      Path to the YAML file to pull into                                                                                                                                                                                                                          [default = ./transcend.yml]
-     [--transcendUrl]              URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                          [default = https://api.transcend.io]
-     [--dataSiloIds]...            The UUIDs of the data silos that should be pulled into the YAML file                                                                                                                                                                                        [separator = ,]
-     [--integrationNames]...       The types of integrations to pull down                                                                                                                                                                                                                      [separator = ,]
-     [--trackerStatuses]           The statuses of consent manager trackers to pull down. Defaults to all statuses.                                                                                                                                                                            [LIVE|NEEDS_REVIEW, separator = ,]
-     [--pageSize]                  The page size to use when paginating over the API                                                                                                                                                                                                           [default = 50]
-     [--skipDatapoints]            When true, skip pulling in datapoints alongside data silo resource                                                                                                                                                                                          [default = false]
-     [--skipSubDatapoints]         When true, skip pulling in subDatapoints alongside data silo resource                                                                                                                                                                                       [default = false]
-     [--includeGuessedCategories]  When true, included guessed data categories that came from the content classifier                                                                                                                                                                           [default = false]
-     [--debug]                     Set to true to include debug logs while pulling the configuration                                                                                                                                                                                           [default = false]
-     [--dryRun]                    Show how the file would change without writing it                                                                                                                                                                                                           [default = false]
+     [--resources]                 The different resource types to pull in. Defaults to dataSilos,enrichers,templates,apiKeys.                                                                                                                                                                                                                                                                                                                                                                                                                [all|apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs|webAuditorTests, separator = ,]
+     [--file]                      Path to the YAML file to pull into                                                                                                                                                                                                                                                                                                                                                                                                                                                                         [default = ./transcend.yml]
+     [--transcendUrl]              URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                                                                                                                                                                                                                                                                         [default = https://api.transcend.io]
+     [--dataSiloIds]...            The UUIDs of the data silos that should be pulled into the YAML file                                                                                                                                                                                                                                                                                                                                                                                                                                       [separator = ,]
+     [--integrationNames]...       The types of integrations to pull down                                                                                                                                                                                                                                                                                                                                                                                                                                                                     [separator = ,]
+     [--trackerStatuses]           The statuses of consent manager trackers to pull down. Defaults to all statuses.                                                                                                                                                                                                                                                                                                                                                                                                                           [LIVE|NEEDS_REVIEW, separator = ,]
+     [--pageSize]                  The page size to use when paginating over the API                                                                                                                                                                                                                                                                                                                                                                                                                                                          [default = 50]
+     [--skipDatapoints]            When true, skip pulling in datapoints alongside data silo resource                                                                                                                                                                                                                                                                                                                                                                                                                                         [default = false]
+     [--skipSubDatapoints]         When true, skip pulling in subDatapoints alongside data silo resource                                                                                                                                                                                                                                                                                                                                                                                                                                      [default = false]
+     [--includeGuessedCategories]  When true, included guessed data categories that came from the content classifier                                                                                                                                                                                                                                                                                                                                                                                                                          [default = false]
+     [--debug]                     Set to true to include debug logs while pulling the configuration                                                                                                                                                                                                                                                                                                                                                                                                                                          [default = false]
+     [--dryRun]                    Show how the file would change without writing it                                                                                                                                                                                                                                                                                                                                                                                                                                                          [default = false]
+     [--merge]                     Merge the pull into the existing file instead of replacing it. Sections that were not pulled keep their values, rows that only exist in the file are kept, and new rows from the pull are added. Combine with --resources to sync only some sections, e.g. --resources dataFlows,cookies. `<<parameters...>>` tokens in the existing file are preserved and the merged result is schema-checked before writing. Pulling consentSites also unions site hosts into consent-manager.domains (ports stripped). [default = false]
+     [--overlayFile]               With --merge, carry teams, owners, and attributes from this second transcend.yml onto rows with the same identity, in any section that has one (consent sites by host, data flows by value and type, cookies by name, and so on). Empty label lists in the overlay count as unset and change nothing.
   -h  --help                       Print help information and exit
 ```
 
@@ -3072,6 +3255,7 @@ The API key permissions for this command vary based on the `resources` argument:
 | `systemDiscovery`           | `system-discovery`            | System discovery results                                                                                                                                                                 | View Data Map                                                    | [System Discovery](https://app.transcend.io/data-map/data-inventory/silo-discovery)                                                                                                                                                                    |
 | `preferenceWorkflowConfigs` | `preference-workflow-configs` | Preference workflow config definitions (Workflows → Preference Workflows). Legacy: action-type + data-silo-titles. V2: workflow-title (DSR workflow). Purposes drive trigger conditions. | View Preference Store Settings, Manage Workflows                 | [Workflows -> Preference Workflows](https://app.transcend.io/preference-store/consent-workflows)                                                                                                                                                       |
 | `workflowConfigs`           | `workflow-configs`            | DSR workflow config settings.                                                                                                                                                            | View Workflows                                                   | [Workflows -> DSR Workflows](https://app.transcend.io/privacy-requests/workflows)                                                                                                                                                                      |
+| `webAuditorTests`           | `web-auditor-tests`           | Web Auditor test definitions: URL scans with pass or fail assertions. Tests with a schedule block sync to Web Auditor schedules.                                                         | View Auditor Runs                                                | [Web Auditor](https://app.transcend.io/auditor)                                                                                                                                                                                                        |
 
 #### Examples
 
@@ -3216,6 +3400,12 @@ transcend inventory pull --auth="$TRANSCEND_API_KEY" --resources=assessments,ass
 transcend inventory pull --auth="$TRANSCEND_API_KEY" --resources=all
 ```
 
+**Merge new consent sites into the existing file, carrying labels from an open pull request branch**
+
+```sh
+transcend inventory pull --auth="$TRANSCEND_API_KEY" --resources=consentSites --merge --overlayFile=./bot-branch.yml
+```
+
 **Pull configuration files across multiple instances**
 
 ```sh
@@ -3228,13 +3418,17 @@ transcend admin generate-api-keys \
 transcend inventory pull --auth=./transcend-api-keys.json --resources=consentManager --file=./transcend/
 ```
 
-Note: This command will overwrite the existing transcend.yml file that you have locally.
+Note: This command will overwrite the existing transcend.yml file that you have locally, unless `--merge` is set.
+
+With `--merge`, the pull merges into the existing file instead of replacing it. Sections that were not pulled keep their values, repo rows keep their labels, `<<parameters...>>` tokens in the file are preserved verbatim, and the merged file is schema-checked before writing. When `consentSites` is pulled with `--merge`, every site host is also unioned into `consent-manager.domains` with its port stripped.
+
+`--overlayFile` (with `--merge`) carries `teams`, `owners`, and `attributes` from a second transcend.yml onto rows with the same identity, in any section that has one (consent sites by host, data flows by value and type, cookies by name, and so on). Empty label lists in the overlay count as unset and change nothing. Overlay rows that are no longer in the file are ignored.
 
 ### `transcend inventory push`
 
 ```txt
 USAGE
-  transcend inventory push (--auth value) [--file value] [--transcendUrl value] [--pageSize value] [--variables value] [--publishToPrivacyCenter] [--classifyService] [--deleteExtraAttributeValues] [--dryRun] [--json] [--yes] [--skipPreview] [--expectBundleId value] [--resources apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs]
+  transcend inventory push (--auth value) [--file value] [--transcendUrl value] [--pageSize value] [--variables value] [--publishToPrivacyCenter] [--classifyService] [--deleteExtraAttributeValues] [--dryRun] [--json] [--yes] [--skipPreview] [--expectBundleId value] [--resources apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs|webAuditorTests]
   transcend inventory push --help
 
 Given a transcend.yml file, sync the contents up to your Transcend instance. Before anything is written, the command compares your file with your organization, shows what will be created, updated, or deleted, and asks you to confirm. Pass --yes to confirm automatically (for example in CI), --dryRun to only look, or --skipPreview to push without a preview. Use --resources to push only some sections of the file, and --expectBundleId to stop when the API key belongs to the wrong organization.
@@ -3253,7 +3447,7 @@ FLAGS
      [--yes]                         Apply the push after showing the preview without asking for confirmation                                                                                                                                                                                    [default = false]
      [--skipPreview]                 Push straight away without comparing with your organization first. This is how push worked before previews.                                                                                                                                                 [default = false]
      [--expectBundleId]              Stop before anything is previewed or pushed unless the consent manager bundle id of the organization matches this id. Protects CI from using the API key of the wrong organization. Cannot be used with a list of API keys.
-     [--resources]                   Push only these top-level sections of the YAML file, using the same names as `inventory pull --resources`. Every other section is ignored by the preview and the push.                                                                                      [apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs, separator = ,]
+     [--resources]                   Push only these top-level sections of the YAML file, using the same names as `inventory pull --resources`. Every other section is ignored by the preview and the push.                                                                                      [apiKeys|customFields|templates|dataSilos|enrichers|dataFlows|businessEntities|processingActivities|actions|dataSubjects|identifiers|cookies|consentSites|consentManager|partitions|vendors|dataCategories|processingPurposes|actionItems|actionItemCollections|teams|privacyCenters|policies|messages|assessments|assessmentTemplates|purposes|preferenceOptions|systemDiscovery|preferenceWorkflowConfigs|workflowConfigs|webAuditorTests, separator = ,]
   -h  --help                         Print help information and exit
 ```
 
@@ -3318,6 +3512,7 @@ The API key permissions for this command vary based on the resources declared as
 | `systemDiscovery`           | `system-discovery`            | System discovery results                                                                                                                                                                 | Manage Data Map                                                                                                             | [System Discovery](https://app.transcend.io/data-map/data-inventory/silo-discovery)                                                                                                                                                                    |
 | `preferenceWorkflowConfigs` | `preference-workflow-configs` | Preference workflow config definitions (Workflows → Preference Workflows). Legacy: action-type + data-silo-titles. V2: workflow-title (DSR workflow). Purposes drive trigger conditions. | Manage Preference Store Settings, View Data Subject Request Settings, View Consent Manager, View Data Map, Manage Workflows | [Workflows -> Preference Workflows](https://app.transcend.io/preference-store/consent-workflows)                                                                                                                                                       |
 | `workflowConfigs`           | `workflow-configs`            | DSR workflow config settings.                                                                                                                                                            | Manage Workflows                                                                                                            | [Workflows -> DSR Workflows](https://app.transcend.io/privacy-requests/workflows)                                                                                                                                                                      |
+| `webAuditorTests`           | `web-auditor-tests`           | Web Auditor test definitions: URL scans with pass or fail assertions. Tests with a schedule block sync to Web Auditor schedules.                                                         | Manage Auditor Runs and Schedules                                                                                           | [Web Auditor](https://app.transcend.io/auditor)                                                                                                                                                                                                        |
 
 #### Examples
 
@@ -3563,18 +3758,67 @@ data-silos:
     api-key-title: Webhook Key
 ```
 
+### `transcend inventory merge`
+
+```txt
+USAGE
+  transcend inventory merge [--files value]... [--output value] [--variables value] [--dryRun]
+  transcend inventory merge --help
+
+Combines several transcend.yml files into a single file. Data flows, cookies, and consent sites merge by their natural identity: a row that appears in two files becomes one row. When two files set different values for the same row — for example different tracking purposes for the same data flow — the command reports every conflict and exits non-zero without writing anything. Use it to build one deployable file from per-site-group files: merge only the groups that are ready for production. No Transcend API key and no network access are needed.
+
+FLAGS
+     [--files]...   Comma-separated transcend.yml files to merge, in order. At least two files are required.                        [separator = ,]
+     [--output]     Path to write the merged transcend.yml. Must differ from every input file.                                      [default = ./transcend.yml]
+     [--variables]  Variables to template into the YAML files, the same as inventory push. Comma-separated list of key:value pairs. [default = ""]
+     [--dryRun]     Show how the output file would change without writing it                                                        [default = false]
+  -h  --help        Print help information and exit
+```
+
+#### Examples
+
+**Merge a shared file and one site-group file into a deployable transcend.yml**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml --output=./transcend.yml
+```
+
+**Preview the merged file in CI without writing it**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml,./labs-live.yml --output=./transcend.yml --dryRun
+```
+
+**Merge only the site groups that are ready for production (labs-live is still in test)**
+
+```sh
+transcend inventory merge --files=./shared.yml,./labs.yml,./marketing.yml
+```
+
+Rows merge by natural identity: data flows by type and value, cookies by name and isRegex,
+consent sites by host, purposes and partitions by name. When two files set different values for
+the same row — for example different `trackingPurposes` for the same data flow — the command
+prints every conflict and exits with code 1 without writing the output file.
+
+`consent-manager.domains` unions across files, so a shared file can carry production domains
+while a site-group file adds its own. Any other `consent-manager` field set in two files must
+match.
+
+The command runs offline. It reads files with the same parser as `inventory push`, so a file
+that merges cleanly here also passes `inventory check`.
+
 ### `transcend inventory check`
 
 ```txt
 USAGE
-  transcend inventory check [--file value] [--rules *|consentSitesHaveOwners|consentSitesInDomains|uniqueConsentSiteHosts|uniqueTrackers] [--variables value] [--json]
+  transcend inventory check [--file value] [--rules *|consentSitesHaveOwners|consentSitesInDomains|uniqueConsentSiteHosts|uniqueTrackers|dataCollectionTagsMatchMessages] [--variables value] [--json]
   transcend inventory check --help
 
 Reads a transcend.yml the same way inventory push does and checks that it matches the schema. Pass --rules to also run opt-in rules. Exits non-zero when any error is found. No Transcend API key and no network access are needed.
 
 FLAGS
      [--file]       Path to the transcend.yml file to check                                                                        [default = ./transcend.yml]
-     [--rules]      Comma-separated opt-in rules to run, or * for every rule. By default only the schema check runs.               [*|consentSitesHaveOwners|consentSitesInDomains|uniqueConsentSiteHosts|uniqueTrackers, separator = ,]
+     [--rules]      Comma-separated opt-in rules to run, or * for every rule. By default only the schema check runs.               [*|consentSitesHaveOwners|consentSitesInDomains|uniqueConsentSiteHosts|uniqueTrackers|dataCollectionTagsMatchMessages, separator = ,]
      [--variables]  Variables to template into the YAML file, the same as inventory push. Comma-separated list of key:value pairs. [default = ""]
      [--json]       Print the result as JSON on stdout                                                                             [default = false]
   -h  --help        Print help information and exit

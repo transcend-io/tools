@@ -1,33 +1,17 @@
-import { ScopeName } from '@transcend-io/privacy-types';
+import { ScopeName, TranscendMcpServer } from '@transcend-io/privacy-types';
+
+export { TranscendMcpServer };
 
 import {
   TR_PULL_RESOURCE_SCOPE_MAP,
   TR_PUSH_RESOURCE_SCOPE_MAP,
 } from '../transcend-yml/constants.js';
 
-/**
- * Canonical domain MCP server identifiers (excludes docs, which uses no API scopes).
- * Single source of truth for {@link MCP_SERVER_OAUTH_SCOPES} and {@link TRANSCEND_MCP_SERVER_NPM_PACKAGES}.
- */
-export enum TranscendMcpServer {
-  Admin = 'admin',
-  Assessment = 'assessment',
-  Config = 'config',
-  Consent = 'consent',
-  CustomFunctions = 'customFunctions',
-  Discovery = 'discovery',
-  Dsr = 'dsr',
-  Inventory = 'inventory',
-  Policy = 'policy',
-  Preferences = 'preferences',
-  PrivacyCenter = 'privacyCenter',
-  Workflows = 'workflows',
-}
-
 const CONFIG_OAUTH_SCOPES: ScopeName[] = [
   ...new Set([
     ...Object.values(TR_PULL_RESOURCE_SCOPE_MAP).flat(),
     ...Object.values(TR_PUSH_RESOURCE_SCOPE_MAP).flat(),
+    ScopeName.ViewAuditEvents,
   ]),
 ].sort();
 
@@ -42,12 +26,14 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageAccessControl,
     ScopeName.ViewAllActionItems,
     ScopeName.ManageAllActionItems,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Assessment]: [
     ScopeName.ViewAssessments,
     ScopeName.ViewAssignedAssessments,
     ScopeName.ManageAssessments,
     ScopeName.ManageAssignedAssessments,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Config]: CONFIG_OAUTH_SCOPES,
   [TranscendMcpServer.Consent]: [
@@ -61,11 +47,13 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageConsentManagerDeveloperSettings,
     ScopeName.ViewPreferenceStoreSettings,
     ScopeName.ManagePreferenceStoreSettings,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.CustomFunctions]: [
     ScopeName.ViewCustomFunction,
     ScopeName.ManageCustomFunction,
     ScopeName.ConnectDataSilos,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Discovery]: [
     ScopeName.ViewDataMap,
@@ -75,12 +63,15 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewPrompts,
     ScopeName.ViewPromptRuns,
     ScopeName.ExecutePrompt,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Dsr]: [
     ScopeName.ViewRequests,
     ScopeName.ViewAssignedRequests,
     ScopeName.MakeDataSubjectRequest,
     ScopeName.ManageAssignedRequests,
+    // Without this, `cancelRequest` applies assignment row filters and cannot see unassigned requests
+    ScopeName.RequestApproval,
     ScopeName.ViewRequestCompilation,
     ScopeName.ManageRequestCompilation,
     ScopeName.ViewWorkflows,
@@ -88,6 +79,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageRequestIdentities,
     ScopeName.ViewDataSubjectRequestSettings,
     ScopeName.ManageDataSubjectRequestSettings,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.Inventory]: [
     ScopeName.ViewDataMap,
@@ -104,8 +96,14 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageDataSubjectRequestSettings,
     ScopeName.ViewGlobalAttributes,
     ScopeName.ManageGlobalAttributes,
+    ScopeName.ViewAuditEvents,
   ],
-  [TranscendMcpServer.Policy]: [ScopeName.ActivatePolicyEngineBundles],
+  // No ViewAuditEvents: the Policy server has no audit tools until Seneca
+  // policy bundles emit audit events to scope them by.
+  [TranscendMcpServer.Policy]: [
+    ScopeName.ViewPolicyEngineBundles,
+    ScopeName.ActivatePolicyEngineBundles,
+  ],
   [TranscendMcpServer.Preferences]: [
     ScopeName.ViewManagedConsentDatabaseAdminApi,
     ScopeName.ManageStoredPreferences,
@@ -116,6 +114,7 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ViewDataSubjectRequestSettings,
     ScopeName.ViewDataMap,
     ScopeName.ManageWorkflows,
+    ScopeName.ViewAuditEvents,
   ],
   [TranscendMcpServer.PrivacyCenter]: [
     ScopeName.ViewPrivacyCenter,
@@ -124,8 +123,13 @@ export const MCP_SERVER_OAUTH_SCOPES: Record<TranscendMcpServer, readonly ScopeN
     ScopeName.ManageIntlMessages,
     ScopeName.ViewPolicies,
     ScopeName.ManagePolicies,
+    ScopeName.ViewAuditEvents,
   ],
-  [TranscendMcpServer.Workflows]: [ScopeName.ViewEmailTemplates, ScopeName.ManageEmailTemplates],
+  [TranscendMcpServer.Workflows]: [
+    ScopeName.ViewEmailTemplates,
+    ScopeName.ManageEmailTemplates,
+    ScopeName.ViewAuditEvents,
+  ],
 };
 
 /** npm package name for each domain MCP server. */

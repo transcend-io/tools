@@ -17,6 +17,21 @@ vi.mock('../../administration/syncTeams.js', () => ({
   syncTeams: (...args: unknown[]) => syncTeams(...args),
 }));
 
+const syncEnricher = vi.fn();
+const syncDataSilos = vi.fn();
+
+vi.mock('../../dsr-automation/syncEnrichers.js', () => ({
+  syncEnricher: (...args: unknown[]) => syncEnricher(...args),
+}));
+
+vi.mock('../syncDataSilos.js', () => ({
+  syncDataSilos: (...args: unknown[]) => syncDataSilos(...args),
+}));
+
+vi.mock('../../dsr-automation/fetchIdentifiers.js', () => ({
+  fetchIdentifiersAndCreateMissing: async () => ({}),
+}));
+
 vi.mock('../ensureAllDataSubjectsExist.js', () => ({
   ensureAllDataSubjectsExist: async () => ({}),
 }));
@@ -79,5 +94,43 @@ describe('syncConfigurationToTranscend error reporting', () => {
     expect(result.errors).toEqual([
       { resource: 'teams', item: undefined, message: 'Failed to sync teams' },
     ]);
+  });
+});
+
+describe('syncConfigurationToTranscend preflight check ordering', () => {
+  beforeEach(() => {
+    syncEnricher.mockReset();
+    syncDataSilos.mockReset();
+  });
+
+  it('syncs preflight checks that name a data silo after data silos', async () => {
+    const calls: string[] = [];
+    syncEnricher.mockImplementation(async (_client, { input }) => {
+      calls.push(`preflight:${input.title}`);
+    });
+    syncDataSilos.mockImplementation(async () => {
+      calls.push('data-silos');
+      return { success: true, dataSiloTitleToId: { 'My Function': 'silo-1' } };
+    });
+
+    const result = await syncConfigurationToTranscend(
+      {
+        enrichers: [
+          { title: 'Server Check', url: 'https://example.com', 'input-identifier': 'email' },
+          {
+            title: 'Function Check',
+            type: 'CUSTOM_FUNCTION',
+            'input-identifier': 'email',
+            'data-silo-title': 'My Function',
+          },
+        ],
+        'data-silos': [{ title: 'My Function', integrationName: 'server' }],
+      } as never,
+      unusedClient,
+      { logger: buildLogger() },
+    );
+
+    expect(result.success).toBe(true);
+    expect(calls).toEqual(['preflight:Server Check', 'data-silos', 'preflight:Function Check']);
   });
 });

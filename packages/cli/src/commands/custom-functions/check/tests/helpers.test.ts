@@ -358,6 +358,79 @@ describe('runCustomFunctionChecks with mocked Deno', () => {
     );
   });
 
+  it('finds a default export in version 2 Deno document output', async () => {
+    const root = makeTemporaryRoot();
+    const { manifestPath, sourcePath } = writeGeneralProject(root);
+    const context = buildContextForTest({ cwd: root });
+    const runner: CapturedProcessRunner = (_command, args, options) => {
+      if (args[0] === '--version') {
+        return Promise.resolve(processResult({ stdout: recommendedDenoOutput }));
+      }
+      if (args[0] === 'doc') {
+        return Promise.resolve(
+          processResult({
+            stdout: JSON.stringify({
+              version: 2,
+              nodes: {
+                [pathToFileURL(sourcePath).href]: {
+                  symbols: [{ name: 'default', isDefault: true, declarations: [] }],
+                },
+              },
+            }),
+          }),
+        );
+      }
+      if (args[0] === 'info') {
+        return Promise.resolve(processResult({ stdout: emptyModuleGraph(args.at(-1)!) }));
+      }
+      return Promise.resolve(processResult({ stdout: options.input ?? '' }));
+    };
+
+    const result = await runCustomFunctionChecks(context, { manifestPath, fix: false }, runner);
+
+    expect(result.checks).toContainEqual({ name: 'exports', status: 'passed' });
+  });
+
+  it('only treats top-level version 2 Deno document symbols as exports', async () => {
+    const root = makeTemporaryRoot();
+    const { manifestPath, sourcePath } = writeGeneralProject(root);
+    const context = buildContextForTest({ cwd: root });
+    const runner: CapturedProcessRunner = (_command, args, options) => {
+      if (args[0] === '--version') {
+        return Promise.resolve(processResult({ stdout: recommendedDenoOutput }));
+      }
+      if (args[0] === 'doc') {
+        return Promise.resolve(
+          processResult({
+            stdout: JSON.stringify({
+              version: 2,
+              nodes: {
+                [pathToFileURL(sourcePath).href]: {
+                  symbols: [
+                    {
+                      name: 'helper',
+                      declarations: [{ def: { params: [{ name: 'default' }] } }],
+                    },
+                  ],
+                },
+              },
+            }),
+          }),
+        );
+      }
+      if (args[0] === 'info') {
+        return Promise.resolve(processResult({ stdout: emptyModuleGraph(args.at(-1)!) }));
+      }
+      return Promise.resolve(processResult({ stdout: options.input ?? '' }));
+    };
+
+    const result = await runCustomFunctionChecks(context, { manifestPath, fix: false }, runner);
+
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'exports.default-missing' }),
+    );
+  });
+
   it('rejects local runtime imports that cannot be deployed', async () => {
     const root = makeTemporaryRoot();
     const { manifestPath, sourcePath } = writeGeneralProject(root);
@@ -456,7 +529,12 @@ describe('runCustomFunctionChecks with mocked Deno', () => {
     expect(calls).toContainEqual(['doc', '--json', sourcePath]);
     expect(calls).toContainEqual(['info', '--json', '--no-config', sourcePath]);
     expect(calls).toContainEqual(['check', '--no-config', sourcePath]);
-    expect(calls).toContainEqual(['lint', '--no-config', sourcePath]);
+    expect(calls).toContainEqual([
+      'lint',
+      '--no-config',
+      '--rules-exclude=no-import-prefix',
+      sourcePath,
+    ]);
     expect(calls).toContainEqual([
       'fmt',
       '--check',

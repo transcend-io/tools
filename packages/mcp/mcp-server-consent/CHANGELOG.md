@@ -1,5 +1,104 @@
 # @transcend-io/mcp-server-consent
 
+## 1.9.0
+
+### Minor Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+
+### Patch Changes
+
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
+## 1.8.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/mcp-server-base@5.1.0
+  - @transcend-io/sdk@4.12.0
+
+## 1.7.5
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/sdk@4.11.1
+
+## 1.7.4
+
+### Patch Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+- Updated dependencies [85ec645]
+  - @transcend-io/sdk@4.5.0
+  - @transcend-io/privacy-types@7.11.0
+
+## 1.7.3
+
+### Patch Changes
+
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+  - @transcend-io/mcp-server-base@5.0.0
+
+## 1.7.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
+## 1.7.1
+
+### Patch Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+  - @transcend-io/mcp-server-base@3.9.1
+
+## 1.7.0
+
+### Minor Changes
+
+- 94c3666: Add the MCP `openWorldHint` tool annotation. `defineTool` defaults it to `false`, and every tool now sets it explicitly (`true` for tools that email data subjects or assignees, trigger downstream integrations, run user code, or read external documentation).
+
+### Patch Changes
+
+- Updated dependencies [adf2a3e]
+- Updated dependencies [281045c]
+- Updated dependencies [d9e212f]
+- Updated dependencies [94c3666]
+- Updated dependencies [792e187]
+  - @transcend-io/mcp-server-base@3.4.0
+  - @transcend-io/privacy-types@7.5.0
+  - @transcend-io/sdk@3.8.2
+
+## 1.6.4
+
+### Patch Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+- 29fbc06: Show the real transcend.yml JSON schema for the consent write tools (consent manager, sites, purposes). Enums over 100 values show as plain strings.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [aa5e8bb]
+- Updated dependencies [4d600ad]
+- Updated dependencies [29fbc06]
+  - @transcend-io/privacy-types@7.4.1
+  - @transcend-io/sdk@3.8.0
+  - @transcend-io/mcp-server-base@3.3.0
+
 ## 1.6.3
 
 ### Patch Changes

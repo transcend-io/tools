@@ -211,19 +211,31 @@ const RESOURCE_DOCUMENTATION: Record<
       '[Workflows -> DSR Workflows](https://app.transcend.io/privacy-requests/workflows)',
     ],
   },
+  [TranscendPullResource.WebAuditorTests]: {
+    description:
+      'Web Auditor test definitions: URL scans with pass or fail assertions. Tests with a schedule block sync to Web Auditor schedules.',
+    markdownLinks: ['[Web Auditor](https://app.transcend.io/auditor)'],
+  },
 };
 
 /**
  * Builds a markdown table of resource scopes for the readme
  *
  * @param scopeMap - A map from scopes to resources
+ * @param resources - Resources to include. Defaults to every pull resource.
  * @returns A string markdown table of resource scopes
  */
 export function createPullResourceScopesTable(
   scopeMap: Record<TranscendPullResource, ScopeName[]>,
+  resources?: TranscendPullResource[],
 ): string {
+  const entries = resources
+    ? Object.entries(RESOURCE_DOCUMENTATION).filter(([resource]) =>
+        resources.includes(resource as TranscendPullResource),
+      )
+    : Object.entries(RESOURCE_DOCUMENTATION);
   return `| Resource | Key in \`transcend.yml\` | Description | Scopes | Link |
-| --- | --- | --- | --- | --- |\n${Object.entries(RESOURCE_DOCUMENTATION)
+| --- | --- | --- | --- | --- |\n${entries
     .map(
       ([resource, { description, markdownLinks }]) =>
         `| \`${resource}\` | \`${

@@ -1,6 +1,6 @@
 import type { PrimitiveGroup } from './buildPrimitives';
 import { HEADER } from './constants';
-import { serializeObj } from './serializeObj';
+import { safeKey, serializeObj } from './serializeObj';
 
 /**
  * Generate a self-contained TypeScript source file that exports a
@@ -24,7 +24,7 @@ export function generatePrimitiveTs(
   }
   const entries = [
     ...scaleNames.map((s) => `  ${s}: ${s},`),
-    ...standaloneEntries.map(([k, v]) => `  ${k}: ${serializeObj(v)},`),
+    ...standaloneEntries.map(([k, v]) => `  ${safeKey(k)}: ${serializeObj(v)},`),
   ];
   lines.push(`export const ${name} = {\n${entries.join('\n')}\n} as const;\n`);
   return lines.join('\n');

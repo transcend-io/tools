@@ -10,6 +10,7 @@ export const WriteTeamsSchema = z.object({
   teams: ymlItemsSchema(
     'Teams to create or update, matched by name. Each needs name and description. ' +
       'Optional: users (emails), scopes, parent-team-name, sso-department, sso-group, sso-title.',
+    { codec: TeamInput },
   ),
 });
 export type WriteTeamsInput = z.infer<typeof WriteTeamsSchema>;
@@ -29,7 +30,12 @@ export function createAdminWriteTeamsTool(clients: ToolClients) {
         'grants. This changes who can access what in the organization. Check the team names, ' +
         'users and scopes before agreeing.',
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteTeamsSchema,
     handler: async ({ teams }) => {
       const decoded = decodeYmlItems<TeamInput>(TeamInput, teams, 'teams', {

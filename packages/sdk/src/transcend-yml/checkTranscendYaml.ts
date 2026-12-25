@@ -183,6 +183,61 @@ export function checkUniqueTrackers(
 }
 
 /**
+ * Every datapoint `data-collection-tag` must equal the `defaultMessage` of some
+ * message in the `messages` section.
+ * Matching is exact, including case, because push matches data collection tags by exact text.
+ * A stale tag either renames the tag back or splits datapoints onto a second tag.
+ * Also catches message pairs whose `defaultMessage` values differ only by case.
+ *
+ * @param input - Parsed transcend.yml
+ * @returns Findings
+ */
+export function checkDataCollectionTagsMatchMessages(
+  input: Pick<TranscendInput, 'messages' | 'data-silos'>,
+): TranscendYamlFinding[] {
+  if (!input.messages) {
+    return [];
+  }
+  const findings: TranscendYamlFinding[] = [];
+  const defaultMessages = new Set(
+    input.messages.map((message) => message.defaultMessage).filter((value) => value !== undefined),
+  );
+  (input['data-silos'] ?? []).forEach((dataSilo, dataSiloIndex) => {
+    (dataSilo.datapoints ?? []).forEach((datapoint, datapointIndex) => {
+      const tag = datapoint['data-collection-tag'];
+      if (tag !== undefined && !defaultMessages.has(tag)) {
+        findings.push({
+          rule: TranscendYamlCheckRule.DataCollectionTagsMatchMessages,
+          severity: 'error',
+          path: `data-silos[${dataSiloIndex}].datapoints[${datapointIndex}]`,
+          message: `Data collection tag "${tag}" has no matching message defaultMessage. Rename the datapoint tag and the message to the same name.`,
+        });
+      }
+    });
+  });
+  const firstByLowerCase = new Map<string, { index: number; defaultMessage: string }>();
+  input.messages.forEach((message, index) => {
+    const { defaultMessage } = message;
+    if (defaultMessage === undefined) {
+      return;
+    }
+    const key = defaultMessage.toLowerCase();
+    const first = firstByLowerCase.get(key);
+    if (!first) {
+      firstByLowerCase.set(key, { index, defaultMessage });
+    } else if (first.defaultMessage !== defaultMessage) {
+      findings.push({
+        rule: TranscendYamlCheckRule.DataCollectionTagsMatchMessages,
+        severity: 'error',
+        path: `messages[${index}]`,
+        message: `Message defaultMessage "${defaultMessage}" differs only by case from messages[${first.index}] ("${first.defaultMessage}"). Data collection tags match by exact text, so only one spelling can match.`,
+      });
+    }
+  });
+  return findings;
+}
+
+/**
  * Expand selected rules to the list that `checkTranscendInput` should run.
  *
  * @param rules - Rule names from the CLI, or `*` for every rule
@@ -240,6 +295,8 @@ export function checkTranscendInput(
       [TranscendYamlCheckRule.ConsentSitesInDomains]: checkConsentSitesInDomains,
       [TranscendYamlCheckRule.UniqueConsentSiteHosts]: checkUniqueConsentSiteHosts,
       [TranscendYamlCheckRule.UniqueTrackers]: checkUniqueTrackers,
+      [TranscendYamlCheckRule.DataCollectionTagsMatchMessages]:
+        checkDataCollectionTagsMatchMessages,
     };
   return rules.flatMap((rule) => runners[rule](input));
 }

@@ -10,7 +10,14 @@ import {
 } from '@transcend-io/mcp-server-base';
 
 import { graphql } from './__generated__/gql.js';
-import type { UserFiltersInput, UserOrder } from './__generated__/graphql.js';
+import type {
+  AdminListAuditEventsQuery,
+  AuditEventFiltersInput,
+  UserFiltersInput,
+  UserOrder,
+} from './__generated__/graphql.js';
+
+type RawAuditEventNode = AdminListAuditEventsQuery['auditEvents']['nodes'][number];
 
 /**
  * User row returned by {@link AdminMixin.listUsers}, matching Admin Users fields.
@@ -91,6 +98,141 @@ const ListUsersDoc = graphql(/* GraphQL */ `
         }
       }
       totalCount
+    }
+  }
+`);
+
+/** Raw audit event row returned by {@link AdminMixin.listAuditEvents}. */
+export interface AuditEventNode {
+  /** Audit event UUID */
+  id: string;
+  /** ISO timestamp of the event */
+  createdAt: string;
+  /** Audit event code, for example `DATA_SILO` */
+  code: string;
+  /** JSON string (or raw string) holding the state before the change */
+  beforeState?: string;
+  /** JSON string (or raw string) holding the state after the change */
+  afterState?: string;
+  /** JSON string (or raw string) holding extra event context */
+  additionalContext?: string;
+  /** Transaction UUID grouping events from one action */
+  transactionUuid: string;
+  /** Whether an MCP client performed the action */
+  performedByMcp?: boolean;
+  /** Whether Agentic Assist performed the action */
+  performedByPrometheus?: boolean;
+  /** Acting user UUID, when a user acted */
+  actorUserId?: string;
+  /** Acting API key UUID, when an API key acted */
+  actorApiKeyId?: string;
+  /** Acting user preview, when a user acted */
+  actorUser?: { id: string; name: string; email: string };
+  /** Affected data silo UUID */
+  dataSiloId?: string;
+  /** Affected airgap cookie UUID */
+  airgapCookieId?: string;
+  /** Affected airgap data flow UUID */
+  airgapDataFlowId?: string;
+  /** Affected airgap bundle UUID */
+  airgapBundleId?: string;
+  /** Affected vendor UUID */
+  vendorId?: string;
+  /** Affected privacy center UUID */
+  privacyCenterId?: string;
+  /** Affected API key UUID */
+  apiKeyId?: string;
+  /** Affected custom function UUID */
+  customFunctionId?: string;
+  /** Affected maestro rule UUID */
+  maestroRuleId?: string;
+  /** Affected assessment form UUID */
+  assessmentFormId?: string;
+}
+
+const ListAuditEventsDoc = graphql(/* GraphQL */ `
+  query AdminListAuditEvents($first: Int, $after: String, $filterBy: AuditEventFiltersInput) {
+    auditEvents(first: $first, after: $after, filterBy: $filterBy) {
+      nodes {
+        id
+        createdAt
+        code
+        beforeState
+        afterState
+        additionalContext
+        transactionUuid
+        performedByMcp
+        performedByPrometheus
+        actorUserId
+        actorApiKeyId
+        actorUser {
+          id
+          name
+          email
+        }
+        dataSiloId
+        airgapCookieId
+        airgapDataFlowId
+        airgapBundleId
+        vendorId
+        privacyCenterId
+        apiKeyId
+        customFunctionId
+        maestroRuleId
+        assessmentFormId
+      }
+      pageInfo {
+        endCursor
+        hasNextPage
+        hasPreviousPage
+        startCursor
+      }
+    }
+  }
+`);
+
+const ListAuditEventsWithTotalDoc = graphql(/* GraphQL */ `
+  query AdminListAuditEventsWithTotal(
+    $first: Int
+    $after: String
+    $filterBy: AuditEventFiltersInput
+  ) {
+    auditEvents(first: $first, after: $after, filterBy: $filterBy) {
+      nodes {
+        id
+        createdAt
+        code
+        beforeState
+        afterState
+        additionalContext
+        transactionUuid
+        performedByMcp
+        performedByPrometheus
+        actorUserId
+        actorApiKeyId
+        actorUser {
+          id
+          name
+          email
+        }
+        dataSiloId
+        airgapCookieId
+        airgapDataFlowId
+        airgapBundleId
+        vendorId
+        privacyCenterId
+        apiKeyId
+        customFunctionId
+        maestroRuleId
+        assessmentFormId
+      }
+      totalCount
+      pageInfo {
+        endCursor
+        hasNextPage
+        hasPreviousPage
+        startCursor
+      }
     }
   }
 `);
@@ -239,6 +381,79 @@ export class AdminMixin extends TranscendGraphQLBase {
         totalCount: data.apiKeys.totalCount,
       }),
       totalCount: data.apiKeys.totalCount,
+    };
+  }
+
+  async listAuditEvents(options?: {
+    /** Page size; capped at 100 */
+    first?: number;
+    /** Continuation cursor from the previous page */
+    after?: string;
+    /** Sparse AuditEventFiltersInput; omitted/undefined becomes `{}` on the wire */
+    filterBy?: AuditEventFiltersInput;
+    /** Select `totalCount` too. Counting is slow on large organizations. */
+    includeTotal?: boolean;
+  }): Promise<{
+    nodes: AuditEventNode[];
+    pageInfo: {
+      endCursor?: string;
+      hasNextPage: boolean;
+      hasPreviousPage: boolean;
+      startCursor?: string;
+    };
+    totalCount?: number;
+  }> {
+    const variables = {
+      first: Math.min(options?.first ?? 50, 100),
+      after: options?.after ?? null,
+      filterBy: options?.filterBy ?? {},
+    };
+    const mapNode = (node: RawAuditEventNode): AuditEventNode => ({
+      id: node.id,
+      createdAt: node.createdAt,
+      code: node.code,
+      beforeState: node.beforeState ?? undefined,
+      afterState: node.afterState ?? undefined,
+      additionalContext: node.additionalContext ?? undefined,
+      transactionUuid: node.transactionUuid,
+      performedByMcp: node.performedByMcp ?? undefined,
+      performedByPrometheus: node.performedByPrometheus ?? undefined,
+      actorUserId: node.actorUserId ?? undefined,
+      actorApiKeyId: node.actorApiKeyId ?? undefined,
+      actorUser: node.actorUser ?? undefined,
+      dataSiloId: node.dataSiloId ?? undefined,
+      airgapCookieId: node.airgapCookieId ?? undefined,
+      airgapDataFlowId: node.airgapDataFlowId ?? undefined,
+      airgapBundleId: node.airgapBundleId ?? undefined,
+      vendorId: node.vendorId ?? undefined,
+      privacyCenterId: node.privacyCenterId ?? undefined,
+      apiKeyId: node.apiKeyId ?? undefined,
+      customFunctionId: node.customFunctionId ?? undefined,
+      maestroRuleId: node.maestroRuleId ?? undefined,
+      assessmentFormId: node.assessmentFormId ?? undefined,
+    });
+    if (options?.includeTotal) {
+      const data = await this.makeRequest(ListAuditEventsWithTotalDoc, variables);
+      return {
+        nodes: data.auditEvents.nodes.map(mapNode),
+        pageInfo: {
+          endCursor: data.auditEvents.pageInfo.endCursor ?? undefined,
+          hasNextPage: data.auditEvents.pageInfo.hasNextPage,
+          hasPreviousPage: data.auditEvents.pageInfo.hasPreviousPage,
+          startCursor: data.auditEvents.pageInfo.startCursor ?? undefined,
+        },
+        totalCount: data.auditEvents.totalCount,
+      };
+    }
+    const data = await this.makeRequest(ListAuditEventsDoc, variables);
+    return {
+      nodes: data.auditEvents.nodes.map(mapNode),
+      pageInfo: {
+        endCursor: data.auditEvents.pageInfo.endCursor ?? undefined,
+        hasNextPage: data.auditEvents.pageInfo.hasNextPage,
+        hasPreviousPage: data.auditEvents.pageInfo.hasPreviousPage,
+        startCursor: data.auditEvents.pageInfo.startCursor ?? undefined,
+      },
     };
   }
 }

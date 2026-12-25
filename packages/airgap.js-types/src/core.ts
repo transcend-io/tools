@@ -3,8 +3,15 @@ import { FixedLengthArray, valuesOf } from '@transcend-io/type-utils';
 // external
 import * as t from 'io-ts';
 
+import type { AirgapError } from './enums/airgapError.js';
 // local
-import { SpecialTrackingPurpose, ViewState } from './enums/index.js';
+import {
+  AirgapConsentEventType,
+  AirgapEventType,
+  SpecialTrackingPurpose,
+  ViewState,
+} from './enums/index.js';
+import type { SyncErrorReason } from './enums/syncErrorReason.js';
 
 /* eslint-disable max-lines */
 
@@ -271,6 +278,10 @@ export type AirgapAPI = Readonly<{
   isConsented(trackingPurposes: TrackingPurposes, use?: TrackingEventType): boolean;
   /** Get tracking consent */
   getConsent(): TrackingConsentDetails;
+  /**
+   * Returns the anonymous visitor ID; returns null when auditConsent is off.
+   */
+  getVisitorId(): string | null;
   /** Set tracking consent */
   setConsent(
     /** Airgap auth proof */
@@ -374,12 +385,19 @@ export type AirgapAPI = Readonly<{
   status: AirgapSystemStatus;
   /** airgap.js version number */
   version: string;
-  /** override the event listener signature for consent change events */
-  addEventListener: (
-    type: AirgapConsentEventType,
-    callback: ((evt: ConsentChangeEventPayload) => void) | null,
-    options?: boolean | AddEventListenerOptions | undefined,
-  ) => void;
+  /** override the event listener signatures for airgap.js events */
+  addEventListener: {
+    (
+      type: AirgapConsentEventType,
+      callback: ((evt: ConsentChangeEventPayload) => void) | null,
+      options?: boolean | AddEventListenerOptions | undefined,
+    ): void;
+    (
+      type: typeof AirgapEventType.Error,
+      callback: ((evt: AirgapErrorEventPayload) => void) | null,
+      options?: boolean | AddEventListenerOptions | undefined,
+    ): void;
+  };
 }> &
   EventTarget;
 
@@ -417,16 +435,6 @@ export type AirgapQueues = Readonly<{
   setCookies?: PendingCookieMutationDescriptor[];
 }>;
 
-/**
- * Airgap event types that send the ConsentChangeEventDetails object with them
- */
-export type AirgapConsentEventType = 'consent-change' | 'sync' | 'consent-resolution';
-
-/**
- * airgap.js event type
- */
-export type AirgapEventType = AirgapConsentEventType | 'purpose-map-load' | 'policy-update';
-
 export interface ConsentChangeEventPayload {
   /** consent change event details */
   detail: ConsentChangeEventDetails;
@@ -443,6 +451,32 @@ export type ConsentChangeEventDetails = {
   /** Applicable privacy signals contributing to this consent change event */
   signals?: Set<UserPrivacySignal> | null;
 };
+
+/** Details of an `error` event with type AirgapError.Sync */
+export interface AirgapSyncErrorDetails {
+  /** Error type discriminator */
+  type: typeof AirgapError.Sync;
+  /** Failure reason */
+  reason: SyncErrorReason;
+  /** HTTP status when reason is 'http', otherwise null */
+  status: number | null;
+  /** Human-readable error message */
+  message: string;
+  /** The consent payload that failed to write */
+  consent: FullTrackingConsentDetails;
+  /** Attempt number, starting at 1 */
+  attempt: number;
+  /** True on the final event, after all retries failed */
+  retriesExhausted: boolean;
+}
+
+/** Grows by one variant per AirgapError member */
+export type AirgapErrorEventDetails = AirgapSyncErrorDetails;
+
+export interface AirgapErrorEventPayload {
+  /** airgap error event details */
+  detail: AirgapErrorEventDetails;
+}
 
 /** Removable process (can remove watchers, overrides, and protections) */
 export type Removable = {
@@ -685,14 +719,40 @@ export type FullTrackingConsentDetailsWithNulls = t.TypeOf<
   typeof FullTrackingConsentDetailsWithNulls
 >;
 
-export const ConsentPreferencesBody = t.type({
-  /** token containing encrypted identifier */
-  token: t.string,
-  /** consent partition (defaults to bundle id) */
-  partition: t.string,
-  /** user consent */
-  consent: TrackingConsentDetails,
+/**
+ * Facts about how consent was collected. The record of consent (ROC) archives them with the
+ * consent write. They are never stored on the preference record.
+ */
+export const ConsentCollectionInput = t.partial({
+  /**
+   * Banner context describing which consent UI was shown when consent was collected.
+   *
+   * - The record of consent (ROC) stores this value exactly as received.
+   * - It is validated with the `BannerContext` codec at resolution time.
+   *
+   * Never replace `t.unknown` with the strict `BannerContext` codec here. A strict codec would
+   * reject the whole consent write when the value is malformed.
+   */
+  bannerContext: t.unknown,
 });
+
+/** Override types. */
+export type ConsentCollectionInput = t.TypeOf<typeof ConsentCollectionInput>;
+
+export const ConsentPreferencesBody = t.intersection([
+  t.type({
+    /** token containing encrypted identifier */
+    token: t.string,
+    /** consent partition (defaults to bundle id) */
+    partition: t.string,
+    /** user consent */
+    consent: TrackingConsentDetails,
+  }),
+  t.partial({
+    /** How consent was collected. Archived on the record of consent only. */
+    collection: ConsentCollectionInput,
+  }),
+]);
 
 /** Override types. */
 export type ConsentPreferencesBody = t.TypeOf<typeof ConsentPreferencesBody>;

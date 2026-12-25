@@ -156,6 +156,10 @@ export const FileFormatState = t.intersection([
     columnToMetadata: ColumnMetadataMap,
     /** CSV columns that should be skipped during upload */
     columnsToIgnore: t.array(t.string),
+    /** CSV column whose values are the record locale (e.g. en-US) */
+    localeColumn: t.string,
+    /** CSV column whose values are the record birth date (YYYY-MM-DD, YYYY-MM, or MM-YYYY) */
+    birthDateColumn: t.string,
   }),
 ]);
 

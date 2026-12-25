@@ -6,6 +6,7 @@ import {
   fetchAllPurposes,
   fetchAllPreferenceTopics,
   getPreferenceUpdatesFromRow,
+  NONE_PREFERENCE_MAP,
   PreferenceState,
 } from '@transcend-io/sdk';
 import { apply } from '@transcend-io/type-utils';
@@ -17,8 +18,6 @@ import { chunk } from 'lodash-es';
 import { logger } from '../../logger.js';
 import { parseAttributesFromString } from '../requests/index.js';
 import { parsePreferenceManagementCsvWithCache } from './parsePreferenceManagementCsv.js';
-import { NONE_PREFERENCE_MAP } from './parsePreferenceTimestampsFromCsv.js';
-
 /**
  * Upload a set of consent preferences
  *
@@ -38,6 +37,8 @@ export async function uploadPreferenceManagementPreferencesInteractive({
   attributes = [],
   transcendUrl,
   forceTriggerWorkflows = false,
+  sourceSystem,
+  mergeRecordsOnConflict,
 }: {
   /** The Transcend API key */
   auth: string;
@@ -68,6 +69,10 @@ export async function uploadPreferenceManagementPreferencesInteractive({
   skipExistingRecordCheck?: boolean;
   /** Whether to force trigger workflows */
   forceTriggerWorkflows?: boolean;
+  /** Label stamped as sourceSystem on every purpose entry. Omit for the server default. */
+  sourceSystem?: string;
+  /** Whether to merge records when an identifier matches an existing record. Omit for the server default. */
+  mergeRecordsOnConflict?: boolean;
 }): Promise<void> {
   // Parse out the extra attributes to apply to all requests uploaded
   const parsedAttributes = parseAttributesFromString(attributes);
@@ -169,6 +174,7 @@ export async function uploadPreferenceManagementPreferencesInteractive({
       purposes: Object.entries(updates).map(([purpose, value]) => ({
         ...value,
         purpose,
+        ...(sourceSystem ? { sourceSystem } : {}),
         workflowSettings: {
           attributes: parsedAttributes,
           isSilent,
@@ -176,6 +182,7 @@ export async function uploadPreferenceManagementPreferencesInteractive({
           ...(forceTriggerWorkflows ? { forceTriggerWorkflow: forceTriggerWorkflows } : {}),
         },
       })),
+      ...(mergeRecordsOnConflict !== undefined ? { options: { mergeRecordsOnConflict } } : {}),
     };
   });
   await preferenceState.setValue(pendingUpdates, 'pendingUpdates');

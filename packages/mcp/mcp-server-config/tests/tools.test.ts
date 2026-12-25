@@ -38,13 +38,15 @@ function tempDir(): string {
 }
 
 describe('tool definitions', () => {
-  it('exposes the five tools', () => {
+  it('exposes the seven tools', () => {
     expect(tools.map((t) => t.name)).toEqual([
       'config_pull',
       'config_diff',
       'config_push',
       'config_preview_push',
       'config_get_schema',
+      'admin_list_audit_events',
+      'admin_get_audit_transaction',
     ]);
   });
 
@@ -119,6 +121,173 @@ describe('config_pull', () => {
 
     await tool('config_pull').handler({ filePath, overwrite: true });
     expect(readFileSync(filePath, 'utf-8')).toContain('Silo A');
+  });
+
+  describe('merge', () => {
+    const existing = [
+      'consent-manager:',
+      '  webhookHeaders:',
+      '    - name: x-transcend-token',
+      '      value: <<parameters.consentDeploymentWebhookToken>>',
+      '      isSecret: true',
+      '  domains:',
+      '    - example.com',
+      'consent-sites:',
+      '  - host: app.example.com',
+      '    description: Mine',
+      '    owners:',
+      '      - owner@example.com',
+      '  - host: retired.example.com',
+      '',
+    ].join('\n');
+
+    beforeEach(() => {
+      sdk.pull.mockResolvedValue({
+        'consent-sites': [
+          { host: 'app.example.com', description: 'Remote', owners: ['pulled@example.com'] },
+          { host: 'new.example.com' },
+        ],
+      });
+    });
+
+    it('merges into an existing file without overwrite and reports unmatched rows', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      writeFileSync(filePath, existing);
+
+      const result = (await tool('config_pull').handler({
+        filePath,
+        resources: ['consentSites'],
+        merge: true,
+      })) as {
+        merged: { added: Record<string, number> };
+        unmatchedRows: { section: string; identity: string }[];
+      };
+
+      const written = readFileSync(filePath, 'utf-8');
+      expect(written).toContain('description: Mine');
+      expect(written).not.toContain('Remote');
+      expect(written).toContain('owner@example.com');
+      expect(written).not.toContain('pulled@example.com');
+      expect(written).toContain('host: new.example.com');
+      expect(written).toContain('host: retired.example.com');
+      // The parameter token survives verbatim, with no sentinel or offline value left.
+      expect(written).toContain('value: <<parameters.consentDeploymentWebhookToken>>');
+      expect(written).not.toContain('__transcend-preserved-parameter-');
+      expect(written).not.toContain('offline-inventory-check');
+      // Pulled consent-site hosts are unioned into consent-manager.domains.
+      expect(written).toContain('- example.com');
+      expect(written).toMatch(/- new\.example\.com$/m);
+      expect(result.merged.added).toEqual({ 'consent-sites': 1 });
+      expect(result.unmatchedRows).toEqual([
+        { section: 'consent-sites', identity: 'retired.example.com' },
+      ]);
+    });
+
+    it('never overwrites description, owners, teams, or attributes on a data flow row', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      writeFileSync(
+        filePath,
+        [
+          'data-flows:',
+          '  - value: cdn.example.com',
+          '    type: HOST',
+          '    description: Mine',
+          '    owners:',
+          '      - repo@example.com',
+          '    teams:',
+          '      - platform',
+          '    attributes:',
+          '      - key: tier',
+          '        values:',
+          '          - repo',
+          '',
+        ].join('\n'),
+      );
+      sdk.pull.mockResolvedValue({
+        'data-flows': [
+          {
+            value: 'cdn.example.com',
+            type: 'HOST',
+            description: 'Remote',
+            trackingPurposes: ['Analytics'],
+            owners: ['pulled@example.com'],
+            teams: ['other'],
+            attributes: [{ key: 'tier', values: ['pulled'] }],
+          },
+        ],
+      });
+
+      const result = (await tool('config_pull').handler({
+        filePath,
+        resources: ['dataFlows'],
+        merge: true,
+      })) as { merged: { updated: Record<string, number> } };
+
+      const written = readFileSync(filePath, 'utf-8');
+      expect(written).toContain('description: Mine');
+      expect(written).not.toContain('Remote');
+      expect(written).toContain('repo@example.com');
+      expect(written).not.toContain('pulled@example.com');
+      expect(written).toContain('- platform');
+      expect(written).not.toContain('- other');
+      expect(written).toContain('- repo');
+      expect(written).not.toContain('- pulled');
+      // Pulled classification fields still land.
+      expect(written).toContain('- Analytics');
+      expect(result.merged.updated).toEqual({ 'data-flows': 1 });
+    });
+
+    it('writes a normal pull when the file does not exist', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      const result = await tool('config_pull').handler({
+        filePath,
+        resources: ['consentSites'],
+        merge: true,
+      });
+
+      expect(readFileSync(filePath, 'utf-8')).toContain('host: app.example.com');
+      expect(result).not.toHaveProperty('unmatchedRows');
+      expect(result).not.toHaveProperty('merged');
+    });
+
+    it('does not report merge details on a plain overwrite', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      writeFileSync(filePath, existing);
+      const result = await tool('config_pull').handler({ filePath, overwrite: true });
+
+      expect(result).not.toHaveProperty('unmatchedRows');
+      expect(result).not.toHaveProperty('merged');
+      expect(readFileSync(filePath, 'utf-8')).not.toContain('retired.example.com');
+    });
+
+    it('refuses to merge into an invalid existing file and writes nothing', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      writeFileSync(filePath, 'data-flows: not-a-list\n');
+
+      await expect(
+        tool('config_pull').handler({ filePath, resources: ['dataFlows'], merge: true }),
+      ).rejects.toThrow(/Cannot merge the pull into .* because the existing file is invalid/);
+      expect(readFileSync(filePath, 'utf-8')).toBe('data-flows: not-a-list\n');
+    });
+
+    it('writes nothing when the merged result is invalid', async () => {
+      const filePath = path.join(tempDir(), 'transcend.yml');
+      writeFileSync(filePath, existing);
+      sdk.pull.mockResolvedValue({
+        'consent-sites': [{ description: 'row without a host' }],
+      });
+
+      await expect(
+        tool('config_pull').handler({ filePath, resources: ['consentSites'], merge: true }),
+      ).rejects.toThrow(/because the merged result is invalid/);
+      expect(readFileSync(filePath, 'utf-8')).toBe(existing);
+    });
+
+    it('accepts the merge input in the schema', () => {
+      expect(
+        tool('config_pull').zodSchema.safeParse({ filePath: '/tmp/x.yml', merge: true }).success,
+      ).toBe(true);
+    });
   });
 
   it('rejects non-yaml and relative paths before any request', async () => {
@@ -230,39 +399,51 @@ describe('config_diff', () => {
 describe('config_get_schema', () => {
   it('returns a section catalog without resources', async () => {
     const result = (await tool('config_get_schema').handler({})) as {
-      schema?: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
-      validSections: string[];
-      hint: string;
+      success: boolean;
+      data: {
+        schema?: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+        validSections: string[];
+        hint: string;
+      };
     };
-    expect(result.schema).toBeUndefined();
-    expect(result.keyBySection.dataSilos).toBe('data-silos');
-    expect(result.validSections).toContain('dataSilos');
-    expect(result.hint).toContain('resources');
+    expect(result.success).toBe(true);
+    expect(result.data.schema).toBeUndefined();
+    expect(result.data.keyBySection.dataSilos).toBe('data-silos');
+    expect(result.data.validSections).toContain('dataSilos');
+    expect(result.data.hint).toContain('resources');
   });
 
   it('returns the full schema when includeFullSchema is true', async () => {
-    const { schema, keyBySection, warning } = (await tool('config_get_schema').handler({
+    const { data } = (await tool('config_get_schema').handler({
       includeFullSchema: true,
     })) as {
-      schema: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
-      warning: string;
+      success: boolean;
+      data: {
+        schema: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+        warning: string;
+      };
     };
-    expect(Object.keys(schema.properties)).toContain('data-silos');
-    expect(keyBySection.dataSilos).toBe('data-silos');
-    expect(warning).toContain('160k tokens');
+    expect(Object.keys(data.schema.properties)).toContain('data-silos');
+    expect(data.keyBySection.dataSilos).toBe('data-silos');
+    expect(data.warning).toContain('160k tokens');
   });
 
   it('narrows to chosen sections', async () => {
-    const { schema, keyBySection } = (await tool('config_get_schema').handler({
+    const { data } = (await tool('config_get_schema').handler({
       resources: ['dataSilos', 'purposes'],
     })) as {
-      schema: { properties: Record<string, unknown> };
-      keyBySection: Record<string, string>;
+      success: boolean;
+      data: {
+        schema: { properties: Record<string, unknown> };
+        keyBySection: Record<string, string>;
+      };
     };
 
-    expect(Object.keys(schema.properties).sort()).toEqual(Object.values(keyBySection).sort());
-    expect(Object.keys(schema.properties)).not.toContain('enrichers');
+    expect(Object.keys(data.schema.properties).sort()).toEqual(
+      Object.values(data.keyBySection).sort(),
+    );
+    expect(Object.keys(data.schema.properties)).not.toContain('enrichers');
   });
 });

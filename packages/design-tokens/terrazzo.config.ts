@@ -41,7 +41,7 @@ export default defineConfig({
         },
         {
           input: { theme: 'dark' },
-          // Palette and typography are mode-invariant and already set on `:root`.
+          // Palette, spacing, and typography are mode-invariant and already set on `:root`.
           include: semanticColorGroups.map((group) => `${group}.**`),
           prepare: (contents) =>
             `[data-theme="dark"] {\n  color-scheme: dark;\n  ${withRestStateAliases(contents)}\n}`,
