@@ -1,4 +1,5 @@
 import {
+  applyWriteGuards,
   createGetAuditTransactionTool,
   createListAuditEventsExecutor,
   createListAuditEventsTool,
@@ -18,7 +19,7 @@ export function getConfigTools(clients: ToolClients): ToolDefinition[] {
     listAuditEvents: createListAuditEventsExecutor(clients.graphql),
     dashboardUrl: clients.dashboardUrl,
   };
-  return [
+  const tools = [
     createConfigPullTool(clients),
     createConfigDiffTool(clients),
     createConfigPushTool(clients),
@@ -27,6 +28,9 @@ export function getConfigTools(clients: ToolClients): ToolDefinition[] {
     createListAuditEventsTool(auditEventsDeps),
     createGetAuditTransactionTool(auditEventsDeps),
   ];
+  // TRANSCEND_MCP_READ_ONLY and TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI gate
+  // the write tools (config_pull, config_push) before their handlers run.
+  return applyWriteGuards(tools, { graphql: clients.graphql });
 }
 
 export { ConfigGetSchemaSchema, type ConfigGetSchemaInput } from './tools/config_get_schema.js';

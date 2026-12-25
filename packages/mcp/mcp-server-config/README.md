@@ -33,6 +33,27 @@ Set `TRANSCEND_CONFIG_RESOURCES` to a comma-separated list of section names (for
 other sections. Unknown names fail at server startup. When the allowlist is set, `config_pull`
 defaults and `resources: ["all"]` pull only those sections.
 
+## Read-only mode and organization pin
+
+Set `TRANSCEND_MCP_READ_ONLY=true` to make the write tools refuse to run. `config_push` and
+`config_pull` both count as writes (`config_pull` writes a file to disk). Read tools such as
+`config_diff` and `config_preview_push` keep working. The refusal happens before any file is
+read or written.
+
+Set `TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI` to a full organization URI to pin writes to one
+organization. Before `config_push` or `config_pull` runs, the server resolves the authenticated
+organization and refuses when its URI does not match the pin exactly. If the organization cannot
+be resolved, the write is refused too. Read tools do not check the pin.
+
+| Variable                                  | Required | Default | Description                                                                                                                   |
+| ----------------------------------------- | -------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `TRANSCEND_MCP_READ_ONLY`                 | No       | unset   | When `true`, `config_push` and `config_pull` refuse to run. Read tools keep working.                                          |
+| `TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI` | No       | unset   | Full organization URI that writes are pinned to. A write is refused unless the authenticated organization matches it exactly. |
+
+Add both to the server entry's `env` block when you run one server per organization, for example
+a staging entry with `TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI` set to the staging organization
+URI. The consent server accepts the same two variables.
+
 ## Consent as code
 
 Keep your consent setup in a `transcend.yml` file in git. Use an agent to pull it, edit it, preview the change, and push it.

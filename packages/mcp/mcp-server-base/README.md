@@ -30,6 +30,7 @@ OAuth credentials for running a domain or unified MCP server locally belong in t
 - **`InMemoryEventStore`** — In-memory SSE event store for session resumability.
 - **Tool helpers** — `validateArgs`, `createToolResult`, `createListResult`, common Zod schemas (`PaginationSchema`), and shared TypeScript types (`ToolDefinition`, `ToolClients`, `ToolAnnotations`).
 - **Error utilities** — `ToolError`, `ErrorCode`, `classifyHttpError`, `classifyGraphQLErrors` for consistent error responses (including `PERMISSION_ERROR` for GraphQL `ACCESS_DENIED`).
+- **Write guards** — `applyWriteGuards` / `withWriteGuard` wrap write tools so `TRANSCEND_MCP_READ_ONLY=true` refuses writes, and `TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI` pins writes to one organization (resolved via the `organization { uri }` query, fail-closed). Servers opt in per tool list, as the config and consent servers do.
 
 ## Usage
 
