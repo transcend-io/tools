@@ -1,3 +1,4 @@
+import { DataProcessingAgreementStatus } from '@transcend-io/privacy-types';
 import { describe, expect, it } from 'vitest';
 
 import type { DataSiloEnriched } from '../../data-inventory/fetchEnrichedDataSilos.js';
@@ -6,7 +7,6 @@ import {
   pullDataSiloInventoryFields,
   pushDataSiloInventoryFields,
 } from '../dataSiloInventoryFields.js';
-import { DataProcessingAgreementStatus } from '../enums.js';
 
 const baseSilo = (): DataSiloEnriched =>
   ({

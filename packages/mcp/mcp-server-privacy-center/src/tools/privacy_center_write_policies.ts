@@ -11,7 +11,7 @@ export const WritePoliciesSchema = z.object({
     'Policies to create or update, matched by title. Each needs title. Optional: type, content, ' +
       'effectiveOn, disableEffectiveOn, disabledLocales. Same shape as the policies section ' +
       'of transcend.yml; see config_get_schema.',
-    50,
+    { codec: PolicyInput, max: 50 },
   ),
 });
 export type WritePoliciesInput = z.infer<typeof WritePoliciesSchema>;
@@ -25,7 +25,12 @@ export function createPrivacyCenterWritePoliciesTool(clients: ToolClients) {
       'policy engine: use policy_publish for that. Titles must be unique in the call.',
     category: 'Privacy Center',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WritePoliciesSchema,
     handler: async ({ policies }) => {
       const inputs = decodeYmlItems<PolicyInput>(PolicyInput, policies, 'policies', {

@@ -103,6 +103,8 @@ export const IdentifierType = {
   AdobeCampaignRecipientId: 'adobeCampaignRecipientId',
   /** The special Transcend identifier on consent preference records */
   Transcend: 'transcend',
+  /** Anonymous visitor id on a consent receipt */
+  TranscendVisitorId: 'transcendVisitorId',
 } as const;
 
 /**

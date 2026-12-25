@@ -72,6 +72,7 @@ export const TR_PUSH_RESOURCE_SCOPE_MAP: {
   // ManageWorkflows inherits ViewDataSubjectRequestSettings and ViewGlobalAttributes
   // (needed to resolve action/data-subject/attribute-key names to IDs on push)
   [TranscendPullResource.WorkflowConfigs]: [ScopeName.ManageWorkflows],
+  [TranscendPullResource.WebAuditorTests]: [ScopeName.ManageAuditor],
 };
 
 /**
@@ -124,6 +125,7 @@ export const TR_PULL_RESOURCE_SCOPE_MAP: {
     ScopeName.ManageWorkflows,
   ],
   [TranscendPullResource.WorkflowConfigs]: [ScopeName.ViewWorkflows],
+  [TranscendPullResource.WebAuditorTests]: [ScopeName.ViewAuditorRuns],
 };
 
 export const TR_YML_RESOURCE_TO_FIELD_NAME: Record<TranscendPullResource, keyof TranscendInput> = {
@@ -158,4 +160,5 @@ export const TR_YML_RESOURCE_TO_FIELD_NAME: Record<TranscendPullResource, keyof 
   [TranscendPullResource.SystemDiscovery]: 'system-discovery',
   [TranscendPullResource.PreferenceWorkflowConfigs]: 'preference-workflow-configs',
   [TranscendPullResource.WorkflowConfigs]: 'workflow-configs',
+  [TranscendPullResource.WebAuditorTests]: 'web-auditor-tests',
 };

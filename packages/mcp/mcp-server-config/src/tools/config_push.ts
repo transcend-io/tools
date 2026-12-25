@@ -54,11 +54,11 @@ export function createConfigPushTool(clients: ToolClients) {
   return defineTool({
     name: 'config_push',
     description:
-      'Push a transcend.yml file from disk to Transcend, creating and updating resources to ' +
+      'Push a transcend.yml from disk to Transcend, creating and updating resources to ' +
       'match it. Same behavior as `transcend inventory push`. Empty sections are skipped. ' +
-      'Run config_diff first (or config_preview_push for a structured summary). Returns success, ' +
-      'per-resource errors, and warnings. Use config_get_schema for the file format and config_pull ' +
-      'to start from the current state.',
+      'Run config_diff first (or config_preview_push for a structured summary). Returns ' +
+      'per-resource errors and warnings. Use config_get_schema for the file format and config_pull ' +
+      'to see the current state.',
     category: 'Config',
     readOnly: false,
     requireLocalFilesystem: true,
@@ -85,7 +85,12 @@ export function createConfigPushTool(clients: ToolClients) {
         return summarizePushPlan(plan);
       },
     },
-    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: ConfigPushSchema,
     handler: async ({
       filePath,

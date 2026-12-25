@@ -20,6 +20,8 @@ export enum AttributeSupportedResourceType {
   BusinessEntity = 'businessEntity',
   /** Consent Manager domain records */
   ConsentSite = 'consentSite',
+  /** Consent Manager site path tree nodes */
+  ConsentSitePath = 'consentSitePath',
   /** Categories table */
   DataSubCategory = 'dataSubCategory',
   /** Datapoint table */

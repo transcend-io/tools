@@ -1,13 +1,14 @@
-import {
-  InitialViewState,
-  BrowserLanguage,
-  UserPrivacySignalEnum,
-  OnConsentExpiry,
-} from '@transcend-io/airgap.js-types';
+import { UserPrivacySignalEnum } from '@transcend-io/airgap.js-types';
 import { LOCALE_KEY } from '@transcend-io/internationalization';
 import {
+  ConsentManagerConnectionStatus,
+  CustomSiloConnectionStrategy,
+  DataProcessingAgreementStatus,
+  HasPersonalDataStatus,
+  PrivacyRequestConnectionStatus,
+  TemplateProduct,
+  TemplateType,
   DataCategoryType,
-  ConsentBundleType,
   EnricherType,
   ProcessingPurpose,
   RequestAction,
@@ -22,21 +23,11 @@ import {
   AssessmentsDisplayLogicAction,
   DefaultConsentOption,
   LogicOperator,
-  ConsentPrecedenceOption,
   AssessmentSyncModel,
   AssessmentQuestionSubType,
-  IsoCountryCode,
-  BrowserTimeZone,
-  IsoCountrySubdivisionCode,
   ConsentTrackerStatus,
   AttributeKeyType,
   PromptAVendorEmailCompletionLinkType,
-  RegionsOperator,
-  UnknownRequestPolicy,
-  TelemetryPartitionStrategy,
-  SignedIabAgreementOption,
-  PrefixModuleCatalogCodec,
-  PrefixModuleConfig,
   RegionDetectionMethod,
   PreflightRequestStatus,
   AttributeSupportedResourceType,
@@ -62,26 +53,25 @@ import {
   WorkflowConfigVisibility,
   WorkflowConfigType,
   CollectDataSubjectRegions,
-  ConsentThemeInput,
-  ConsentVariantInput,
   DataSubjectClass,
   LocaleCodec,
   PolicyType,
+  ConsentManageExperienceInput,
+  ConsentManagerInput,
+  ConsentManagerPrefixModuleInput,
+  RegionInput,
+  WebhookHeader,
+  IsoCountryCodeCodec,
+  IsoCountrySubdivisionCodeCodec,
+  AuditorColorScheme,
+  AuditorRegion,
+  FindingClass,
+  FindingSeverity,
 } from '@transcend-io/privacy-types';
 import { applyEnum, valuesOf } from '@transcend-io/type-utils';
 // eslint-disable-next-line eslint-comments/disable-enable-pair
 /* eslint-disable max-lines */
 import * as t from 'io-ts';
-
-import {
-  ConsentManagerConnectionStatus,
-  CustomSiloConnectionStrategy,
-  DataProcessingAgreementStatus,
-  HasPersonalDataStatus,
-  PrivacyRequestConnectionStatus,
-  TemplateDeliveryType,
-  TemplateProduct,
-} from './enums.js';
 
 const RequestActionCodec = valuesOf(RequestAction, 'RequestAction');
 const DataSubjectClassCodec = valuesOf(DataSubjectClass, 'DataSubjectClass');
@@ -90,11 +80,6 @@ const DataCategoryTypeCodec = valuesOf(DataCategoryType, 'DataCategoryType');
 const AttributeSupportedResourceTypeCodec = valuesOf(
   AttributeSupportedResourceType,
   'AttributeSupportedResourceType',
-);
-const IsoCountryCodeCodec = valuesOf(IsoCountryCode, 'IsoCountryCode');
-const IsoCountrySubdivisionCodeCodec = valuesOf(
-  IsoCountrySubdivisionCode,
-  'IsoCountrySubdivisionCode',
 );
 const IsoCountryOrSubdivisionCodeCodec = t.union(
   [IsoCountryCodeCodec, IsoCountrySubdivisionCodeCodec],
@@ -107,9 +92,8 @@ const DefaultIsoCountryOrSubdivisionCodeCodec = t.union(
 const CodePackageTypeCodec = valuesOf(CodePackageType, 'CodePackageType');
 const DataFlowScopeCodec = valuesOf(DataFlowScope, 'DataFlowScope');
 const ConsentTrackerStatusCodec = valuesOf(ConsentTrackerStatus, 'ConsentTrackerStatus');
-const UnknownRequestPolicyCodec = valuesOf(UnknownRequestPolicy, 'UnknownRequestPolicy');
 const ComparisonOperatorCodec = valuesOf(ComparisonOperator, 'ComparisonOperator');
-const TemplateDeliveryTypeCodec = valuesOf(TemplateDeliveryType, 'TemplateDeliveryType');
+const TemplateTypeCodec = valuesOf(TemplateType, 'TemplateType');
 const TemplateProductCodec = valuesOf(TemplateProduct, 'TemplateProduct');
 
 const DataProcessingAgreementStatusCodec = valuesOf(
@@ -151,7 +135,7 @@ export const TemplateInput = t.intersection([
     /** Template body HTML */
     body: t.string,
     /** Template delivery type */
-    type: TemplateDeliveryTypeCodec,
+    type: TemplateTypeCodec,
     /** Product line the template belongs to */
     product: TemplateProductCodec,
   }),
@@ -159,25 +143,6 @@ export const TemplateInput = t.intersection([
 
 /** Type override */
 export type TemplateInput = t.TypeOf<typeof TemplateInput>;
-
-export const WebhookHeader = t.intersection([
-  t.type({
-    /** The name of the header to set. */
-    name: t.string,
-    /** The value of the header. */
-    value: t.string,
-  }),
-  t.partial({
-    /**
-     * When true, the header value is write-only in inventory pull/preview and
-     * should be supplied via `<<parameters.NAME>>` at push time.
-     */
-    isSecret: t.boolean,
-  }),
-]);
-
-/** Type override */
-export type WebhookHeader = t.TypeOf<typeof WebhookHeader>;
 
 /**
  * Input to define API keys that may be shared across data silos
@@ -607,6 +572,10 @@ export const FieldInput = t.intersection([
      * to define which fields should be redacted.
      */
     'erasure-request-redaction-enabled': t.boolean,
+    /** Retention schedule type for this field */
+    'retention-type': valuesOf(RetentionType),
+    /** Retention period in days for stated period types */
+    'retention-period': t.number,
     /** Attributes tagged to subdatapoint */
     attributes: t.array(AttributePreview),
   }),
@@ -762,16 +731,6 @@ export const BusinessEntityInput = t.intersection([
 
 /** Type override */
 export type BusinessEntityInput = t.TypeOf<typeof BusinessEntityInput>;
-
-export const RegionInput = t.partial({
-  /** The country */
-  country: IsoCountryCodeCodec,
-  /** The country subdivision */
-  countrySubDivision: IsoCountrySubdivisionCodeCodec,
-});
-
-/** Type override */
-export type RegionInput = t.TypeOf<typeof RegionInput>;
 
 /**
  * Input to define a processing activity
@@ -1225,53 +1184,171 @@ export const ConsentSiteInput = t.intersection([
 /** Type override */
 export type ConsentSiteInput = t.TypeOf<typeof ConsentSiteInput>;
 
-export const ConsentManageExperienceInput = t.intersection([
+/** A selector for an element on the page an auditor browser step acts on */
+export const ElementSelector = t.union([
   t.type({
-    /** Name of experience */
-    name: t.string,
+    /** An element by its text */
+    text: t.string,
   }),
-  t.partial({
-    /** Name of experience */
-    displayName: t.string,
-    /** Region that define this regional experience */
-    regions: t.array(RegionInput),
-    /** How to handle consent expiry */
-    onConsentExpiry: valuesOf(OnConsentExpiry),
-    /** Consent expiration lever */
-    consentExpiry: t.number,
-    /** In vs not in operator */
-    operator: valuesOf(RegionsOperator),
-    /** Priority of experience */
-    displayPriority: t.number,
-    /** View state to prompt when auto prompting is enabled */
-    viewState: valuesOf(InitialViewState),
-    /** Purposes that can be opted out of in a particular experience */
-    purposes: t.array(
-      t.type({
-        /** Slug of purpose */
-        trackingType: t.string,
-      }),
-    ),
-    /** Purposes that are opted out by default in a particular experience */
-    optedOutPurposes: t.array(
-      t.type({
-        /** Slug of purpose */
-        trackingType: t.string,
-      }),
-    ),
-    /**
-     * Browser languages that define this regional experience
-     */
-    browserLanguages: t.array(valuesOf(BrowserLanguage)),
-    /** Browser time zones that define this regional experience */
-    browserTimeZones: t.array(valuesOf(BrowserTimeZone)),
-    /** ID of the consent UI variant assigned to this experience */
-    consentUiVariantSlug: t.string,
+  t.type({
+    /** A button by its name */
+    buttonName: t.string,
+  }),
+  t.type({
+    /** A link by its name */
+    linkName: t.string,
+  }),
+  t.type({
+    /** Any link on the page */
+    randomLink: t.literal(true),
+  }),
+  t.type({
+    /** An element by its label */
+    label: t.string,
+  }),
+  t.type({
+    /** An element by its placeholder text */
+    placeholder: t.string,
+  }),
+  t.type({
+    /** An element by its alt text */
+    altText: t.string,
+  }),
+  t.type({
+    /** An element by a CSS selector */
+    selector: t.string,
   }),
 ]);
 
 /** Type override */
-export type ConsentManageExperienceInput = t.TypeOf<typeof ConsentManageExperienceInput>;
+export type ElementSelector = t.TypeOf<typeof ElementSelector>;
+
+/** A single step the auditor browser performs on the page under test */
+export const StepAction = t.union([
+  t.type({
+    /** Click an element */
+    action: t.literal('click'),
+    /** The element to click */
+    element: ElementSelector,
+  }),
+  t.type({
+    /** Type text into an element */
+    action: t.literal('type'),
+    /** The element to type into */
+    element: ElementSelector,
+    /** The text to type */
+    text: t.string,
+  }),
+  t.type({
+    /** Hover an element */
+    action: t.literal('hover'),
+    /** The element to hover */
+    element: ElementSelector,
+  }),
+  t.type({
+    /** Press a key */
+    action: t.literal('key'),
+    /** The key to press */
+    type: t.union([t.literal('Up'), t.literal('Down'), t.literal('Enter')]),
+  }),
+  t.type({
+    /** Navigate to a URL */
+    action: t.literal('navigate'),
+    /** The URL to navigate to */
+    url: t.string,
+  }),
+  t.type({
+    /** Scroll to a position on the page */
+    action: t.literal('scroll'),
+    /** Horizontal scroll offset in pixels */
+    x: t.number,
+    /** Vertical scroll offset in pixels */
+    y: t.number,
+  }),
+  t.type({
+    /** Scroll to a random position on the page */
+    action: t.literal('scrollRandomly'),
+  }),
+  t.type({
+    /** Wait before the next step */
+    action: t.literal('sleep'),
+    /** How long to wait in milliseconds */
+    duration: t.number,
+  }),
+]);
+
+/** Type override */
+export type StepAction = t.TypeOf<typeof StepAction>;
+
+/**
+ * Pass or fail rules checked against a Web Auditor run's failing findings.
+ * A run passes when it completes and none of these rules are violated.
+ */
+export const WebAuditorTestAssertions = t.partial({
+  /**
+   * Fail when any failing finding is more severe than this level.
+   * A finding at exactly this severity still passes.
+   */
+  'max-severity': valuesOf(FindingSeverity, 'FindingSeverity'),
+  /** Fail when any failing finding is in one of these finding classes */
+  'forbidden-finding-classes': t.array(valuesOf(FindingClass, 'FindingClass')),
+  /** Fail when the run has more failing findings than this count */
+  'max-failed-findings': t.number,
+});
+
+/** Type override */
+export type WebAuditorTestAssertions = t.TypeOf<typeof WebAuditorTestAssertions>;
+
+/** How often a Web Auditor test syncs to a schedule on the server */
+export const WebAuditorTestSchedule = t.intersection([
+  t.type({
+    /** How often to run, in whole days */
+    'frequency-days': t.number,
+  }),
+  t.partial({
+    /** ISO 8601 date and time of the first scheduled run. Defaults to now on push. */
+    'start-at': t.string,
+  }),
+]);
+
+/** Type override */
+export type WebAuditorTestSchedule = t.TypeOf<typeof WebAuditorTestSchedule>;
+
+/**
+ * Input to define a Web Auditor test: one scan of a URL with pass or fail assertions.
+ * An entry with a `schedule` block syncs to a Web Auditor schedule on push.
+ * An entry without one only runs through `transcend auditor test`.
+ */
+export const WebAuditorTestInput = t.intersection([
+  t.type({
+    /** Unique title of the test. Push matches existing schedules by title. */
+    title: t.string,
+    /** The URL to scan */
+    url: t.string,
+  }),
+  t.partial({
+    /** Region to run the scan in. Defaults to the server default when omitted. */
+    region: valuesOf(AuditorRegion, 'AuditorRegion'),
+    /** Device viewport to emulate. Defaults to `Desktop Chrome HiDPI` on push and run. */
+    'device-type': t.string,
+    /** Browser color scheme. Defaults to `light` on push and run. */
+    'color-scheme': valuesOf(AuditorColorScheme, 'AuditorColorScheme'),
+    /** Whether to send the Global Privacy Control signal. Defaults to false on push and run. */
+    'use-gpc': t.boolean,
+    /**
+     * Steps the browser performs on the page, in order.
+     * Defaults to a short random scroll on push and run when omitted.
+     */
+    'browser-steps': t.array(StepAction),
+    /** Sync this test to a server schedule. Omit to keep the test local to the file. */
+    schedule: WebAuditorTestSchedule,
+    /** Pass or fail rules checked after a run completes */
+    assertions: WebAuditorTestAssertions,
+  }),
+]);
+
+/** Type override */
+export type WebAuditorTestInput = t.TypeOf<typeof WebAuditorTestInput>;
 
 export const PartitionInput = t.intersection([
   t.type({
@@ -1286,92 +1363,6 @@ export const PartitionInput = t.intersection([
 
 /** Type override */
 export type PartitionInput = t.TypeOf<typeof PartitionInput>;
-
-/** Prefix module attached to the consent manager. Pull only: push ignores it */
-export const ConsentManagerPrefixModuleInput = t.intersection([
-  t.type({
-    /** Name of the module */
-    name: t.string,
-    /** Catalog the module comes from */
-    catalog: PrefixModuleCatalogCodec,
-    /** Version of the module */
-    version: t.string,
-  }),
-  t.partial({
-    /** String config values for the module on this bundle */
-    config: PrefixModuleConfig,
-  }),
-]);
-
-/** Type override */
-export type ConsentManagerPrefixModuleInput = t.TypeOf<typeof ConsentManagerPrefixModuleInput>;
-
-export const ConsentManagerInput = t.partial({
-  /** Airgap version */
-  version: t.string,
-  /** The consent manager domains in the instance */
-  bundleUrls: t.record(valuesOf(ConsentBundleType), t.string),
-  /** The consent manager domains in the instance */
-  domains: t.array(t.string),
-  /** Key used to partition consent records */
-  partition: t.string,
-  /** Precedence of signals vs user input */
-  consentPrecedence: valuesOf(ConsentPrecedenceOption),
-  /** The consent manager unknown request policy */
-  unknownRequestPolicy: UnknownRequestPolicyCodec,
-  /** The consent manager unknown cookie policy */
-  unknownCookiePolicy: UnknownRequestPolicyCodec,
-  /** The XDI sync endpoint for this airgap bundle */
-  syncEndpoint: t.string,
-  /** The telemetry partitioning strategy */
-  telemetryPartitioning: valuesOf(TelemetryPartitionStrategy),
-  /** Whether the site owner has signed the IAB agreement */
-  signedIabAgreement: valuesOf(SignedIabAgreementOption),
-  /** Regional experience configurations */
-  experiences: t.array(ConsentManageExperienceInput),
-  /** Theme config */
-  theme: t.partial({
-    /** Primary color */
-    primaryColor: t.string,
-    /** Font color */
-    fontColor: t.string,
-    /** Privacy policy URL */
-    privacyPolicy: t.string,
-    /** Auto-prompt setting */
-    prompt: t.number,
-  }),
-  // TODO: https://transcend.height.app/T-23919 - reconsider simpler yml shape
-  /** The Shared XDI host sync groups config (JSON) for this airgap bundle */
-  syncGroups: t.string,
-  consentVariants: t.array(ConsentVariantInput),
-  consentThemes: t.array(ConsentThemeInput),
-  /** Prefix modules on the bundle. Pull only, push ignores it (no public API to write them) */
-  prefixModules: t.array(ConsentManagerPrefixModuleInput),
-  /**
-   * Deployment webhook URL called when consent bundles are published.
-   *
-   * @example `webhookUrl: https://example.<<parameters.domain>>/consent-deploy`
-   */
-  webhookUrl: t.string,
-  /**
-   * Custom headers for the deployment webhook. Use `<<parameters.NAME>>` for
-   * secret values and set `isSecret: true` so push preview does not log them.
-   *
-   * @example
-   * `- name: x-transcend-token`
-   * `  value: <<parameters.CONSENT_DEPLOY_TOKEN>>`
-   * `  isSecret: true`
-   */
-  webhookHeaders: t.array(WebhookHeader),
-  /**
-   * When true, traffic is report-only (enforcement off).
-   * Deploy the bundle after push for the live /cm bundle to change.
-   */
-  reportOnly: t.boolean,
-});
-
-/** Type override */
-export type ConsentManagerInput = t.TypeOf<typeof ConsentManagerInput>;
 
 /** One privacy center branding asset in transcend.yml */
 export const PrivacyCenterBrandingAssetInput = t.partial({
@@ -1545,6 +1536,8 @@ export const IntlMessageInput = t.intersection([
     targetReactIntlId: t.string,
     /** The description of the message */
     description: t.string,
+    /** The type of the message, such as `DATA_COLLECTION_TITLE` */
+    type: t.string,
     /** The default message to use */
     defaultMessage: t.string,
     /** The translations */
@@ -2399,6 +2392,10 @@ export const TranscendInput = t.partial({
    * Consent site definitions (hosts that Airgap discovers, with owners and teams)
    */
   'consent-sites': t.array(ConsentSiteInput),
+  /**
+   * Web Auditor test definitions (URL scans with pass or fail assertions)
+   */
+  'web-auditor-tests': t.array(WebAuditorTestInput),
   /**
    * Consent manager definition
    */

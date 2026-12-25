@@ -1,5 +1,214 @@
 # @transcend-io/mcp-server-base
 
+## 5.1.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/sdk@4.12.0
+
+## 5.0.4
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/sdk@4.11.1
+
+## 5.0.3
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+
+## 5.0.2
+
+### Patch Changes
+
+- d1c9d91: Add `TRANSCEND_MCP_NO_BROWSER=1` to log the OAuth sign-in URL instead of opening a browser. The MCP test config sets it, so tests no longer open real browser tabs.
+
+## 5.0.1
+
+### Patch Changes
+
+- 3515d74: Allow React 18 as the optional `react` peer, alongside React 19.
+
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [5adf4fc]
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/design-tokens@1.5.0
+  - @transcend-io/privacy-types@7.10.0
+
+## 4.0.0
+
+### Patch Changes
+
+- Updated dependencies [1bb42e6]
+  - @transcend-io/design-tokens@1.4.0
+
+## 3.11.3
+
+### Patch Changes
+
+- 582b645: Fixed staging MCP smoke failures: Policy OAuth read scope, config_get_schema success wrapper, and inventory list read-back fields.
+- Updated dependencies [582b645]
+  - @transcend-io/sdk@4.3.1
+
+## 3.11.2
+
+### Patch Changes
+
+- 66d2d0e: Grant the DSR MCP server the `RequestApproval` OAuth scope so `dsr_cancel` can find unassigned requests such as those created by `dsr_submit`. Existing OAuth users must sign in again to receive the scope. GraphQL errors that report a missing resource now return the `NOT_FOUND` error code instead of `API_ERROR`.
+- Updated dependencies [66d2d0e]
+  - @transcend-io/sdk@4.3.0
+
+## 3.11.1
+
+### Patch Changes
+
+- 252b851: Add field-level retention on inventory sub-datapoints in `inventory_update_or_create_data_point`, transcend.yml pull/push (`retention-type`, `retention-period`), and the `transcend-data-retention` skill.
+- Updated dependencies [252b851]
+  - @transcend-io/sdk@4.2.0
+
+## 3.11.0
+
+### Minor Changes
+
+- bc94ed2: With `TRANSCEND_MCP_EXPERIMENTAL=1`, MCP OAuth asks for your consent in the host before opening the browser to sign in. When the host cannot show a sign-in prompt, the first tool call that needs auth returns an error that includes a sign-in link for you to click instead of opening the browser on its own.
+
+## 3.10.0
+
+### Minor Changes
+
+- e0b35f7: Adds MCP session context helpers for capability-aware URL elicitation, moves the Cursor decline quirk into capabilities, and extends OAuth sign-in prompt and confirmation tooling used by MCP OAuth flows.
+
+## 3.9.1
+
+### Patch Changes
+
+- Updated dependencies [c9c3057]
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+
+## 3.9.0
+
+### Minor Changes
+
+- 3ebffa5: Adds saved OAuth login management for local MCP: `login`, `status`, and `logout` flows, lazy auth that reuses the credential store, and stdio startup checks for store configuration.
+- 73fc030: The MCP servers now save your OAuth login, so restarting your MCP client no longer asks you to sign in again.
+  - The login is saved in the OS keychain, or in a file only your user can read when no keychain is available. Set `TRANSCEND_MCP_CREDENTIAL_STORE` to `auto`, `keyring`, `file`, or `memory` to choose.
+  - Run `npx -y @transcend-io/mcp status` to see where the login is saved, and `npx -y @transcend-io/mcp logout` to sign out. Restart the MCP client after logout so the server reloads from the store.
+  - A network error while renewing the login no longer signs you out; the tool call fails with a retryable error and the login is kept.
+
+### Patch Changes
+
+- 8a4c37f: MCP OAuth mode now rejects an invalid `TRANSCEND_MCP_CREDENTIAL_STORE` value at startup instead of on the first tool call.
+
+## 3.8.0
+
+### Minor Changes
+
+- 8f08566: Add `runOAuthLoginCommand` so MCP CLIs can show saved OAuth login status and log out (including clearing every saved login with `logout --all`).
+
+## 3.7.0
+
+### Minor Changes
+
+- cebe1cd: Local MCP OAuth now reuses saved logins from the credential store and refreshes tokens when they expire, so repeat tool calls do not always open the browser.
+
+## 3.6.0
+
+### Minor Changes
+
+- ba3f495: Add file and OS keychain credential stores for MCP OAuth, with migration from file to keychain and a file fallback when the keychain fails after startup.
+- 2eb3a57: Public hosted mode of the MCP HTTP transport (`TRANSCEND_MCP_PUBLIC_URL`) now accepts verified OAuth access tokens only. The server checks each `Authorization: Bearer` token with the authorization server (OAuth 2.0 Token Introspection) and requires the token to be active, unexpired, and issued for this server. API keys and session cookies are not accepted in this mode.
+  - Set `TRANSCEND_MCP_INTROSPECTION_CLIENT_ID` and `TRANSCEND_MCP_INTROSPECTION_CLIENT_SECRET` when you set a public URL. The server does not start without them.
+  - A missing or invalid token gets `401` with a `WWW-Authenticate` challenge. If the authorization server cannot be reached, the request gets `503`.
+  - Sombra-backed tools run only for organizations on the multi-tenant Sombra. Organizations that self-host Sombra get an error that points them to the locally installed server (`npx @transcend-io/mcp`).
+
+  Nothing changes when no public URL is set.
+
+- 564d964: Add shared OAuth token HTTP helpers for the MCP credential store: structured errors from the token endpoint, refresh and exchange calls, and RFC 7009 token revocation.
+- a4c1caa: MCP OAuth tokens now persist in the credential store with refresh locking, so multiple local MCP processes can share a login without racing refresh-token rotation.
+
+### Patch Changes
+
+- 793e0b7: Add a credential store that can save an OAuth login in the OS keychain or in a file that only your user can read on macOS and Linux. Nothing uses it yet. The OS keychain comes from the optional `@napi-rs/keyring` dependency, which some platforms do not install.
+- 2093f0e: Hosted public MCP mode refuses Sombra-backed tools for organizations that self-host Sombra, so the server does not read data that stays end-to-end encrypted on a customer Sombra instance.
+
+## 3.5.0
+
+### Minor Changes
+
+- 856700c: Add credential store interfaces, token persistence helpers, and an in-memory backend for MCP OAuth credential storage.
+- 9aea9f3: Add MCP config directory helpers, cross-process refresh locks, and credential-store hardening (key binding, lock ownership checks) for the file credential store.
+
+## 3.4.0
+
+### Minor Changes
+
+- adf2a3e: Public HTTP MCP transport now rejects unauthenticated requests and verifies OAuth access tokens through the authorization server before opening a session. Hosted public mode also refuses Sombra tools for organizations that self-host Sombra, so the server does not read data that stays end-to-end encrypted.
+- 281045c: When public HTTP mode is enabled (`TRANSCEND_MCP_PUBLIC_URL` or `--public-url`), the server now verifies OAuth access tokens through the authorization server's introspection endpoint before handling MCP requests. Set `TRANSCEND_MCP_INTROSPECTION_CLIENT_ID` and `TRANSCEND_MCP_INTROSPECTION_CLIENT_SECRET` with a client allowed to call introspection; startup fails if the public URL is configured without them.
+- d9e212f: Add opt-in public hosted mode to the MCP HTTP transport. Set `TRANSCEND_MCP_PUBLIC_URL` (or `--public-url`) to serve OAuth Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource`, answer unauthenticated MCP requests with `401` plus a `WWW-Authenticate` challenge, and ignore the `TRANSCEND_API_KEY` environment fallback. Behavior is unchanged when unset.
+- 94c3666: Add the MCP `openWorldHint` tool annotation. `defineTool` defaults it to `false`, and every tool now sets it explicitly (`true` for tools that email data subjects or assignees, trigger downstream integrations, run user code, or read external documentation).
+
+### Patch Changes
+
+- Updated dependencies [792e187]
+  - @transcend-io/privacy-types@7.5.0
+  - @transcend-io/sdk@3.8.2
+
+## 3.3.0
+
+### Minor Changes
+
+- 29fbc06: Show the real transcend.yml JSON schema for the consent write tools (consent manager, sites, purposes). Enums over 100 values show as plain strings.
+
+### Patch Changes
+
+- 4d600ad: Show the real transcend.yml JSON schema for the privacy center write tools (policies, translated messages) and the discovery write tool (results). `ymlItemsSchema` now requires a codec.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [aa5e8bb]
+  - @transcend-io/privacy-types@7.4.1
+  - @transcend-io/sdk@3.8.0
+
+## 3.2.4
+
+### Patch Changes
+
+- 08e77a6: Raise the timeout on the stdio startup auth tests so they do not fail on a busy machine.
+- Updated dependencies [08e77a6]
+  - @transcend-io/privacy-types@7.4.0
+  - @transcend-io/sdk@3.7.1
+
+## 3.2.3
+
+### Patch Changes
+
+- 58d7c99: Confirmation debug log records form lifecycle and decision events, and shows a matching reference on the approval form when logging is enabled.
+- 49edd62: Confirmation tools cap the deploy-summary step at eight seconds and show different text for a timed-out summary versus a failed one.
+- de8479c: Confirmation tools send `notifications/progress` every ten seconds while waiting for approval when the host provided a progress token.
+- Updated dependencies [e65594d]
+  - @transcend-io/sdk@3.7.0
+
+## 3.2.2
+
+### Patch Changes
+
+- 618c640: Set `TRANSCEND_MCP_LOG_FILE` to append one JSON line per MCP call (no argument values or tokens). The approval form ends with an eight-character ref while logging is on. Read the log with `pnpm mcp:timeline <file>`.
+- Updated dependencies [39efde0]
+- Updated dependencies [f132514]
+- Updated dependencies [3833044]
+  - @transcend-io/sdk@3.6.0
+
 ## 3.2.1
 
 ### Patch Changes

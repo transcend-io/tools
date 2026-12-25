@@ -73,6 +73,16 @@ const releaseRelevantPackageJsonKeys = [
   'types',
 ] as const;
 const releaseRelevantPackageJsonScriptKeys = ['build', 'start'] as const;
+/**
+ * Umbrella packages that must republish when any of their `workspace:`
+ * dependencies appear in a changeset. Add a directory here to opt in.
+ */
+const UMBRELLA_PACKAGE_DIRECTORIES = ['packages/mcp/mcp'] as const;
+const WORKSPACE_DEPENDENCY_FIELDS = [
+  'dependencies',
+  'optionalDependencies',
+  'peerDependencies',
+] as const;
 
 const baseRef = resolveChangesetBaseRef();
 
@@ -101,48 +111,120 @@ function run(): void {
     ({ name }) => !referencedPackages.has(name),
   );
 
-  if (uncoveredPackages.length === 0) {
+  if (uncoveredPackages.length > 0) {
+    const uncoveredPackageDirectories = new Set(
+      uncoveredPackages.map(({ directory }) => directory),
+    );
+    const uncoveredPackageFiles = changedPackageFiles.filter((filePath) => {
+      const packageDirectory = getPackageDirectory(filePath);
+
+      return packageDirectory !== null && uncoveredPackageDirectories.has(packageDirectory);
+    });
+    const hasChangesetFiles = changedChangesetFiles.length > 0;
+
+    prominentError(
+      hasChangesetFiles ? 'Incomplete changeset' : 'Missing changeset',
+      hasChangesetFiles
+        ? 'Changeset files were found for this change, but they do not mention every changed publishable package.\nRun `pnpm changeset` or update the changeset frontmatter so each changed publishable package is listed before merging. See CONTRIBUTING.md for more information.'
+        : 'No changeset was found for this change. Changes to publishable packages require a changeset.\nRun `pnpm changeset` and commit the generated file before merging. See CONTRIBUTING.md for more information.',
+    );
+    logGroup('Packages missing changeset coverage', uncoveredPackages.map(formatPackageInfo));
+    logGroup('Changed publishable packages', changedPublishablePackages.map(formatPackageInfo));
+
+    if (hasChangesetFiles) {
+      logGroup(
+        'Packages referenced by changesets',
+        referencedPackages.size === 0
+          ? ['- (none)']
+          : Array.from(referencedPackages)
+              .sort((a, b) => a.localeCompare(b))
+              .map((packageName) => `- ${packageName}`),
+      );
+      logGroup(
+        'Changed changeset files',
+        changedChangesetFiles.map((filePath) => `- ${filePath}`),
+      );
+    }
+
+    logGroup(
+      'Changed files missing coverage',
+      uncoveredPackageFiles.map((filePath) => `- ${filePath}`),
+    );
+
+    process.exit(1);
+  }
+
+  assertUmbrellaPackagesBumped(referencedPackages);
+}
+
+/**
+ * Fail when a changeset bumps a workspace dependency of an umbrella package
+ * without also bumping the umbrella. Consumers pin the umbrella, so a
+ * sub-package-only release leaves them on stale transitive versions.
+ */
+function assertUmbrellaPackagesBumped(referencedPackages: Set<string>): void {
+  if (referencedPackages.size === 0) {
     return;
   }
 
-  const uncoveredPackageDirectories = new Set(uncoveredPackages.map(({ directory }) => directory));
-  const uncoveredPackageFiles = changedPackageFiles.filter((filePath) => {
-    const packageDirectory = getPackageDirectory(filePath);
+  for (const umbrellaDirectory of UMBRELLA_PACKAGE_DIRECTORIES) {
+    const packageJsonPath = `${umbrellaDirectory}/package.json`;
 
-    return packageDirectory !== null && uncoveredPackageDirectories.has(packageDirectory);
-  });
-  const hasChangesetFiles = changedChangesetFiles.length > 0;
+    if (!fileExists(packageJsonPath)) {
+      continue;
+    }
 
-  prominentError(
-    hasChangesetFiles ? 'Incomplete changeset' : 'Missing changeset',
-    hasChangesetFiles
-      ? 'Changeset files were found for this change, but they do not mention every changed publishable package.\nRun `pnpm changeset` or update the changeset frontmatter so each changed publishable package is listed before merging. See CONTRIBUTING.md for more information.'
-      : 'No changeset was found for this change. Changes to publishable packages require a changeset.\nRun `pnpm changeset` and commit the generated file before merging. See CONTRIBUTING.md for more information.',
-  );
-  logGroup('Packages missing changeset coverage', uncoveredPackages.map(formatPackageInfo));
-  logGroup('Changed publishable packages', changedPublishablePackages.map(formatPackageInfo));
+    const umbrellaPackageJson = readJsonFile<PackageJson>(packageJsonPath);
 
-  if (hasChangesetFiles) {
-    logGroup(
-      'Packages referenced by changesets',
-      referencedPackages.size === 0
-        ? ['- (none)']
-        : Array.from(referencedPackages)
-            .sort((a, b) => a.localeCompare(b))
-            .map((packageName) => `- ${packageName}`),
+    if (typeof umbrellaPackageJson.name !== 'string' || umbrellaPackageJson.name.length === 0) {
+      throw new Error(`Missing package name in ${packageJsonPath}.`);
+    }
+
+    const workspaceDependencyNames = getWorkspaceDependencyNames(umbrellaPackageJson);
+    const referencedSubPackages = Array.from(referencedPackages)
+      .filter((packageName) => workspaceDependencyNames.has(packageName))
+      .sort((a, b) => a.localeCompare(b));
+
+    if (referencedSubPackages.length === 0) {
+      continue;
+    }
+
+    if (referencedPackages.has(umbrellaPackageJson.name)) {
+      continue;
+    }
+
+    prominentError(
+      'Umbrella package not bumped',
+      `A changeset lists MCP domain packages without "${umbrellaPackageJson.name}".\nAdd "${umbrellaPackageJson.name}": patch to the same changeset (or a sibling) so consumers that pin the umbrella pick up the new domain packages.`,
     );
     logGroup(
-      'Changed changeset files',
-      changedChangesetFiles.map((filePath) => `- ${filePath}`),
+      'Workspace packages that require an umbrella bump',
+      referencedSubPackages.map((packageName) => `- ${packageName}`),
     );
+    logGroup('Umbrella package', [`- ${umbrellaPackageJson.name} (${umbrellaDirectory})`]);
+    process.exit(1);
+  }
+}
+
+/** Collect package names whose dependency range starts with `workspace:`. */
+function getWorkspaceDependencyNames(packageJson: PackageJson): Set<string> {
+  const workspaceDependencyNames = new Set<string>();
+
+  for (const field of WORKSPACE_DEPENDENCY_FIELDS) {
+    const dependencies = packageJson[field];
+
+    if (!dependencies || typeof dependencies !== 'object') {
+      continue;
+    }
+
+    for (const [packageName, range] of Object.entries(dependencies as Record<string, unknown>)) {
+      if (typeof range === 'string' && range.startsWith('workspace:')) {
+        workspaceDependencyNames.add(packageName);
+      }
+    }
   }
 
-  logGroup(
-    'Changed files missing coverage',
-    uncoveredPackageFiles.map((filePath) => `- ${filePath}`),
-  );
-
-  process.exit(1);
+  return workspaceDependencyNames;
 }
 
 /**

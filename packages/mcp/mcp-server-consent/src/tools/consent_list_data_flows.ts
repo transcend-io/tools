@@ -49,8 +49,7 @@ export const ListDataFlowsSchema = OffsetPaginationSchema.extend({
     .min(1)
     .optional()
     .describe(
-      'Only flows seen on these consent site hosts. Pass hosts exactly as listed by ' +
-        'consent_list_sites, including any port (e.g. localhost:5173).',
+      'Consent site hosts to filter by, exactly as listed by consent_list_sites (include ports).',
     ),
   lastDiscoveredAtBefore: z
     .string()
@@ -75,7 +74,12 @@ export function createConsentListDataFlowsTool(clients: ToolClients) {
       'Filter via unmappedOnly, type, trackingTypes, minOccurrences, consentSiteHosts, lastDiscoveredAtBefore/After.',
     category: 'Consent Management',
     readOnly: true,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: ListDataFlowsSchema,
     handler: async ({
       limit,

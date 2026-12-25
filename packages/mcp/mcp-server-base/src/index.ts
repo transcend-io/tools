@@ -33,16 +33,26 @@ export {
 export type { AssumedCapabilities } from './capabilities/assume.js';
 export { HOST_QUIRKS, quirksFor, whatIsTheClient } from './capabilities/client-detection.js';
 export type { HostQuirks } from './capabilities/client-detection.js';
+export { HUMAN_RESPONSE_FLOOR_MS } from './capabilities/cursor-decline-quirk.js';
 
 export {
   getMcpSession,
   hasCapability,
   mcpSessionContext,
   requestElicitation,
+  requestUrlElicitation,
 } from './mcp-session-context.js';
 export type { McpSession } from './mcp-session-context.js';
 
 export { toolCallContext, getToolCallIdHeader, TOOLCALL_ID_HEADER } from './tool-call-context.js';
+export {
+  MCP_LOG_FILE_ENV,
+  getCallRef,
+  getMcpLogFile,
+  isMcpDebugLogEnabled,
+  logMcpDebugEvent,
+} from './debug-log.js';
+export { formatMcpTimeline } from './debug-timeline.js';
 export type { ToolCallContext } from './tool-call-context.js';
 
 export { TranscendGraphQLBase, SimpleLogger } from './clients/graphql/base.js';
@@ -109,7 +119,6 @@ export {
   CONFIRMATION_TIMEOUT_MS,
   ConfirmationCode,
   ConfirmationPolicy,
-  HUMAN_RESPONSE_FLOOR_MS,
   renderConfirmationPrompt,
   withConfirmation,
 } from './tools/confirmation/index.js';
@@ -160,6 +169,25 @@ export {
 } from './tools/helpers.js';
 export { toolInputSchema } from './tools/input-schema.js';
 
+export {
+  createGetAuditTransactionTool,
+  GetAuditTransactionSchema,
+} from './tools/audit-events/get-audit-transaction.js';
+export type { GetAuditTransactionInput } from './tools/audit-events/get-audit-transaction.js';
+export {
+  createListAuditEventsTool,
+  ListAuditEventsSchema,
+} from './tools/audit-events/list-audit-events.js';
+export type { ListAuditEventsInput } from './tools/audit-events/list-audit-events.js';
+export { createListAuditEventsExecutor } from './tools/audit-events/execute-list-audit-events.js';
+export type {
+  AuditEventNode,
+  AuditEventsToolDeps,
+  AuditEventsToolOptions,
+  ListAuditEventsArgs,
+  ListAuditEventsResult,
+} from './tools/audit-events/types.js';
+
 export type {
   PromptArgument,
   PromptDefinition,
@@ -206,6 +234,7 @@ export {
   isLazyOAuthSessionReady,
   resetLazyOAuthState,
 } from './oauth/lazy-auth.js';
+export { runOAuthLoginCommand } from './oauth/login-command.js';
 export { verifyOAuthClientCredentials } from './oauth/client-verify.js';
 export {
   getOAuthClientId,
@@ -225,6 +254,7 @@ export {
 export { OAuthCallbackError, parseOAuthCallbackQuery } from './oauth/parse-callback.js';
 export { exchangeAuthorizationCode } from './oauth/token-exchange.js';
 export { refreshOAuthTokens } from './oauth/token-refresh.js';
+export { OAuthTokenRequestError } from './oauth/token-request.js';
 export {
   getActiveOAuthCredentials,
   getActiveStoredOAuthTokens,
@@ -254,6 +284,7 @@ export { resolveMcpGraphqlUrl } from './server/resolve-graphql-url.js';
 
 export {
   assertMcpSombraAiSettings,
+  assertMultiTenantSombra,
   assertOrganizationMcpSombraEnabled,
   createTranscendRestClient,
   fetchOrganizationSombraContext,
@@ -272,7 +303,7 @@ export type {
 } from './server/resolve-sombra-url.js';
 
 export { parseTransportArgs } from './server/parse-args.js';
-export type { TransportConfig } from './server/parse-args.js';
+export type { IntrospectionClientCredentials, TransportConfig } from './server/parse-args.js';
 export { McpTransport } from './server/transport.js';
 
 export { runMcpHttp } from './server/run-http.js';

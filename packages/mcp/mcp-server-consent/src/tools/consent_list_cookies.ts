@@ -40,8 +40,7 @@ export const ListCookiesSchema = OffsetPaginationSchema.extend({
     .min(1)
     .optional()
     .describe(
-      'Only cookies seen on these consent site hosts. Pass hosts exactly as listed by ' +
-        'consent_list_sites, including any port (e.g. localhost:5173).',
+      'Consent site hosts to filter by, exactly as listed by consent_list_sites (include ports).',
     ),
   lastDiscoveredAtBefore: z
     .string()
@@ -69,7 +68,12 @@ export function createConsentListCookiesTool(clients: ToolClients) {
       'Filter via trackingPurposes, consentSiteHosts, lastDiscoveredAtBefore/After, minOccurrences, orderField.',
     category: 'Consent Management',
     readOnly: true,
-    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: ListCookiesSchema,
     handler: async ({
       limit,

@@ -312,6 +312,55 @@ function validateReferencedFiles(
 }
 
 /**
+ * Read the `name` of each documented symbol.
+ *
+ * @param symbols - Deno document nodes or symbols
+ * @returns Symbol names
+ */
+function symbolNames(symbols: unknown[]): string[] {
+  return symbols.flatMap((symbol) => {
+    if (!symbol || typeof symbol !== 'object') {
+      return [];
+    }
+    const name = (symbol as Record<string, unknown>).name;
+    return typeof name === 'string' ? [name] : [];
+  });
+}
+
+/**
+ * Read the top-level symbols from a Deno document.
+ *
+ * Deno 2.4 and earlier emit an array of nodes (or `{ nodes: [...] }`). Deno
+ * 2.9 emits version 2: `nodes` is keyed by module specifier, and each module
+ * lists its exports under `symbols`.
+ *
+ * @param document - Parsed `deno doc --json` output
+ * @returns Top-level document symbols
+ */
+function documentSymbols(document: unknown): unknown[] {
+  if (Array.isArray(document)) {
+    return document;
+  }
+  if (!document || typeof document !== 'object') {
+    return [];
+  }
+  const nodes = (document as Record<string, unknown>).nodes;
+  if (Array.isArray(nodes)) {
+    return nodes;
+  }
+  if (!nodes || typeof nodes !== 'object') {
+    return [];
+  }
+  return Object.values(nodes).flatMap((module) => {
+    if (!module || typeof module !== 'object') {
+      return [];
+    }
+    const symbols = (module as Record<string, unknown>).symbols;
+    return Array.isArray(symbols) ? symbols : [];
+  });
+}
+
+/**
  * Read Deno's JSON documentation output for exported names.
  *
  * @param output - `deno doc --json` output
@@ -319,26 +368,7 @@ function validateReferencedFiles(
  */
 function exportedNames(output: string): Set<string> {
   try {
-    const document = JSON.parse(output) as unknown;
-    const nodes = Array.isArray(document)
-      ? document
-      : document &&
-          typeof document === 'object' &&
-          Array.isArray((document as Record<string, unknown>).nodes)
-        ? ((document as Record<string, unknown>).nodes as unknown[])
-        : undefined;
-    if (!nodes) {
-      return new Set();
-    }
-    return new Set(
-      nodes.flatMap((node) => {
-        if (!node || typeof node !== 'object') {
-          return [];
-        }
-        const name = (node as Record<string, unknown>).name;
-        return typeof name === 'string' ? [name] : [];
-      }),
-    );
+    return new Set(symbolNames(documentSymbols(JSON.parse(output) as unknown)));
   } catch {
     return new Set();
   }
@@ -763,9 +793,12 @@ export async function runCustomFunctionChecks(
         statuses.set('typecheck', 'failed');
         recordDenoFailure(diagnostics, 'deno.typecheck', 'Deno type checking failed.', typecheck);
       }
+      // Custom Functions must import npm and jsr packages through inline
+      // specifiers because import maps are not deployed, so the rule that
+      // forbids inline specifiers cannot apply.
       const lint = await runner(
         'deno',
-        ['lint', ...configArgs, ...sourcePaths],
+        ['lint', ...configArgs, '--rules-exclude=no-import-prefix', ...sourcePaths],
         { cwd: manifestDirectory },
         context,
       );

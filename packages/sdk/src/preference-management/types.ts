@@ -1,4 +1,4 @@
-import { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
+import { PreferenceQueryResponseItem, PreferenceTopicType } from '@transcend-io/privacy-types';
 import * as t from 'io-ts';
 
 /**
@@ -46,3 +46,59 @@ export type PreferencesQueryFilter = {
 
 /** Which dimension we chunk on */
 export type ChunkMode = 'timestamp' | 'updated';
+
+/** Progress info emitted during preference upload/fetch operations */
+export interface PreferenceUploadProgress {
+  /** How many records just succeeded */
+  successDelta: number;
+  /** Cumulative successes in this file */
+  successTotal: number;
+  /** Total records that will be uploaded in this file */
+  fileTotal: number;
+}
+
+export interface PreferenceTopic {
+  /** ID of preference topic */
+  id: string;
+  /** Slug of preference topic */
+  slug: string;
+  /** Title of topic */
+  title: {
+    /** ID */
+    id: string;
+    /** Default message */
+    defaultMessage: string;
+  };
+  /** Whether to show in privacy center */
+  showInPrivacyCenter: boolean;
+  /** Description to display in privacy center */
+  displayDescription: {
+    /** ID */
+    id: string;
+    /** Default message */
+    defaultMessage: string;
+  };
+  /** Type of preference topic */
+  type: PreferenceTopicType;
+  /** Default configuration */
+  defaultConfiguration: string;
+  /** Display color for the preference topic */
+  color?: string;
+  /** Option values */
+  preferenceOptionValues: {
+    /** Slug of value */
+    slug: string;
+    /** Title of value */
+    title: {
+      /** ID */
+      id: string;
+      /** Default message */
+      defaultMessage: string;
+    };
+  }[];
+  /** Related purpose */
+  purpose: {
+    /** Slug */
+    trackingType: string;
+  };
+}

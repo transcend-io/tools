@@ -1,5 +1,105 @@
 # @transcend-io/privacy-types
 
+## 8.0.2
+
+### Patch Changes
+
+- 3ea70f5: Clarify that `AuditTrailProductScopeId` values are dashboard and MCP audit tool product values. The GraphQL `productScopes` filter has not landed on staging yet, so there is no matching GraphQL enum in the committed schema. No runtime change.
+
+## 8.0.1
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+
+## 8.0.0
+
+### Major Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+
+## 7.13.0
+
+### Minor Changes
+
+- f82199c: Add the audit event code and audit trail product scope enums to `@transcend-io/privacy-types`, so MCP tools and other consumers share one source for them.
+
+## 7.12.0
+
+### Minor Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 7.11.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
+## 7.10.0
+
+### Minor Changes
+
+- 303711b: Add `AttributeSupportedResourceType.ConsentSitePath` so consent site path nodes can use custom fields. Regenerate CLI transcend.yml JSON schemas to match.
+- c948bd7: Add `DsrErrorCode.IdentifierNotAllowedOnForm` (`IDENTIFIER_NOT_ALLOWED_ON_FORM`) and its canonical `DSR_ERROR_MESSAGE` builder for Privacy Center form-policy rejections.
+
+## 7.9.0
+
+### Minor Changes
+
+- 4191609: Add enums for consent manager deployment webhook `configChanges` rule kinds and change types.
+
+## 7.8.0
+
+### Minor Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+### Patch Changes
+
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+
+## 7.7.0
+
+### Minor Changes
+
+- e878d11: Add `ConsentEnvironment` and `CONSENT_ENVIRONMENT_BUNDLE_PATH` for consent manager CDN bundle paths (`cm`, `cm-test`, `cm-staging`).
+
+## 7.6.0
+
+### Minor Changes
+
+- 6dc2e32: Add consent receipt collection enums (`ConsentTrigger`, `ConsentCollectionPrivacySignal`) and `IdentifierType.TranscendVisitorId`.
+
+## 7.5.0
+
+### Minor Changes
+
+- 792e187: Publish `TranscendMcpServer` from privacy-types so transcend-io/main can import domain MCP server IDs without the full SDK or a local oauth-types shim. SDK imports the enum from privacy-types; its public export path is unchanged.
+
+## 7.4.1
+
+### Patch Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [6bd42eb]
+  - @transcend-io/airgap.js-types@14.5.0
+  - @transcend-io/internationalization@4.3.0
+
+## 7.4.0
+
+### Minor Changes
+
+- 08e77a6: Move the consent-manager transcend.yml codec into privacy-types; it imports view state, browser language, and consent expiry enums from airgap.js-types. Drop the runtime privacy-types dependency from airgap.js-types (Region.country is typed as string). SDK and airgap.js-types import paths are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [08e77a6]
+  - @transcend-io/airgap.js-types@14.4.0
+
 ## 7.3.0
 
 ### Minor Changes

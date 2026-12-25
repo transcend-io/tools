@@ -1,11 +1,9 @@
-import { FileMetadataState } from '@transcend-io/sdk';
+import { FileMetadataState, NONE_PREFERENCE_MAP } from '@transcend-io/sdk';
 import colors from 'colors';
 import inquirer from 'inquirer';
 import { uniq, difference } from 'lodash-es';
 
 import { logger } from '../../logger.js';
-
-export const NONE_PREFERENCE_MAP = '[NONE]';
 
 /* eslint-disable no-param-reassign */
 

@@ -1,14 +1,12 @@
+import { KnownDefaultPurpose } from '@transcend-io/airgap.js-types';
 import { CheckboxMultiSelect, type CheckboxMultiSelectOption } from '@transcend-io/mcp-ui-common';
 import { memo, useCallback, useMemo } from 'react';
 
-import {
-  CookieTriageDefaultPurpose,
-  isUnknownCookiePurposeSlug,
-} from '../../lib/resolvePrimaryCookiePurpose.ts';
+import { isUnknownCookiePurposeSlug } from '../../lib/resolvePrimaryCookiePurpose.ts';
 import { purposeBadgeClass } from './purposeBadgeClasses.ts';
 
 /** Built-in Essential purpose slug (case-insensitive match). */
-const ESSENTIAL_PURPOSE_SLUG = CookieTriageDefaultPurpose.Essential;
+const ESSENTIAL_PURPOSE_SLUG = KnownDefaultPurpose.Essential;
 
 /** Tooltip when Essential is selected and another purpose cannot be chosen. */
 export const ESSENTIAL_BLOCKS_OTHER_PURPOSES_TOOLTIP =

@@ -16,11 +16,11 @@ import {
   syncDataCategories,
   syncConsentManager,
   syncConsentSites,
+  syncWebAuditorTests,
   syncCookies,
   syncDataFlows,
   syncDataSubject,
   syncDataSiloDependencies,
-  syncEnricher,
   syncIdentifier,
   syncIntlMessages,
   syncPartitions,
@@ -46,6 +46,7 @@ import { TranscendInput, normalizeTranscendInput } from './codecs.js';
 import { ensureAllDataSubjectsExist } from './ensureAllDataSubjectsExist.js';
 import { normalizeDeletionDependencies } from './normalizeDeletionDependencies.js';
 import { syncDataSilos, type ProgressReporter } from './syncDataSilos.js';
+import { syncPreflightChecks } from './syncPreflightChecks.js';
 import { validatePreferenceManagementSlugs } from './validatePreferenceManagementSlugs.js';
 
 const CONCURRENCY = 10;
@@ -109,6 +110,7 @@ export async function syncConfigurationToTranscend(
     preflights,
     cookies,
     'consent-sites': consentSites,
+    'web-auditor-tests': webAuditorTests,
     'consent-manager': consentManager,
     'data-silos': dataSilos,
     'data-flows': dataFlows,
@@ -329,6 +331,15 @@ export async function syncConfigurationToTranscend(
     }
   }
 
+  // Sync Web Auditor tests. Entries without a schedule block sync nothing,
+  // and duplicate titles throw out of the sync (matching consent sites).
+  if (webAuditorTests) {
+    const webAuditorTestsSuccess = await syncWebAuditorTests(client, webAuditorTests, { logger });
+    if (!webAuditorTestsSuccess) {
+      recordError('web-auditor-tests', 'Failed to sync Web Auditor tests');
+    }
+  }
+
   // Sync action item collections
   if (actionItemCollections) {
     const actionItemCollectionsSuccess = await syncActionItemCollections(
@@ -379,33 +390,22 @@ export async function syncConfigurationToTranscend(
     }
   }
 
-  // Sync preflight checks
-  if (preflights) {
-    logger.info(`Syncing "${preflights.length}" preflight checks...`);
-    await map(
-      preflights,
-      async (preflight) => {
-        logger.info(`Syncing preflight check "${preflight.title}"...`);
-        try {
-          await syncEnricher(client, {
-            input: preflight,
-            identifierByName,
-            dataSubjectsByName,
-            logger,
-          });
-          logger.info(`Successfully synced preflight check "${preflight.title}"!`);
-        } catch (err) {
-          recordError('preflights', (err as Error).message, preflight.title);
-          logger.error(
-            `Failed to sync preflight check "${preflight.title}"! - ${(err as Error).message}`,
-          );
-        }
-      },
-      {
-        concurrency: CONCURRENCY,
-      },
-    );
-    logger.info(`Synced "${preflights.length}" preflight checks!`);
+  // Database and Custom Function preflight checks name a data silo, so they
+  // sync after data silos below; that silo may be created in this same push.
+  const preflightsWithoutSilo = preflights?.filter((preflight) => !preflight['data-silo-title']);
+  const preflightsWithSilo = preflights?.filter((preflight) => preflight['data-silo-title']);
+  const syncPreflightOptions = {
+    identifierByName,
+    dataSubjectsByName,
+    logger,
+    onError: (message: string, title: string) => recordError('preflights', message, title),
+  };
+
+  if (preflightsWithoutSilo?.length) {
+    await syncPreflightChecks(client, {
+      ...syncPreflightOptions,
+      preflights: preflightsWithoutSilo,
+    });
   }
 
   // Sync identifiers
@@ -619,6 +619,13 @@ export async function syncConfigurationToTranscend(
     if (!dependenciesSuccess) {
       recordError('data-silo-dependencies', 'Failed to sync data-silo-dependencies');
     }
+  }
+
+  if (preflightsWithSilo?.length) {
+    await syncPreflightChecks(client, {
+      ...syncPreflightOptions,
+      preflights: preflightsWithSilo,
+    });
   }
 
   if (workflowConfigs?.length) {

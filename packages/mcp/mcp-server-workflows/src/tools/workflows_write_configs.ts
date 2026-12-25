@@ -14,7 +14,7 @@ export const WriteWorkflowConfigsSchema = z.object({
     'DSR workflow configs in transcend.yml `workflow-configs` shape. Each needs `title` and ' +
       '`action-type`. Matched by internal-name, then title, action-type, data-subject-type, and ' +
       'region-list. See config_get_schema.',
-    50,
+    { codec: WorkflowConfigInput, max: 50 },
   ),
   publishToPrivacyCenter: z
     .boolean()
@@ -34,7 +34,12 @@ export function createWorkflowsWriteConfigsTool(clients: ToolClients) {
       'item. `workflows_update_config` remains for title, subtitle, and description only.',
     category: 'Workflows',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteWorkflowConfigsSchema,
     handler: async ({ workflowConfigs, publishToPrivacyCenter = false }) => {
       const decoded = decodeYmlItems<WorkflowConfigSettings>(

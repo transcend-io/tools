@@ -6,6 +6,12 @@ export enum OAuthGrantType {
   RefreshToken = 'refresh_token',
 }
 
+/** OAuth 2.0 `token_type_hint` values for token revocation (RFC 7009). */
+export enum OAuthTokenTypeHint {
+  RefreshToken = 'refresh_token',
+  AccessToken = 'access_token',
+}
+
 /** Environment variable for the OAuth issuer URL (test-only; requires ALLOW_TEST_OVERRIDES=1). */
 export const TRANSCEND_OAUTH_ISSUER_ENV = 'TRANSCEND_OAUTH_ISSUER';
 
@@ -39,6 +45,12 @@ export const OAUTH_LOGIN_SILENT_ATTACH_MS = 5_000;
 /** Elapsed time before a late joiner reopens the browser in addition to the URL nudge. */
 export const OAUTH_LOGIN_REOPEN_MS = 60_000;
 
+/** Maximum time the sign-in prompt stays open in the host. */
+export const OAUTH_SIGN_IN_PROMPT_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** Time after a declined sign-in prompt during which the host shows no new prompt. */
+export const OAUTH_SIGN_IN_DECLINE_COOLDOWN_MS = 60_000;
+
 /** Instruction appended to agent-facing OAuth callback failures that require user action. */
 const OAUTH_CALLBACK_AGENT_NO_RETRY_INSTRUCTION =
   'Report this to the user and wait for them to send a new message before calling tools again. Do not retry automatically.';
@@ -55,6 +67,17 @@ export const OAUTH_LOGIN_PENDING_NUDGE_AGENT_MESSAGE =
   'If the user closed the consent window, ask them to open this URL to continue: {authorizationUrl}. ' +
   'Wait for the user to complete sign-in before proceeding. Do not retry automatically.';
 
+/** Agent-facing message when the user declines the sign-in prompt. */
+export const OAUTH_SIGN_IN_DECLINED_AGENT_MESSAGE = `The user declined sign-in. ${OAUTH_CALLBACK_AGENT_NO_RETRY_INSTRUCTION}`;
+
+/** Agent-facing message when another MCP process on this machine holds the callback port. */
+export const OAUTH_SIGN_IN_ELSEWHERE_AGENT_MESSAGE =
+  'Sign-in is in progress in another window. Finish it, then retry.';
+
+/** Agent-facing message when the caller gives up before the user signs in. */
+export const OAUTH_SIGN_IN_ABANDONED_AGENT_MESSAGE =
+  'The request was cancelled before sign-in finished.';
+
 /** Browser callback page message shown after successful OAuth authentication. */
 export const OAUTH_CALLBACK_SUCCESS_MESSAGE =
   'The Transcend MCP has been successfully authenticated. You can close this window and return to your host application.';
@@ -62,6 +85,18 @@ export const OAUTH_CALLBACK_SUCCESS_MESSAGE =
 /** Browser callback page message shown when OAuth authentication fails. */
 export const OAUTH_CALLBACK_ERROR_MESSAGE =
   'The Transcend MCP authentication failed. Return to your host application and try again.';
+
+/** Environment variable that selects where the OAuth login is saved. */
+export const TRANSCEND_MCP_CREDENTIAL_STORE_ENV = 'TRANSCEND_MCP_CREDENTIAL_STORE';
+
+/** Environment variable that overrides the directory for the credentials file and refresh locks. */
+export const TRANSCEND_MCP_CONFIG_DIR_ENV = 'TRANSCEND_MCP_CONFIG_DIR';
+
+/**
+ * Maximum time to wait for the token or revocation endpoint. A refresh holds
+ * the refresh lock, so a request that never answers must not hold it forever.
+ */
+export const OAUTH_TOKEN_REQUEST_TIMEOUT_MS = 15_000;
 
 /** Default OAuth access token lifetime when the token response omits expires_in. */
 export const DEFAULT_OAUTH_EXPIRES_IN_SECONDS = 3600;
@@ -89,6 +124,36 @@ export function formatOAuthClientConfigError(detail: string): string {
   return (
     `${detail}. Have an admin navigate to ${getOAuthClientsAdminUrl()} ` +
     'to fetch or create valid credentials.'
+  );
+}
+
+/**
+ * Returns the text of the sign-in prompt the host shows before a browser opens.
+ */
+export function formatOAuthSignInPrompt(
+  /** Host of the authorization URL the browser opens, so the prompt names where it goes */
+  authorizationHost: string,
+  /** Tool waiting on the sign-in, when the call came through a tool */
+  toolName?: string,
+): string {
+  const purpose = toolName ? ` to run ${toolName}` : '';
+  return `Sign in to Transcend (${authorizationHost})${purpose}. Accept opens your browser.`;
+}
+
+/**
+ * Returns the agent-facing message that hands the user a sign-in link, for
+ * when no sign-in prompt can be shown.
+ */
+export function formatOAuthSignInLinkMessage(authorizationUrl: string): string {
+  // A bare parenthesis would end the markdown link early.
+  const linkTarget = authorizationUrl.replaceAll('(', '%28').replaceAll(')', '%29');
+  const minutes = OAUTH_CALLBACK_TIMEOUT_MS / 60_000;
+  const host = new URL(authorizationUrl).host;
+  return (
+    'This tool needs a Transcend sign-in. Show the user this link: ' +
+    `[Sign in to Transcend at ${host}](${linkTarget}). ` +
+    'Wait until the user says they signed in, then retry once. Do not retry before that. ' +
+    `The link expires within ${minutes} minutes.`
   );
 }
 

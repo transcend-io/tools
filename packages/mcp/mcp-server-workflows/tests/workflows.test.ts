@@ -8,6 +8,8 @@ const EXPECTED_TOOL_NAMES = [
   'workflows_list_email_templates',
   'workflows_write_email_templates',
   'workflows_write_configs',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 describe('Workflows Tools', () => {
@@ -32,9 +34,9 @@ describe('Workflows Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 5 tools with expected names', () => {
+  it('registers exactly 7 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(5);
+    expect(tools).toHaveLength(7);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

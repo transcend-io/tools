@@ -211,6 +211,11 @@ const RESOURCE_DOCUMENTATION: Record<
       '[Workflows -> DSR Workflows](https://app.transcend.io/privacy-requests/workflows)',
     ],
   },
+  [TranscendPullResource.WebAuditorTests]: {
+    description:
+      'Web Auditor test definitions: URL scans with pass or fail assertions. Tests with a schedule block sync to Web Auditor schedules.',
+    markdownLinks: ['[Web Auditor](https://app.transcend.io/auditor)'],
+  },
 };
 
 /**

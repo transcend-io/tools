@@ -10,7 +10,7 @@ export const writeEnrichersSchema = z.object({
   enrichers: ymlItemsSchema(
     'Enrichers in transcend.yml `preflights` shape. Each needs `title` and `output-identifiers`. ' +
       'New ones also need `input-identifier`. Matched by title. See config_get_schema.',
-    50,
+    { codec: EnricherInput, max: 50 },
   ),
   publishToPrivacyCenter: z
     .boolean()
@@ -30,7 +30,12 @@ export function createDsrWriteEnrichersTool(clients: ToolClients) {
       '`transcend inventory push` for that section. Returns success and per-item errors.',
     category: 'DSR Automation',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: writeEnrichersSchema,
     handler: async ({ enrichers, publishToPrivacyCenter = false }) => {
       const decoded = decodeYmlItems<EnricherSettings>(EnricherInput, enrichers, 'preflights', {

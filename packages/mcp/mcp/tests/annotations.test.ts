@@ -46,7 +46,9 @@ const toolByName = (name: string) => allTools.find((t) => t.name === name)!;
 
 describe('MCP Tool Annotations', () => {
   it('defines all umbrella tools across domain packages', () => {
-    expect(allTools.length).toBe(EXPECTED_UMBRELLA_TOOL_COUNT);
+    // Audit event tools are defined once per domain server by design, so
+    // count unique names: the umbrella registry serves each name once.
+    expect(new Set(allTools.map((tool) => tool.name)).size).toBe(EXPECTED_UMBRELLA_TOOL_COUNT);
   });
 
   it('every tool has annotations with readOnlyHint, destructiveHint, and idempotentHint', () => {
@@ -65,6 +67,36 @@ describe('MCP Tool Annotations', () => {
         `${tool.name}.idempotentHint should be boolean`,
       ).toBe('boolean');
     }
+  });
+
+  it('every tool declares an explicit boolean openWorldHint', () => {
+    for (const tool of allTools) {
+      expect(
+        typeof tool.annotations.openWorldHint,
+        `${tool.name}.openWorldHint should be boolean`,
+      ).toBe('boolean');
+    }
+  });
+
+  // Exact so a tool cannot start reaching outside the org's own data without review.
+  it('exactly the expected tools are open-world', () => {
+    const actual = allTools
+      .filter((t) => t.annotations.openWorldHint)
+      .map((t) => t.name)
+      .sort();
+    expect(actual).toEqual(
+      [
+        'assessments_prefill',
+        'assessments_update_assignees',
+        'custom_functions_test_run',
+        'docs_fetch',
+        'docs_integration_lookup',
+        'docs_list',
+        'dsr_cancel',
+        'dsr_enrich_identifiers',
+        'dsr_submit',
+      ].sort(),
+    );
   });
 
   it('readOnlyHint matches the readOnly field on every tool', () => {
