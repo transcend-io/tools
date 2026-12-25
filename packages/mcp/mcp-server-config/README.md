@@ -6,15 +6,15 @@ These tools read and write files on your machine, so they run over `stdio` only.
 
 ## Tools
 
-| Tool                          | What it does                                                                                                            |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `config_pull`                 | Writes the organization configuration to an absolute `.yml` path. Returns counts.                                       |
-| `config_diff`                 | Dry-run preview: pull live state, diff the file, return a fenced diff for chat. Read-only.                              |
-| `config_push`                 | Pushes a `.yml` file to Transcend. Run `config_diff` first. Needs confirmation with a change summary.                   |
-| `config_preview_push`         | Structured dry-run summary and diff (like `transcend inventory push --dry-run`). Read-only.                             |
-| `config_get_schema`           | Section catalog by default; pass `resources` for partial schema, or `includeFullSchema` for the full file (very large). |
-| `admin_list_audit_events`     | List audit trail events grouped by transaction                                                                          |
-| `admin_get_audit_transaction` | Get one audit transaction with full before and after state                                                              |
+| Tool                          | What it does                                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `config_pull`                 | Writes the organization configuration to an absolute `.yml` path. Returns counts. Pass `merge: true` to merge into an existing file instead of replacing it. |
+| `config_diff`                 | Dry-run preview: pull live state, diff the file, return a fenced diff for chat. Read-only.                                                                   |
+| `config_push`                 | Pushes a `.yml` file to Transcend. Run `config_diff` first. Needs confirmation with a change summary.                                                        |
+| `config_preview_push`         | Structured dry-run summary and diff (like `transcend inventory push --dry-run`). Read-only.                                                                  |
+| `config_get_schema`           | Section catalog by default; pass `resources` for partial schema, or `includeFullSchema` for the full file (very large).                                      |
+| `admin_list_audit_events`     | List audit trail events grouped by transaction                                                                                                               |
+| `admin_get_audit_transaction` | Get one audit transaction with full before and after state                                                                                                   |
 
 ## Run
 
@@ -50,11 +50,13 @@ The first four steps use this server. The last two use the [consent server](../m
 
 ### Steps
 
-1. **Pull.** Call `config_pull` with an absolute `filePath` that ends in `.yml` or `.yaml`. Pass the sections you need in `resources`. The default sections are `dataSilos`, `enrichers`, `templates`, and `apiKeys`, so pass `resources` for consent work. The call fails if the file exists unless you pass `overwrite: true`. It returns section counts, not file contents.
+1. **Pull.** Call `config_pull` with an absolute `filePath` that ends in `.yml` or `.yaml`. Pass the sections you need in `resources`. The default sections are `dataSilos`, `enrichers`, `templates`, and `apiKeys`, so pass `resources` for consent work. The call fails if the file exists unless you pass `overwrite: true`, or `merge: true` to merge into the file instead. It returns section counts, not file contents.
 2. **Edit.** Read the file and change it. Call `config_get_schema` with `resources` (for example `["consentManager"]`) to see the allowed keys. Call it with no arguments to see the section catalog.
 3. **Preview.** Call `config_diff`. It pulls live state, compares it to your file, and returns a fenced diff. It also lists side effects, such as live domains the push would remove. `config_preview_push` returns a similar summary and diff in a different format. Both are read-only.
 4. **Push.** Call `config_push` with the same `filePath`. Your client asks you to confirm. The confirmation shows a change summary.
 5. **Deploy.** Call `consent_preview_deploy`, then `consent_deploy_bundle`, with the consent server. Both take `environment`: `TEST` or `PRODUCTION`. Deploy `TEST` first.
+
+With `merge: true`, sections that were not pulled keep their file values. Rows that only exist in the file are kept and returned in `unmatchedRows`. Owners, teams, attributes, and description already in the file are never overwritten. `<<parameters...>>` tokens in the file are preserved, and the merged result is schema-checked before writing. The file is rewritten from the merged object, so comments are not preserved.
 
 Empty sections in the file are skipped. If the file has `<<parameters.name>>` placeholders, pass a value for each one in `variables`.
 
