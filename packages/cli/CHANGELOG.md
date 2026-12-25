@@ -1,5 +1,11 @@
 # @transcend-io/cli
 
+## 13.15.0
+
+### Minor Changes
+
+- e968da8: Add `transcend consent init` to pull consent-manager, consent-sites, data-flows, cookies, and purposes into a new transcend.yml for consent-as-code workflows.
+
 ## 13.14.3
 
 ### Patch Changes
