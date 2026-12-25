@@ -1,5 +1,12 @@
 # @transcend-io/mcp-server-workflows
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies [87654d0]
+  - @transcend-io/mcp-server-config@0.7.0
+
 ## 1.5.0
 
 ### Minor Changes
