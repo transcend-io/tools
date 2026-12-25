@@ -28,8 +28,15 @@ import { getPolicyTools, type PolicyToolClients } from '@transcend-io/mcp-server
 import { getPreferenceTools } from '@transcend-io/mcp-server-preferences';
 import { getPrivacyCenterTools } from '@transcend-io/mcp-server-privacy-center';
 import { getWorkflowTools } from '@transcend-io/mcp-server-workflows';
+import { TranscendMcpServer } from '@transcend-io/sdk';
 
 import type { TranscendGraphQLClient } from './graphql-client.js';
+import {
+  MCP_ALLOWLIST_DOCS,
+  resolveMcpServerAllowlist,
+  type McpAllowlistEntry,
+  type McpServerAllowlist,
+} from './mcp-server-allowlist.js';
 
 export interface UmbrellaToolClients extends PolicyToolClients {
   /** REST client for Sombra API */
@@ -50,36 +57,60 @@ export interface UmbrellaToolClients extends PolicyToolClients {
  */
 const EMBEDDED_GATE: ConfirmationGate = { policy: ConfirmationPolicy.Refuse };
 
+/**
+ * Audit event tools ship in every domain server (each hard-scoped to its
+ * own product), but the umbrella server must expose them exactly once, as
+ * the Admin server's unscoped variant. Other modules' copies are skipped
+ * at registration instead of relying on first-wins duplicate handling,
+ * which would keep whichever scoped copy registered first.
+ */
+const AUDIT_EVENT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
+]);
+
 export class ToolRegistry {
   private tools: Map<string, ToolDefinition> = new Map();
   private jsonSchemaCache: Map<string, Record<string, unknown>> = new Map();
   private clients: UmbrellaToolClients;
   private logger = new SimpleLogger();
 
-  constructor(clients: UmbrellaToolClients) {
+  constructor(
+    clients: UmbrellaToolClients,
+    allowlist: McpServerAllowlist = resolveMcpServerAllowlist(),
+  ) {
     this.clients = clients;
-    this.registerAllTools();
+    this.registerAllTools(allowlist);
   }
 
-  private registerAllTools(): void {
-    this.registerToolsFromModule(getDocsTools(this.clients));
-    this.registerToolsFromModule(getDSRTools(this.clients));
-    this.registerToolsFromModule(getConsentTools(this.clients));
-    this.registerToolsFromModule(getCustomFunctionsTools(this.clients));
-    this.registerToolsFromModule(getPreferenceTools(this.clients));
-    this.registerToolsFromModule(getInventoryTools(this.clients));
-    this.registerToolsFromModule(getDiscoveryTools(this.clients));
-    this.registerToolsFromModule(getAssessmentTools(this.clients));
-    this.registerToolsFromModule(getWorkflowTools(this.clients));
-    this.registerToolsFromModule(getPolicyTools(this.clients));
-    this.registerToolsFromModule(getPrivacyCenterTools(this.clients));
-    this.registerToolsFromModule(getAdminTools(this.clients));
-    this.registerToolsFromModule(getConfigTools(this.clients));
+  private registerAllTools(allowlist: McpServerAllowlist): void {
+    const maybeRegister = (entry: McpAllowlistEntry, tools: ToolDefinition[]): void => {
+      if (!allowlist.has(entry)) return;
+      this.registerToolsFromModule(tools, entry);
+    };
+
+    const docs = MCP_ALLOWLIST_DOCS;
+    maybeRegister(docs, getDocsTools(this.clients));
+    maybeRegister(TranscendMcpServer.Dsr, getDSRTools(this.clients));
+    maybeRegister(TranscendMcpServer.Consent, getConsentTools(this.clients));
+    maybeRegister(TranscendMcpServer.CustomFunctions, getCustomFunctionsTools(this.clients));
+    maybeRegister(TranscendMcpServer.Preferences, getPreferenceTools(this.clients));
+    maybeRegister(TranscendMcpServer.Inventory, getInventoryTools(this.clients));
+    maybeRegister(TranscendMcpServer.Discovery, getDiscoveryTools(this.clients));
+    maybeRegister(TranscendMcpServer.Assessment, getAssessmentTools(this.clients));
+    maybeRegister(TranscendMcpServer.Workflows, getWorkflowTools(this.clients));
+    maybeRegister(TranscendMcpServer.Policy, getPolicyTools(this.clients));
+    maybeRegister(TranscendMcpServer.PrivacyCenter, getPrivacyCenterTools(this.clients));
+    maybeRegister(TranscendMcpServer.Admin, getAdminTools(this.clients));
+    maybeRegister(TranscendMcpServer.Config, getConfigTools(this.clients));
   }
 
-  private registerToolsFromModule(tools: ToolDefinition[]): void {
+  private registerToolsFromModule(tools: ToolDefinition[], entry: McpAllowlistEntry): void {
     for (const tool of tools) {
       if (!shouldRegisterTool(tool)) {
+        continue;
+      }
+      if (entry !== TranscendMcpServer.Admin && AUDIT_EVENT_TOOL_NAMES.has(tool.name)) {
         continue;
       }
       if (this.tools.has(tool.name)) {
@@ -111,6 +142,7 @@ export class ToolRegistry {
       readOnlyHint: boolean;
       destructiveHint: boolean;
       idempotentHint: boolean;
+      openWorldHint?: boolean;
     };
     _meta?: Record<string, unknown>;
   }> {

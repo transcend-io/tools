@@ -21,6 +21,7 @@ import {
   fetchAllActions,
   fetchAllAssessments,
   fetchAllAttributes,
+  fetchAllAuditorSchedules,
   fetchAllBusinessEntities,
   fetchAllConsentSites,
   fetchAllCookies,
@@ -60,6 +61,7 @@ import {
   fetchEnrichedDataSilos,
   workflowConfigMatchKey,
   pullWorkflowConfigAssociationFields,
+  ONE_DAY_MS,
   type AssessmentRule,
 } from '../index.js';
 import { buildDeletionDependenciesInput } from './buildDeletionDependencies.js';
@@ -100,6 +102,9 @@ import {
   ConsentPreferenceTopic,
   ConsentPreferenceTopicOptionValue,
   type SiloDiscoveryResultInput,
+  type StepAction,
+  type WebAuditorTestAssertions,
+  type WebAuditorTestInput,
 } from './codecs.js';
 import { pullDataSiloInventoryFields } from './dataSiloInventoryFields.js';
 import { TranscendPullResource } from './enums.js';
@@ -136,6 +141,53 @@ export interface TranscendPullConfigurationInput {
   actionItemTypes?: ActionItemCode[];
   /** Logger for progress and request messages. Defaults to discarding them. */
   logger?: Logger;
+}
+
+/**
+ * Parse a JSON string stored by the server, returning undefined when it is not valid JSON.
+ *
+ * @param value - The stored JSON string
+ * @returns The parsed value, or undefined when it does not parse
+ */
+function parseStoredJson(value: string | undefined | null): unknown {
+  if (!value) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(value) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Convert stored assertions back to the YAML shape, dropping unset fields.
+ *
+ * @param value - The stored JSON string
+ * @returns The YAML assertions, or undefined when none are stored
+ */
+function parseWebAuditorAssertions(
+  value: string | undefined | null,
+): WebAuditorTestAssertions | undefined {
+  const parsed = parseStoredJson(value) as
+    | {
+        maxSeverity?: WebAuditorTestAssertions['max-severity'];
+        forbiddenFindingClasses?: WebAuditorTestAssertions['forbidden-finding-classes'];
+        maxFailedFindings?: WebAuditorTestAssertions['max-failed-findings'];
+      }
+    | undefined;
+  if (!parsed || typeof parsed !== 'object') {
+    return undefined;
+  }
+  return {
+    ...(parsed.maxSeverity !== undefined ? { 'max-severity': parsed.maxSeverity } : {}),
+    ...(parsed.forbiddenFindingClasses !== undefined
+      ? { 'forbidden-finding-classes': parsed.forbiddenFindingClasses }
+      : {}),
+    ...(parsed.maxFailedFindings !== undefined
+      ? { 'max-failed-findings': parsed.maxFailedFindings }
+      : {}),
+  };
 }
 
 /**
@@ -204,6 +256,7 @@ export async function pullTranscendConfiguration(
     preferenceOptionValues,
     siloDiscoveryResults,
     consentSites,
+    webAuditorTests,
   ] = await Promise.all([
     // Grab all data subjects in the organization
     resources.includes(TranscendPullResource.DataSilos) ||
@@ -369,6 +422,10 @@ export async function pullTranscendConfiguration(
     resources.includes(TranscendPullResource.ConsentSites)
       ? fetchAllConsentSites(client, { logger })
       : [],
+    // Fetch Web Auditor schedules
+    resources.includes(TranscendPullResource.WebAuditorTests)
+      ? fetchAllAuditorSchedules(client, { logger })
+      : [],
   ]);
 
   const consentManagerTheme =
@@ -426,8 +483,10 @@ export async function pullTranscendConfiguration(
       syncEndpoint: consentManager.configuration.syncEndpoint || undefined,
       telemetryPartitioning: consentManager.configuration.telemetryPartitioning || undefined,
       signedIabAgreement: consentManager.configuration.signedIabAgreement || undefined,
+      auditAnonymousConsent: consentManager.configuration.auditConsent || undefined,
       // TODO: https://transcend.height.app/T-23919 - reconsider simpler yml shape
       syncGroups: consentManager.configuration.syncGroups || undefined,
+      webhookUrl: consentManager.webhookUrl || undefined,
       theme: !consentManagerTheme
         ? undefined
         : {
@@ -901,10 +960,18 @@ export async function pullTranscendConfiguration(
   // Save messages
   if (messages.length > 0) {
     result.messages = messages.map(
-      ({ id, defaultMessage, targetReactIntlId, description, translations }): IntlMessageInput => ({
+      ({
+        id,
+        defaultMessage,
+        targetReactIntlId,
+        description,
+        type,
+        translations,
+      }): IntlMessageInput => ({
         id: targetReactIntlId ?? id,
         defaultMessage,
         description,
+        type,
         targetReactIntlId: targetReactIntlId || undefined,
         translations: translations.reduce(
           (acc, { locale, value }) => Object.assign(acc, { [locale]: value }),
@@ -1297,6 +1364,7 @@ export async function pullTranscendConfiguration(
         trackingType,
         service,
         status,
+        isJunk,
         owners,
         teams,
         attributeValues,
@@ -1306,6 +1374,8 @@ export async function pullTranscendConfiguration(
         description: description || undefined,
         trackingPurposes: trackingType,
         status,
+        // Only emit isJunk when true, so yml files stay unchanged for regular rows
+        isJunk: isJunk ? true : undefined,
         service: service?.integrationName,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
@@ -1327,6 +1397,7 @@ export async function pullTranscendConfiguration(
         trackingPurposes,
         service,
         status,
+        isJunk,
         owners,
         teams,
         attributeValues,
@@ -1336,6 +1407,8 @@ export async function pullTranscendConfiguration(
         description: description || undefined,
         trackingPurposes,
         status,
+        // Only emit isJunk when true, so yml files stay unchanged for regular rows
+        isJunk: isJunk ? true : undefined,
         service: service?.integrationName,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
@@ -1350,10 +1423,20 @@ export async function pullTranscendConfiguration(
   // Save consent sites
   if (consentSites.length > 0 && resources.includes(TranscendPullResource.ConsentSites)) {
     result['consent-sites'] = consentSites.map(
-      ({ host, site, description, owners, teams, attributeValues }): ConsentSiteInput => ({
+      ({
+        host,
+        site,
+        description,
+        includeInMetadata,
+        owners,
+        teams,
+        attributeValues,
+      }): ConsentSiteInput => ({
         host,
         site,
         description: description || undefined,
+        // Only emit includeInMetadata when true, so hosts that opt out stay unchanged
+        includeInMetadata: includeInMetadata ? true : undefined,
         owners: owners.map(({ email }) => email),
         teams: teams.map(({ name }) => name),
         attributes:
@@ -1362,6 +1445,51 @@ export async function pullTranscendConfiguration(
             : undefined,
       }),
     );
+  }
+
+  // Save Web Auditor tests. Only titled schedules round-trip to the file:
+  // an untitled schedule has no stable identity to match on push.
+  if (webAuditorTests.length > 0 && resources.includes(TranscendPullResource.WebAuditorTests)) {
+    result['web-auditor-tests'] = webAuditorTests
+      .filter((schedule) => schedule.title)
+      .sort((a, b) => a.title!.localeCompare(b.title!))
+      .map(
+        ({
+          title,
+          urlToScan,
+          region,
+          deviceType,
+          colorScheme,
+          useGPC,
+          browserSteps,
+          scheduleFrequency,
+          scheduleStartAt,
+          assertions,
+        }): WebAuditorTestInput => {
+          const frequencyDays = Math.round(Number(scheduleFrequency) / ONE_DAY_MS);
+          const parsedBrowserSteps = parseStoredJson(browserSteps) as StepAction[] | undefined;
+          const parsedAssertions = parseWebAuditorAssertions(assertions);
+          return {
+            title: title!,
+            url: urlToScan,
+            region: region ?? undefined,
+            'device-type': deviceType,
+            'color-scheme': colorScheme,
+            'use-gpc': useGPC,
+            'browser-steps':
+              Array.isArray(parsedBrowserSteps) && parsedBrowserSteps.length > 0
+                ? parsedBrowserSteps
+                : undefined,
+            schedule: Number.isFinite(frequencyDays)
+              ? {
+                  'frequency-days': frequencyDays,
+                  'start-at': scheduleStartAt,
+                }
+              : undefined,
+            assertions: parsedAssertions,
+          };
+        },
+      );
   }
 
   // Save attributes
@@ -1722,6 +1850,10 @@ export async function pullTranscendConfiguration(
                             : {}),
                           'access-request-visibility-enabled': field.accessRequestVisibilityEnabled,
                           'erasure-request-redaction-enabled': field.erasureRequestRedactionEnabled,
+                          ...(field.retentionType ? { 'retention-type': field.retentionType } : {}),
+                          ...(field.retentionPeriod != null
+                            ? { 'retention-period': field.retentionPeriod }
+                            : {}),
                           attributes:
                             field.attributeValues !== undefined && field.attributeValues.length > 0
                               ? formatAttributeValues(field.attributeValues)

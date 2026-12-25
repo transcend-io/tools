@@ -6,6 +6,7 @@ export const MESSAGES = gql`
       id
       defaultMessage
       description
+      type
       targetReactIntlId
       translations {
         locale

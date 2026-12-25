@@ -1,5 +1,235 @@
 # @transcend-io/sdk
 
+## 4.13.1
+
+### Patch Changes
+
+- 5b27ee8: Stop inventory push from resetting Web Auditor schedule start times when transcend.yml omits `start-at`, and clear stored schedule assertions when the test omits an assertions block.
+
+## 4.13.0
+
+### Minor Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+
+## 4.12.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+## 4.11.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+
+## 4.11.0
+
+### Minor Changes
+
+- f82199c: Add `admin_list_audit_events` to the Admin MCP server. It lists configuration audit trail events grouped by transaction, with product, event type, actor, channel, date, and resource filters. Add the `viewAuditEvents` scope to the Admin server OAuth scopes in the SDK.
+
+### Patch Changes
+
+- Updated dependencies [f82199c]
+  - @transcend-io/privacy-types@7.13.0
+
+## 4.10.0
+
+### Minor Changes
+
+- 803b5d0: The SDK gains the Web Auditor run engine: it starts a Web Auditor run for a `web-auditor-tests` entry, polls until the run finishes or times out, pages through the failing findings, and checks them against the test's assertions, returning per-class/severity counts. The `transcend auditor test` CLI command that drives it lands in the layer above this one. If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 4.9.0
+
+### Minor Changes
+
+- a1ddd0c: Inventory push and pull now handle `web-auditor-tests`: push syncs entries that carry a `schedule` block to Web Auditor schedules, matched by title (unscheduled entries sync nothing, duplicate titles are rejected, and schedules missing from the file are never deleted), and pull writes titled schedules back to `transcend.yml` (untitled schedules are skipped). If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 4.8.1
+
+### Patch Changes
+
+- 547c8ca: Add the Web Auditor building blocks inside the SDK: the GraphQL documents for schedules (query, create, update) and runs (run, poll, findings), the input builders that apply the codec defaults and convert assertions to the server shape, and a pure assertion evaluator that checks failing findings against a test's rules (max severity, forbidden finding classes, max failed findings). Inventory push and pull do not use these yet; the next change in this stack wires them into `web-auditor-tests` sync.
+
+## 4.8.0
+
+### Minor Changes
+
+- 2767113: Added pure preference CSV helpers for managed imports: a `PreferenceImportConfig` codec with a decode helper, `profilePreferenceCsvRows` for headers, distinct values, and value shapes, `validatePreferenceCsvRowsAgainstConfig` for config checks that never expose identifier cell text, and `splitPreferenceCsvIntoParts` for row-aligned parts that each carry the header row. Also moved the `PreferenceTopic` type from `fetchAllPreferenceTopics` into the preference-management `types` module; it keeps the same shape and is still exported from the package root, with no behavior change.
+
+## 4.7.0
+
+### Minor Changes
+
+- 029c013: Add the `web-auditor-tests` section to the `transcend.yml` file format: each entry defines a Web Auditor scan of a URL with optional pass or fail assertions. This adds the shared auditor enums, the file codecs, and the inventory resource registration (with refreshed JSON schema and CLI docs). Syncing these entries with Web Auditor schedules and running them on demand follow in the next change in this stack. The generic MCP config tools pick up the new section name; the `config_push` description is shortened to keep the tool list within its size budget (wording only). If you do not add a `web-auditor-tests` section, nothing changes.
+
+### Patch Changes
+
+- 2073282: Moved the `PreferenceTopic` type in `@transcend-io/sdk` from `fetchAllPreferenceTopics` into the preference-management `types` module, alongside the other types it is used with. No behavior or API change: the type keeps the same shape and is still exported from the package root.
+- Updated dependencies [029c013]
+  - @transcend-io/privacy-types@7.12.0
+
+## 4.6.0
+
+### Minor Changes
+
+- ad241c4: Pull `type` on messages so `transcend.yml` rows self-describe (for example `DATA_COLLECTION_TITLE` rows). Add the opt-in `dataCollectionTagsMatchMessages` check: when a `messages` section is present, every datapoint `data-collection-tag` must exactly match a message `defaultMessage`, and two messages may not differ only by case.
+
+## 4.5.0
+
+### Minor Changes
+
+- 85ec645: Add `auditAnonymousConsent` to the `consent-manager` block in `transcend.yml`. Push sends it through `updateLoadOptions`; pull returns the current setting. When on, airgap.js records each confirmed consent change for anonymous visitors. Turning it on requires the anonymous visitor consent history feature on the organization.
+
+### Patch Changes
+
+- Updated dependencies [85ec645]
+  - @transcend-io/privacy-types@7.11.0
+
+## 4.4.1
+
+### Patch Changes
+
+- 4e1fc33: Preference uploads can now stamp a `sourceSystem` label on every purpose (`--sourceSystem`), set `options.mergeRecordsOnConflict` (`--mergeRecordsOnConflict`), and map CSV columns to the record `locale` and `birthDate` during `configure-preference-upload`.
+
+## 4.4.0
+
+### Minor Changes
+
+- 72ce8d3: Export strict transcend.yml merge helpers (`mergeTranscendInputsStrict`, `mergePulledTranscendInput`) for combining files with conflict detection and for syncing pulled sections into an existing file.
+
+## 4.3.3
+
+### Patch Changes
+
+- 95b6a7d: Adds internal preference-upload worker pool modules and upload plan helpers for upcoming directory upload wiring (no new CLI commands in this release). Preference batch uploads also retry 503 responses in place, honor rate-limit retry delay, and fail the whole batch on 401/403 instead of splitting into single-record requests.
+
+## 4.3.2
+
+### Patch Changes
+
+- a597a21: `getPreferencesForIdentifiers` now retries smaller batches when the preference store returns a validation error for a group, and skips individual identifiers that still fail. You can optionally pass a `name` on each identifier (for example `{ value: 'a@example.com', name: 'email' }`). The progress callback signature is unchanged.
+
+## 4.3.1
+
+### Patch Changes
+
+- 582b645: Fixed staging MCP smoke failures: Policy OAuth read scope, config_get_schema success wrapper, and inventory list read-back fields.
+
+## 4.3.0
+
+### Minor Changes
+
+- 66d2d0e: Grant the DSR MCP server the `RequestApproval` OAuth scope so `dsr_cancel` can find unassigned requests such as those created by `dsr_submit`. Existing OAuth users must sign in again to receive the scope. GraphQL errors that report a missing resource now return the `NOT_FOUND` error code instead of `API_ERROR`.
+
+### Patch Changes
+
+- Updated dependencies [c1511e5]
+  - @transcend-io/airgap.js-types@14.8.1
+
+## 4.2.0
+
+### Minor Changes
+
+- 252b851: Add field-level retention on inventory sub-datapoints in `inventory_update_or_create_data_point`, transcend.yml pull/push (`retention-type`, `retention-period`), and the `transcend-data-retention` skill.
+
+## 4.1.0
+
+### Minor Changes
+
+- af24ab6: Add preference upload helpers to the SDK. `uploadChunkWithSplit` uploads preference batches with retries and split fallback. `buildPendingUpdates` turns mapped CSV rows into Preference Store updates. The `PreferenceUploadProgress` type and `NONE_PREFERENCE_MAP` constant are now exported too.
+
+### Patch Changes
+
+- Updated dependencies [2a3ffe2]
+  - @transcend-io/airgap.js-types@14.8.0
+
+## 4.0.1
+
+### Patch Changes
+
+- 09e43c6: `transcend inventory push` now syncs preflight checks that reference a data silo (`data-silo-title`) after data silos. A Custom Function or database preflight check can now be pushed in the same file as the data silo it uses.
+- Updated dependencies [4191609]
+  - @transcend-io/privacy-types@7.9.0
+
+## 4.0.0
+
+### Major Changes
+
+- c9c3057: Move shared enums into privacy-types and airgap.js-types. The SDK no longer exports TemplateDeliveryType (now TemplateType), TemplateProduct, data-silo catalog statuses, or ConsentDeployModuleKey. Import those from @transcend-io/privacy-types or @transcend-io/airgap.js-types instead. Cookie triage now uses KnownDefaultPurpose from airgap.js-types.
+
+### Patch Changes
+
+- Updated dependencies [3307855]
+- Updated dependencies [c9c3057]
+  - @transcend-io/airgap.js-types@14.7.0
+  - @transcend-io/privacy-types@7.8.0
+
+## 3.8.2
+
+### Patch Changes
+
+- 792e187: Publish `TranscendMcpServer` from privacy-types so transcend-io/main can import domain MCP server IDs without the full SDK or a local oauth-types shim. SDK imports the enum from privacy-types; its public export path is unchanged.
+- Updated dependencies [792e187]
+  - @transcend-io/privacy-types@7.5.0
+
+## 3.8.1
+
+### Patch Changes
+
+- dc88f7d: The consent deploy approval summary loads deployed CDN modules in parallel instead of serially, compares locale messages by locale code (not enum name), normalizes UI v2 message shapes, and ignores `deploymentId` when diffing. Summary text is one line and lists at most five items per module.
+
+## 3.8.0
+
+### Minor Changes
+
+- aa5e8bb: Add `transcend consent rollback` to roll Consent Manager bundles back to a prior airgap.js version. The SDK adds `rollbackConsentManager` and rollback lookup helpers.
+
+### Patch Changes
+
+- 6bd42eb: Add `AirgapModuleName` and related consent manager airgap bundle module enums. These mirror the GraphQL `RollbackAirgapBundleInput` module fields shared with transcend-io/main.
+- Updated dependencies [6bd42eb]
+- Updated dependencies [6bd42eb]
+  - @transcend-io/airgap.js-types@14.5.0
+  - @transcend-io/privacy-types@7.4.1
+  - @transcend-io/internationalization@4.3.0
+
+## 3.7.1
+
+### Patch Changes
+
+- 08e77a6: Move the consent-manager transcend.yml codec into privacy-types; it imports view state, browser language, and consent expiry enums from airgap.js-types. Drop the runtime privacy-types dependency from airgap.js-types (Region.country is typed as string). SDK and airgap.js-types import paths are unchanged.
+- Updated dependencies [08e77a6]
+  - @transcend-io/privacy-types@7.4.0
+  - @transcend-io/airgap.js-types@14.4.0
+
+## 3.7.0
+
+### Minor Changes
+
+- e65594d: Add `transcend inventory check` to validate a transcend.yml offline, with opt-in consent site and tracker rules.
+
+## 3.6.0
+
+### Minor Changes
+
+- 39efde0: Add `transcend consent deploy` to deploy the Consent Manager bundle without changing the airgap.js version. Optional `--wait` polls deploy state until completion. The SDK adds `fetchConsentManagerDeployState` and `waitForConsentManagerDeploy`.
+- 3833044: Add `isJunk` to `data-flows` and `cookies` and `includeInMetadata` to `consent-sites` in transcend.yml push and pull.
+
+### Patch Changes
+
+- f132514: Push the consent manager `unknownCookiePolicy` when it is set on its own, and warn when a purpose sets `default-consent` (use `consent-manager.experiences[].optedOutPurposes` in transcend.yml instead).
+
+## 3.5.0
+
+### Minor Changes
+
+- 9b34876: Support consent manager deployment webhook URL and headers in transcend.yml inventory push and pull.
+- 63e5999: Support consent manager `reportOnly` in transcend.yml inventory push and pull.
+
 ## 3.4.0
 
 ### Minor Changes

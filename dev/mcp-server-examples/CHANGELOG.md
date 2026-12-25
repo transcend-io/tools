@@ -1,5 +1,17 @@
 # @transcend-io/mcp-server-examples
 
+## 0.0.35
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@5.0.0
+
+## 0.0.34
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
 ## 0.0.33
 
 ### Patch Changes

@@ -1,7 +1,8 @@
+import { KnownDefaultPurpose } from '@transcend-io/airgap.js-types';
+
 import {
   COOKIE_TRIAGE_DEFAULT_PURPOSE_SLUGS,
   COOKIE_TRIAGE_UNKNOWN_PURPOSE_SLUG,
-  CookieTriageDefaultPurpose,
   CookieTriagePurposeCategory,
 } from './cookieTriageConfig.js';
 
@@ -9,7 +10,6 @@ export {
   COOKIE_TRIAGE_DEFAULT_PURPOSE_SLUGS,
   COOKIE_TRIAGE_PURPOSE_ORDER,
   COOKIE_TRIAGE_UNKNOWN_PURPOSE_SLUG,
-  CookieTriageDefaultPurpose,
   CookieTriagePurposeCategory,
   isCookieTriagePurposeCategory,
 } from './cookieTriageConfig.js';
@@ -53,7 +53,7 @@ export function resolvePrimaryCookiePurpose(
     return CookieTriagePurposeCategory.Unknown;
   }
 
-  let best: { purpose: CookieTriageDefaultPurpose; index: number } | undefined;
+  let best: { purpose: KnownDefaultPurpose; index: number } | undefined;
 
   for (const slug of trackingPurposes) {
     const match = PURPOSE_RANK_LOOKUP.get(slug.toLowerCase());

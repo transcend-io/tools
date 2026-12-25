@@ -1,5 +1,90 @@
 # @transcend-io/mcp-server-custom-functions
 
+## 0.6.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/mcp-server-base@5.1.0
+  - @transcend-io/sdk@4.12.0
+
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/sdk@4.11.1
+
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [303711b]
+- Updated dependencies [c948bd7]
+  - @transcend-io/privacy-types@7.10.0
+  - @transcend-io/mcp-server-base@5.0.0
+
+## 0.5.2
+
+### Patch Changes
+
+- @transcend-io/mcp-server-base@4.0.0
+
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [c9c3057]
+  - @transcend-io/sdk@4.0.0
+  - @transcend-io/privacy-types@7.8.0
+  - @transcend-io/mcp-server-base@3.9.1
+
+## 0.5.0
+
+### Minor Changes
+
+- 11136a9: When you run an MCP server with public HTTP mode (`--public-url` or `TRANSCEND_MCP_PUBLIC_URL`), the CLI now enforces multi-tenant Sombra only. Self-hosted Sombra organizations are refused so the hosted endpoint does not read data behind a customer-managed Sombra.
+
+### Patch Changes
+
+- 2eb3a57: Public hosted mode of the MCP HTTP transport (`TRANSCEND_MCP_PUBLIC_URL`) now accepts verified OAuth access tokens only. The server checks each `Authorization: Bearer` token with the authorization server (OAuth 2.0 Token Introspection) and requires the token to be active, unexpired, and issued for this server. API keys and session cookies are not accepted in this mode.
+  - Set `TRANSCEND_MCP_INTROSPECTION_CLIENT_ID` and `TRANSCEND_MCP_INTROSPECTION_CLIENT_SECRET` when you set a public URL. The server does not start without them.
+  - A missing or invalid token gets `401` with a `WWW-Authenticate` challenge. If the authorization server cannot be reached, the request gets `503`.
+  - Sombra-backed tools run only for organizations on the multi-tenant Sombra. Organizations that self-host Sombra get an error that points them to the locally installed server (`npx @transcend-io/mcp`).
+
+  Nothing changes when no public URL is set.
+
+- Updated dependencies [ba3f495]
+- Updated dependencies [793e0b7]
+- Updated dependencies [2eb3a57]
+- Updated dependencies [564d964]
+- Updated dependencies [a4c1caa]
+- Updated dependencies [2093f0e]
+  - @transcend-io/mcp-server-base@3.6.0
+
+## 0.4.0
+
+### Minor Changes
+
+- 94c3666: Add the MCP `openWorldHint` tool annotation. `defineTool` defaults it to `false`, and every tool now sets it explicitly (`true` for tools that email data subjects or assignees, trigger downstream integrations, run user code, or read external documentation).
+
+### Patch Changes
+
+- Updated dependencies [adf2a3e]
+- Updated dependencies [281045c]
+- Updated dependencies [d9e212f]
+- Updated dependencies [94c3666]
+- Updated dependencies [792e187]
+  - @transcend-io/mcp-server-base@3.4.0
+  - @transcend-io/privacy-types@7.5.0
+  - @transcend-io/sdk@3.8.2
+
 ## 0.3.6
 
 ### Patch Changes

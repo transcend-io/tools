@@ -1,4 +1,5 @@
 import { buildCommand, numberParser } from '@stricli/core';
+import { TranscendPullResource } from '@transcend-io/sdk';
 
 import {
   createAuthParameter,
@@ -76,11 +77,26 @@ export const pushCommand = buildCommand({
           'Push straight away without comparing with your organization first. This is how push worked before previews.',
         default: false,
       },
+      expectBundleId: {
+        kind: 'parsed',
+        parse: String,
+        brief:
+          'Stop before anything is previewed or pushed unless the consent manager bundle id of the organization matches this id. Protects CI from using the API key of the wrong organization. Cannot be used with a list of API keys.',
+        optional: true,
+      },
+      resources: {
+        kind: 'enum',
+        values: Object.values(TranscendPullResource),
+        brief:
+          'Push only these top-level sections of the YAML file, using the same names as `inventory pull --resources`. Every other section is ignored by the preview and the push.',
+        variadic: ',',
+        optional: true,
+      },
     },
   },
   docs: {
     brief: 'Push metadata from transcend.yml to Transcend',
     fullDescription:
-      'Given a transcend.yml file, sync the contents up to your Transcend instance. Before anything is written, the command compares your file with your organization, shows what will be created, updated, or deleted, and asks you to confirm. Pass --yes to confirm automatically (for example in CI), --dryRun to only look, or --skipPreview to push without a preview.',
+      'Given a transcend.yml file, sync the contents up to your Transcend instance. Before anything is written, the command compares your file with your organization, shows what will be created, updated, or deleted, and asks you to confirm. Pass --yes to confirm automatically (for example in CI), --dryRun to only look, or --skipPreview to push without a preview. Use --resources to push only some sections of the file, and --expectBundleId to stop when the API key belongs to the wrong organization.',
   },
 });

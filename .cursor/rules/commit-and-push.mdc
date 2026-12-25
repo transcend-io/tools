@@ -24,10 +24,12 @@ tools-rm dist node_modules
 
 ## Inside `.worktrees/` Directories
 
-Use `worktree-git` and `worktree-rm` instead — `tools-git` will NOT work in worktrees (repo name check fails).
+Use `worktree-git` and `worktree-rm` instead. They are stricter than `tools-git` and `tools-rm` because they cannot touch the main workspace.
 
-- `worktree-git` — safe git that only runs inside `.worktrees/` directories
-- `worktree-rm` — safe rm that only operates on `.worktrees/` paths
+- `worktree-git` — safe git that only runs inside the repo's `.worktrees/` directory
+- `worktree-rm` — safe rm that only operates on paths inside `.worktrees/`
+
+All four helpers identify the tools repo by its git remotes, not by its folder name, so any clone location works. A fork needs a remote (such as `upstream`) that points at `transcend-io/tools`.
 
 Examples:
 ```
@@ -43,6 +45,8 @@ See `/background-task` skill for the full worktree workflow.
 ## Pre-commit hooks
 
 This repo uses husky pre-commit and pre-push hooks that run formatting, linting, typechecking, and tests via turbo. **Always let hooks run** — do not use `--no-verify` unless explicitly asked.
+
+The hooks pass `--affected --concurrency="${TURBO_CONCURRENCY:-4}"` to turbo, so they check only the packages the branch changed against `origin/main`, plus their dependents. Set `TURBO_CONCURRENCY=1` when laptop load makes parallel Vitest runs flaky.
 
 ## Cursor sandbox permissions
 
@@ -63,7 +67,7 @@ tools-git add -A && tools-git commit -m "message"
 
 ## Before pushing
 
-The pre-push hook runs full typechecking and tests. This takes ~10s. Let it run — if it fails, fix the issue before pushing.
+The pre-push hook runs the tests for the packages the branch changed, plus their dependents. Let it run. If it fails, fix the issue before pushing.
 
 ## Build order
 

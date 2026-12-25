@@ -10,6 +10,7 @@ export const WriteEmailTemplatesSchema = z.object({
   templates: ymlItemsSchema(
     'Email templates in the transcend.yml `templates` format, e.g. [{ "title": "Request received" }]. ' +
       'Use config_get_schema for the full format.',
+    { codec: TemplateInput },
   ),
 });
 export type WriteEmailTemplatesInput = z.infer<typeof WriteEmailTemplatesSchema>;
@@ -23,7 +24,12 @@ export function createWorkflowsWriteEmailTemplatesTool(clients: ToolClients) {
       'Returns success and per-template errors.',
     category: 'Workflows',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteEmailTemplatesSchema,
     handler: async ({ templates }) => {
       const items = decodeYmlItems<TemplateInput>(TemplateInput, templates, 'templates', {

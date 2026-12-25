@@ -1,0 +1,17 @@
+{
+  "$schema": "https://www.designtokens.org/schemas/2025.10/format.json",
+  "spacing": {
+    "$description": "Figma Foundation spacing/N as letter names (xs = spacing/1 ... 6xl = spacing/16).",
+    "$type": "dimension",
+    "xs": { "$value": { "value": 4, "unit": "px" } },
+    "sm": { "$value": { "value": 8, "unit": "px" } },
+    "md": { "$value": { "value": 12, "unit": "px" } },
+    "lg": { "$value": { "value": 16, "unit": "px" } },
+    "xl": { "$value": { "value": 20, "unit": "px" } },
+    "2xl": { "$value": { "value": 24, "unit": "px" } },
+    "3xl": { "$value": { "value": 32, "unit": "px" } },
+    "4xl": { "$value": { "value": 40, "unit": "px" } },
+    "5xl": { "$value": { "value": 48, "unit": "px" } },
+    "6xl": { "$value": { "value": 64, "unit": "px" } }
+  }
+}

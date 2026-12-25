@@ -10,6 +10,7 @@ export const WriteBusinessEntitiesSchema = z.object({
   businessEntities: ymlItemsSchema(
     'Business entities to create or update, matched by `title`. Other fields: description, ' +
       'address, headquarterCountry, dataProtectionOfficerName, owners, teams.',
+    { codec: BusinessEntityInput },
   ),
 });
 export type WriteBusinessEntitiesInput = z.infer<typeof WriteBusinessEntitiesSchema>;
@@ -23,7 +24,12 @@ export function createInventoryWriteBusinessEntitiesTool(clients: ToolClients) {
       'per-item errors. Use inventory_list_business_entities to read them.',
     category: 'Data Inventory',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteBusinessEntitiesSchema,
     handler: async ({ businessEntities }) => {
       const decoded = decodeYmlItems<BusinessEntity>(

@@ -13,7 +13,7 @@ export const writeActionItemCollectionsSchema = z.object({
   actionItemCollections: ymlItemsSchema(
     'Action item collections in transcend.yml `action-item-collections` shape. Each needs ' +
       '`title` and `productLine`. Matched by title. See config_get_schema.',
-    50,
+    { codec: ActionItemCollectionInput, max: 50 },
   ),
 });
 export type WriteActionItemCollectionsInput = z.infer<typeof writeActionItemCollectionsSchema>;
@@ -25,7 +25,12 @@ export function createAdminWriteActionItemCollectionsTool(clients: ToolClients) 
       'Create or update `action-item-collections` rows in transcend.yml shape, matched by title.',
     category: 'Admin',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: writeActionItemCollectionsSchema,
     handler: async ({ actionItemCollections }) => {
       const decoded = decodeYmlItems<ActionItemCollectionSettings>(

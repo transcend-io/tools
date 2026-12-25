@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import {
   buildTranscendGraphQLClient,
+  fetchConsentManagerId,
   mergeTranscendInputs,
   parseTranscendYaml,
   planHasChanges,
@@ -10,6 +11,7 @@ import {
   syncConfigurationToTranscend,
   TranscendInput,
   type PushPlan,
+  type TranscendPullResource,
 } from '@transcend-io/sdk';
 import { mapSeries } from '@transcend-io/utils';
 import cliProgress from 'cli-progress';
@@ -24,6 +26,7 @@ import {
   isInteractivePromptInvocation,
   ScaffoldPrompts,
 } from '../../../lib/scaffolding/prompts.js';
+import { filterToResources } from './helpers.js';
 
 /**
  * Sync configuration to Transcend
@@ -113,6 +116,43 @@ async function previewConfiguration({
   return previewPush(client, contents, { pageSize, deleteExtraAttributeValues });
 }
 
+/**
+ * Stop unless the organization behind the API key has the expected consent manager bundle id.
+ * This protects CI from pushing a file with the API key of the wrong organization.
+ *
+ * @param options - Options
+ * @throws When the id differs, or the organization has no consent manager
+ */
+async function assertExpectedBundleId({
+  transcendUrl,
+  auth,
+  expectBundleId,
+}: {
+  /** Transcend URL */
+  transcendUrl: string;
+  /** API key */
+  auth: string;
+  /** The bundle id the organization must have */
+  expectBundleId: string;
+}): Promise<void> {
+  const client = buildTranscendGraphQLClient(transcendUrl, auth);
+  let actual: string;
+  try {
+    actual = await fetchConsentManagerId(client);
+  } catch (err) {
+    throw new Error(
+      `Could not read the consent manager bundle id for this API key, so --expectBundleId=${expectBundleId} cannot be checked. ` +
+        `The organization may have no consent manager. Nothing was pushed. Details: ${err.message}`,
+    );
+  }
+  if (actual !== expectBundleId) {
+    throw new Error(
+      `The consent manager bundle id of this organization is ${actual}, but --expectBundleId expects ${expectBundleId}. ` +
+        'The API key may belong to a different organization. Nothing was pushed.',
+    );
+  }
+}
+
 /** One organization a push applies to */
 interface PushTarget {
   /** Log prefix. Empty when pushing to a single organization. */
@@ -140,6 +180,8 @@ export interface PushCommandFlags {
   json: boolean;
   yes: boolean;
   skipPreview: boolean;
+  expectBundleId?: string;
+  resources?: TranscendPullResource[];
 }
 
 export async function push(
@@ -157,6 +199,8 @@ export async function push(
     json,
     yes,
     skipPreview,
+    expectBundleId,
+    resources,
   }: PushCommandFlags,
 ): Promise<void> {
   doneInputValidation(this.process);
@@ -170,6 +214,15 @@ export async function push(
 
   // Parse authentication as API key or path to list of API keys
   const apiKeyOrList = await validateTranscendAuth(auth, this);
+
+  if (expectBundleId !== undefined && typeof apiKeyOrList !== 'string') {
+    throw new Error(
+      '--expectBundleId cannot be used with a list of API keys, because one bundle id cannot match many organizations. Push to one organization at a time.',
+    );
+  }
+  if (resources && resources.length === 0) {
+    throw new Error('--resources needs at least one resource name.');
+  }
 
   const vars = parseVariablesFromString(variables);
 
@@ -272,6 +325,27 @@ export async function push(
         auth: apiKey.apiKey,
         contents: useContents,
       });
+    });
+  }
+
+  // Push only the named sections, so the preview and the push agree
+  if (resources) {
+    targets.forEach((target) => {
+      try {
+        // eslint-disable-next-line no-param-reassign
+        target.contents = filterToResources(target.contents, resources);
+      } catch (err) {
+        throw new Error(`${target.prefix}${err.message}`);
+      }
+    });
+  }
+
+  // Check the organization before anything is previewed or applied
+  if (expectBundleId !== undefined) {
+    await assertExpectedBundleId({
+      transcendUrl,
+      auth: targets[0].auth,
+      expectBundleId,
     });
   }
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -14,6 +14,7 @@ import {
   DEFAULT_TRANSCEND_PULL_RESOURCES,
   pullTranscendConfiguration,
   serializeTranscendYaml,
+  TranscendPullResource,
   TR_PULL_RESOURCE_SCOPE_MAP,
 } from '@transcend-io/sdk';
 
@@ -23,6 +24,7 @@ import {
   parseConfigResourceAllowlistFromEnv,
   resolvePullResourcesFromInput,
 } from '../helpers/configResourceAllowlist.js';
+import { renderMergedConfigPull } from '../helpers/mergePulledConfig.js';
 import { countConfigSections, scopesForResources } from '../helpers/sections.js';
 import { parseTrackerStatuses } from '../helpers/trackerStatuses.js';
 
@@ -72,6 +74,14 @@ export const ConfigPullSchema = z.object({
     .boolean()
     .optional()
     .describe('Replace the file if it exists. Defaults to false, which fails instead.'),
+  merge: z
+    .boolean()
+    .optional()
+    .describe(
+      'Merge the pull into the existing file instead of replacing it. Keeps sections that were ' +
+        'not pulled and rows that only exist in the file (returned in unmatchedRows). Never ' +
+        'overwrites file owners, teams, attributes, or description. Defaults to false.',
+    ),
 });
 
 export type ConfigPullInput = z.infer<typeof ConfigPullSchema>;
@@ -82,11 +92,17 @@ export function createConfigPullTool(clients: ToolClients) {
     description:
       'Pull organization configuration from Transcend into a transcend.yml file on disk. ' +
       'Same output as `transcend inventory pull`. Returns per-section counts, never the file ' +
-      'contents. Read the file to see it. Use config_get_schema to learn the file format.',
+      'contents. Read the file to see it. Use config_get_schema to learn the file format. ' +
+      'Set merge to merge into an existing file.',
     category: 'Config',
     readOnly: false,
     requireLocalFilesystem: true,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: ConfigPullSchema,
     handler: async ({
       filePath,
@@ -99,12 +115,13 @@ export function createConfigPullTool(clients: ToolClients) {
       includeGuessedCategories,
       pageSize = 50,
       overwrite = false,
+      merge = false,
     }) => {
       const target = assertConfigFilePath(filePath);
-      if (existsSync(target) && !overwrite) {
+      if (existsSync(target) && !overwrite && !merge) {
         throw new ToolError(
           McpToolErrorCode.ValidationError,
-          `${target} already exists. Pass overwrite: true to replace it.`,
+          `${target} already exists. Pass overwrite: true to replace it, or merge: true to merge into it.`,
           false,
         );
       }
@@ -134,14 +151,28 @@ export function createConfigPullTool(clients: ToolClients) {
         },
       );
 
+      const mergeResult =
+        merge && existsSync(target)
+          ? renderMergedConfigPull({
+              filePath: target,
+              existingContents: readFileSync(target, 'utf-8'),
+              pulled: configuration,
+              pullConsentSites: resourcesToPull.includes(TranscendPullResource.ConsentSites),
+            })
+          : undefined;
+
       mkdirSync(path.dirname(target), { recursive: true });
-      writeFileSync(target, serializeTranscendYaml(configuration));
+      writeFileSync(target, mergeResult?.contents ?? serializeTranscendYaml(configuration));
 
       return {
         filePath: target,
         resources: resourcesToPull,
         sections: countConfigSections(configuration),
         requiredScopes,
+        ...(mergeResult && {
+          merged: { added: mergeResult.added, updated: mergeResult.updated },
+          unmatchedRows: mergeResult.unmatchedRows,
+        }),
         ...(logs.some((log) => log.level !== 'info') && { logs }),
       };
     },

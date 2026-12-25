@@ -3,7 +3,7 @@ import { apply } from '@transcend-io/type-utils';
 import { splitCsvToList } from '@transcend-io/utils';
 
 import { PurposeRowMapping } from './codecs.js';
-import type { PreferenceTopic } from './fetchAllPreferenceTopics.js';
+import type { PreferenceTopic } from './types.js';
 
 /**
  * Parse an arbitrary object to the Transcend PUT /v1/preference update shape

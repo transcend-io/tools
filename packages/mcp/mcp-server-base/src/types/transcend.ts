@@ -8,6 +8,7 @@ import {
   ConsentTrackerStatus,
   DataFlowScope,
   type RequestStatus,
+  type RetentionType,
 } from '@transcend-io/privacy-types';
 
 // Common Types
@@ -729,6 +730,8 @@ export interface DataSubject {
   title?: string;
   /** Whether the subject type is active */
   active?: boolean;
+  /** Display description from transcend.yml `description` */
+  description?: string;
 }
 
 export interface DataSiloDetails extends DataSilo {
@@ -884,6 +887,10 @@ export interface SubDataPoint {
   purposes?: DataPurpose[];
   /** Whether the field is visible in access requests */
   accessRequestVisibilityEnabled?: boolean;
+  /** Retention schedule type for this field */
+  retentionType?: RetentionType;
+  /** Retention period in days when retention type is a stated period */
+  retentionPeriod?: number;
 }
 
 export interface DataCategory {
@@ -958,6 +965,8 @@ export interface Identifier {
   isVerifiedAtIngest?: boolean;
   selectOptions?: string[];
   prompt?: string;
+  /** Human-readable description shown in the privacy center */
+  displayDescription?: string;
 }
 
 export interface DataPointSubDataPointInput {
@@ -979,6 +988,10 @@ export interface DataPointSubDataPointInput {
     /** Subcategory name */
     name: string;
   }[];
+  /** Retention schedule type */
+  retentionType?: RetentionType;
+  /** Retention period in days for stated period types */
+  retentionPeriod?: number;
 }
 
 export interface DataPointUpdateOrCreateInput {

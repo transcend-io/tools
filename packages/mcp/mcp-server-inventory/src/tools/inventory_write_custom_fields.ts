@@ -10,6 +10,7 @@ export const WriteCustomFieldsSchema = z.object({
   attributes: ymlItemsSchema(
     'Custom fields (attribute keys) to create or update, matched by `name`. Required: name, ' +
       'type. Other fields: description, resources, values.',
+    { codec: AttributeInput },
   ),
 });
 export type WriteCustomFieldsInput = z.infer<typeof WriteCustomFieldsSchema>;
@@ -23,7 +24,12 @@ export function createInventoryWriteCustomFieldsTool(clients: ToolClients) {
       'not listed are kept. Returns success, count, and per-item errors.',
     category: 'Data Inventory',
     readOnly: false,
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     zodSchema: WriteCustomFieldsSchema,
     handler: async ({ attributes }) => {
       const decoded = decodeYmlItems<Attribute>(AttributeInput, attributes, 'attributes', {
