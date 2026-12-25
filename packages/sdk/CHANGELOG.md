@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.13.0
+
+### Minor Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+
 ## 4.12.0
 
 ### Minor Changes
