@@ -1,4 +1,5 @@
 ---
+'@transcend-io/mcp': patch
 '@transcend-io/mcp-server-base': minor
 '@transcend-io/mcp-server-config': minor
 '@transcend-io/mcp-server-consent': minor
