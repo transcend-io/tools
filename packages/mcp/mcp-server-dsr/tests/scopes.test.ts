@@ -9,5 +9,6 @@ describe('DSR_OAUTH_SCOPES', () => {
     expect(DSR_OAUTH_SCOPES.length).toBeGreaterThan(0);
     expect(DSR_OAUTH_SCOPES).toContain(ScopeName.ViewRequests);
     expect(DSR_OAUTH_SCOPES).toContain(ScopeName.ViewWorkflows);
+    expect(DSR_OAUTH_SCOPES).toContain(ScopeName.ViewAuditEvents);
   });
 });

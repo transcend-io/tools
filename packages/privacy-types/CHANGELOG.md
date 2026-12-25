@@ -1,5 +1,29 @@
 # @transcend-io/privacy-types
 
+## 8.0.2
+
+### Patch Changes
+
+- 3ea70f5: Clarify that `AuditTrailProductScopeId` values are dashboard and MCP audit tool product values. The GraphQL `productScopes` filter has not landed on staging yet, so there is no matching GraphQL enum in the committed schema. No runtime change.
+
+## 8.0.1
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+
+## 8.0.0
+
+### Major Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+
+## 7.13.0
+
+### Minor Changes
+
+- f82199c: Add the audit event code and audit trail product scope enums to `@transcend-io/privacy-types`, so MCP tools and other consumers share one source for them.
+
 ## 7.12.0
 
 ### Minor Changes
