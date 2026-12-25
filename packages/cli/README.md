@@ -33,6 +33,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend consent build-xdi-sync-endpoint`](#transcend-consent-build-xdi-sync-endpoint)
   - [`transcend consent configure-preference-upload`](#transcend-consent-configure-preference-upload)
   - [`transcend consent deploy`](#transcend-consent-deploy)
+  - [`transcend consent init`](#transcend-consent-init)
   - [`transcend consent generate-access-tokens`](#transcend-consent-generate-access-tokens)
   - [`transcend consent pull-consent-metrics`](#transcend-consent-pull-consent-metrics)
   - [`transcend consent pull-consent-preferences`](#transcend-consent-pull-consent-preferences)
@@ -1888,6 +1889,60 @@ transcend admin generate-api-keys \
   --file=./transcend-api-keys.json
 transcend consent deploy --auth=./transcend-api-keys.json
 ```
+
+### `transcend consent init`
+
+```txt
+USAGE
+  transcend consent init (--auth value) [--file value] [--transcendUrl value] [--trackerStatuses LIVE|NEEDS_REVIEW] [--pageSize value] [--debug] [--force]
+  transcend consent init --help
+
+Pulls consent-manager, consent-sites, data-flows, cookies, and purposes from your Transcend organization and writes them to a transcend.yml file.
+
+Use this to start managing Consent Manager configuration in git without hand-writing YAML sections.
+
+The API key needs read scopes for each pulled resource (see the inventory pull documentation).
+
+FLAGS
+      --auth              The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. The scopes required will vary depending on the operation performed. If in doubt, the Full Admin scope will always work.
+     [--file]             Path for the generated transcend.yml                                                                                                                                                                                                                        [default = ./transcend.yml]
+     [--transcendUrl]     URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                          [default = https://api.transcend.io]
+     [--trackerStatuses]  Cookie tracker statuses to include when pulling cookies. Defaults to all statuses.                                                                                                                                                                          [LIVE|NEEDS_REVIEW, separator = ,]
+     [--pageSize]         Page size when paginating the Transcend API                                                                                                                                                                                                                 [default = 50]
+     [--debug]            Include debug logs while pulling configuration                                                                                                                                                                                                              [default = false]
+     [--force]            Overwrite an existing file at --file                                                                                                                                                                                                                        [default = false]
+  -h  --help              Print help information and exit
+```
+
+#### Examples
+
+**Scaffold ./transcend.yml for the organization tied to the API key**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY"
+```
+
+**Write to a custom path**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY" --file=./config/transcend.yml
+```
+
+**Replace an existing transcend.yml**
+
+```sh
+transcend consent init --auth="$TRANSCEND_API_KEY" --force
+```
+
+#### Scopes
+
+| Resource         | Key in `transcend.yml` | Description                                                                            | Scopes                                               | Link                                                                                                                             |
+| ---------------- | ---------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `dataFlows`      | `data-flows`           | Consent Manager Data Flow definitions.                                                 | View Data Flows                                      | [Consent Management -> Data Flows](https://app.transcend.io/consent-manager/data-flows/approved)                                 |
+| `cookies`        | `cookies`              | Consent Manager Cookie definitions.                                                    | View Data Flows                                      | [Consent Management -> Cookies](https://app.transcend.io/consent-manager/cookies/approved)                                       |
+| `consentSites`   | `consent-sites`        | Consent Manager Site definitions (hosts that Airgap discovers), with owners and teams. | View Consent Manager                                 | [Consent Management -> Domains](https://app.transcend.io/consent-manager/domains)                                                |
+| `consentManager` | `consent-manager`      | Consent Manager general settings, including domain list.                               | View Consent Manager                                 | [Consent Management -> Developer Settings](https://app.transcend.io/consent-manager/developer-settings)                          |
+| `purposes`       | `purposes`             | Consent purposes and related preference management topics.                             | View Consent Manager, View Preference Store Settings | [Consent Management -> Regional Experiences -> Purposes](https://app.transcend.io/consent-manager/regional-experiences/purposes) |
 
 ### `transcend consent generate-access-tokens`
 
