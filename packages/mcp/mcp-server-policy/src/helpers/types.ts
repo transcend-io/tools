@@ -20,8 +20,10 @@ export interface PolicyBundle {
 export interface PolicyBundleVersion {
   /** Version UUID */
   id: string;
-  /** Caller-supplied version label */
+  /** Version label: caller-supplied, or `v{versionNumber}` when omitted */
   version: string;
+  /** Server-assigned per-bundle version number in upload order */
+  versionNumber: number;
   /** SHA-256 hex digest of compiled bundle bytes */
   sha256: string;
   /** Size of compiled bundle in bytes */
@@ -120,8 +122,10 @@ export interface DeactivatePolicyBundleResponse {
 export interface GetPolicyBundleVersionResponse {
   /** Version UUID */
   versionId: string;
-  /** Caller-supplied version label */
+  /** Version label: caller-supplied, or `v{versionNumber}` when omitted */
   version: string;
+  /** Server-assigned per-bundle version number in upload order */
+  versionNumber: number;
   /** Parent bundle name */
   bundleName: string;
   /** When the version was uploaded */

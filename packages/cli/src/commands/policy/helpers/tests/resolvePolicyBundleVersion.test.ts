@@ -5,7 +5,8 @@ import { resolvePolicyBundleVersion } from '../resolvePolicyBundleVersion.js';
 
 const olderVersion: PolicyBundleVersion = {
   id: 'older-id',
-  version: 'v1',
+  version: '2026-06-24-00-00-00',
+  versionNumber: 1,
   sha256: 'abc',
   sizeBytes: 100,
   description: null,
@@ -18,7 +19,8 @@ const olderVersion: PolicyBundleVersion = {
 
 const newerVersion: PolicyBundleVersion = {
   id: 'newer-id',
-  version: 'v2',
+  version: 'release-2',
+  versionNumber: 2,
   sha256: 'def',
   sizeBytes: 100,
   description: null,
@@ -32,10 +34,14 @@ const newerVersion: PolicyBundleVersion = {
 function buildListClient(nodes: PolicyBundleVersion[]) {
   const get = vi.fn(
     (_url: string, options?: { searchParams?: Record<string, string | number> }) => {
+      const versionFilter = options?.searchParams?.['filter[version]'];
+      const versionNumberFilter = options?.searchParams?.['filter[versionNumber]'];
       const filteredNodes =
-        options?.searchParams?.['filter[version]'] !== undefined
-          ? nodes.filter((entry) => entry.version === options.searchParams?.['filter[version]'])
-          : nodes;
+        versionNumberFilter !== undefined
+          ? nodes.filter((entry) => entry.versionNumber === versionNumberFilter)
+          : versionFilter !== undefined
+            ? nodes.filter((entry) => entry.version === versionFilter)
+            : nodes;
 
       return {
         json: vi.fn().mockResolvedValue({
@@ -64,14 +70,25 @@ describe('resolvePolicyBundleVersion', () => {
     });
   });
 
-  it('returns the matching version label via the version filter', async () => {
+  it('resolves a vN lookup via the versionNumber filter', async () => {
     const client = buildListClient([olderVersion, newerVersion]);
 
     await expect(
       resolvePolicyBundleVersion(client as never, 'bundle-id', { version: 'v1' }),
     ).resolves.toEqual(olderVersion);
     expect(client.get).toHaveBeenCalledWith('v1/policy-engine/policy-bundles/bundle-id/versions', {
-      searchParams: { limit: 1, 'filter[version]': 'v1' },
+      searchParams: { limit: 1, 'filter[versionNumber]': 1 },
+    });
+  });
+
+  it('resolves a custom label via the version filter', async () => {
+    const client = buildListClient([olderVersion, newerVersion]);
+
+    await expect(
+      resolvePolicyBundleVersion(client as never, 'bundle-id', { version: 'release-2' }),
+    ).resolves.toEqual(newerVersion);
+    expect(client.get).toHaveBeenCalledWith('v1/policy-engine/policy-bundles/bundle-id/versions', {
+      searchParams: { limit: 1, 'filter[version]': 'release-2' },
     });
   });
 
@@ -79,6 +96,7 @@ describe('resolvePolicyBundleVersion', () => {
     const versionDetail = {
       versionId: 'version-id',
       version: 'v1',
+      versionNumber: 1,
       bundleName: 'main',
       uploadedAt: '2026-06-24T00:00:00.000Z',
       activatedAt: null,

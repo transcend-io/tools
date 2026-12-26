@@ -34,6 +34,13 @@ Before publishing:
 The publish path validates strict Rego compatibility and bundle compilation
 before creating the upload tarball.
 
+The `--version` flag is optional. When omitted, the server assigns the next
+version number for the bundle (`v1`, `v2`, ...) and stores it as the label.
+Pass `--version` only to attach a custom label such as a commit SHA; labels
+in the `v` followed by digits shape are reserved and rejected. On
+`activate` and `download`, `--version=v3` resolves by server-assigned
+number, even for versions uploaded with a custom label.
+
 ## Bundle names: local folder vs remote name
 
 Upload uses one create/version path for every bundle. Keep these distinct:
