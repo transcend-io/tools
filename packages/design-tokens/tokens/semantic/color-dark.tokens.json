@@ -120,6 +120,14 @@
         "$value": "{palette.indigo.800}"
       }
     },
+    "diff": {
+      "added": {
+        "$value": "{palette.green.900}"
+      },
+      "removed": {
+        "$value": "{palette.red.900}"
+      }
+    },
     "disabled": {
       "$value": "{palette.gray.950}"
     },
