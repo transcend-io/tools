@@ -62,6 +62,25 @@ describe('Custom Function authoring contract', () => {
     >();
   });
 
+  it('exposes the transcend client factory and report helpers', () => {
+    // Why: customers compose report functions from sdk.transcend.
+    // Given: the Custom Function sdk contract.
+    // When: the transcend client signatures are inspected.
+    // Then: files and theme resolve to the published types.
+    expectTypeOf<
+      ReturnType<CustomFunction.SDK['transcend']>
+    >().toEqualTypeOf<CustomFunction.TranscendClient>();
+    expectTypeOf<ReturnType<CustomFunction.TranscendClient['listRequestFiles']>>().toEqualTypeOf<
+      Promise<CustomFunction.RequestFile[]>
+    >();
+    expectTypeOf<
+      ReturnType<CustomFunction.TranscendClient['getPrivacyCenterTheme']>
+    >().toEqualTypeOf<Promise<CustomFunction.PrivacyCenterTheme>>();
+    expectTypeOf<CustomFunction.PrivacyCenterTheme['colorMode']>().toEqualTypeOf<
+      'light' | 'dark'
+    >();
+  });
+
   it('makes Transcend-provided identifiers optional in test payloads', () => {
     // Why: local test payloads may omit values added during execution.
     // Given: datapoint and General test payload contracts.
