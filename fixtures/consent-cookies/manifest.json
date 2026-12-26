@@ -1,0 +1,88 @@
+{
+  "fixtures": [
+    {
+      "id": "confirmed-raw",
+      "encoding": "raw",
+      "file": "confirmed-raw.value.txt",
+      "expected": {
+        "purposes": {
+          "Essential": true,
+          "Analytics": true,
+          "Advertising": false,
+          "Functional": true,
+          "SaleOfInfo": false
+        },
+        "confirmed": true,
+        "prompted": true,
+        "timestamp": "2026-12-17T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "confirmed-urlencoded",
+      "encoding": "urlencoded",
+      "file": "confirmed-urlencoded.value.txt",
+      "expected": {
+        "purposes": {
+          "Essential": true,
+          "Analytics": true,
+          "Advertising": false,
+          "Functional": true,
+          "SaleOfInfo": false
+        },
+        "confirmed": true,
+        "prompted": true,
+        "timestamp": "2026-12-17T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "confirmed-base64",
+      "encoding": "base64",
+      "file": "confirmed-base64.value.txt",
+      "expected": {
+        "purposes": {
+          "Essential": true,
+          "Analytics": true,
+          "Advertising": false,
+          "Functional": true,
+          "SaleOfInfo": false
+        },
+        "confirmed": true,
+        "prompted": true,
+        "timestamp": "2026-12-17T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "unconfirmed-raw",
+      "encoding": "raw",
+      "file": "unconfirmed-raw.value.txt",
+      "expected": {
+        "purposes": {
+          "Essential": true,
+          "Analytics": false,
+          "Advertising": false,
+          "Functional": false,
+          "SaleOfInfo": false
+        },
+        "confirmed": false,
+        "prompted": false,
+        "timestamp": "2026-12-17T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "garbage",
+      "encoding": "invalid",
+      "file": "garbage.value.txt",
+      "expected": null
+    },
+    {
+      "id": "empty",
+      "encoding": "invalid",
+      "file": "empty.value.txt",
+      "expected": null
+    }
+  ],
+  "cookieNames": {
+    "default": "tcm",
+    "partitioned": "tcm-demo"
+  }
+}
