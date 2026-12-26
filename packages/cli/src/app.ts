@@ -5,6 +5,7 @@ import { adminRoutes } from './commands/admin/routes.js';
 import { auditorRoutes } from './commands/auditor/routes.js';
 import { consentRoutes } from './commands/consent/routes.js';
 import { customFunctionsRoutes } from './commands/custom-functions/routes.js';
+import { dropRoutes } from './commands/drop/routes.js';
 import { inventoryRoutes } from './commands/inventory/routes.js';
 import { migrationRoutes } from './commands/migration/routes.js';
 import { formatCliException } from './commands/policy/helpers/policyEngineCliError.js';
@@ -15,6 +16,7 @@ import { description, name, version } from './constants.js';
 const routes = buildRouteMap({
   routes: {
     request: requestRoutes,
+    drop: dropRoutes,
     consent: consentRoutes,
     'custom-functions': customFunctionsRoutes,
     auditor: auditorRoutes,
