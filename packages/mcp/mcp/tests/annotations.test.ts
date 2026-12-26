@@ -89,6 +89,7 @@ describe('MCP Tool Annotations', () => {
         'assessments_prefill',
         'assessments_update_assignees',
         'custom_functions_test_run',
+        'docs_faq_search',
         'docs_fetch',
         'docs_integration_lookup',
         'docs_list',
