@@ -396,6 +396,25 @@ describe('Consent Tools', () => {
       expect(variables.filterBy.trackingTypes).toEqual(['Advertising', 'Analytics']);
     });
 
+    it('forwards consentSiteHosts into filterBy', async () => {
+      const variables = await runDataFlows({
+        status: 'NEEDS_REVIEW',
+        consentSiteHosts: ['app.example.com', 'localhost:5173'],
+      });
+      expect(variables.filterBy.consentSiteHosts).toEqual(['app.example.com', 'localhost:5173']);
+    });
+
+    it('omits consentSiteHosts from filterBy by default', async () => {
+      const variables = await runDataFlows({ status: 'NEEDS_REVIEW' });
+      expect(variables.filterBy).not.toHaveProperty('consentSiteHosts');
+    });
+
+    it('zodSchema rejects empty consentSiteHosts', () => {
+      const tool = getTools().find((t) => t.name === 'consent_list_data_flows')!;
+      const result = tool.zodSchema.safeParse({ status: 'LIVE', consentSiteHosts: [] });
+      expect(result.success).toBe(false);
+    });
+
     it('zodSchema rejects empty trackingTypes', () => {
       const tool = getTools().find((t) => t.name === 'consent_list_data_flows')!;
       const result = tool.zodSchema.safeParse({ status: 'LIVE', trackingTypes: [] });
@@ -706,6 +725,43 @@ describe('Consent Tools', () => {
       );
       const variables = mockGraphql.makeRequest.mock.calls[1][1];
       expect(variables.filterBy.trackingPurposes).toEqual(['Advertising', 'Analytics']);
+    });
+
+    it('forwards consentSiteHosts into filterBy', async () => {
+      mockGraphql.makeRequest.mockResolvedValueOnce({
+        consentManager: { consentManager: { id: 'bundle-1' } },
+      });
+      mockGraphql.makeRequest.mockResolvedValueOnce({
+        cookies: { nodes: [], totalCount: 0 },
+      });
+      const tool = getTools().find((t) => t.name === 'consent_list_cookies')!;
+      await tool.handler(
+        tool.zodSchema.parse({
+          status: 'NEEDS_REVIEW',
+          consentSiteHosts: ['app.example.com', 'localhost:5173'],
+        }),
+      );
+      const variables = mockGraphql.makeRequest.mock.calls[1][1];
+      expect(variables.filterBy.consentSiteHosts).toEqual(['app.example.com', 'localhost:5173']);
+    });
+
+    it('omits consentSiteHosts from filterBy by default', async () => {
+      mockGraphql.makeRequest.mockResolvedValueOnce({
+        consentManager: { consentManager: { id: 'bundle-1' } },
+      });
+      mockGraphql.makeRequest.mockResolvedValueOnce({
+        cookies: { nodes: [], totalCount: 0 },
+      });
+      const tool = getTools().find((t) => t.name === 'consent_list_cookies')!;
+      await tool.handler(tool.zodSchema.parse({ status: 'LIVE' }));
+      const variables = mockGraphql.makeRequest.mock.calls[1][1];
+      expect(variables.filterBy).not.toHaveProperty('consentSiteHosts');
+    });
+
+    it('zodSchema rejects empty consentSiteHosts', () => {
+      const tool = getTools().find((t) => t.name === 'consent_list_cookies')!;
+      const result = tool.zodSchema.safeParse({ status: 'LIVE', consentSiteHosts: [] });
+      expect(result.success).toBe(false);
     });
 
     it('zodSchema accepts occurrences as an orderField', () => {

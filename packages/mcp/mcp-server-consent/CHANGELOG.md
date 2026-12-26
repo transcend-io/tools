@@ -1,5 +1,16 @@
 # @transcend-io/mcp-server-consent
 
+## 1.9.0
+
+### Minor Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+
+### Patch Changes
+
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
 ## 1.8.0
 
 ### Minor Changes

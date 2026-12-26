@@ -18,6 +18,17 @@ export interface DataFlowOrder {
   direction: OrderDirection;
 }
 
+/** Filter options for fetching data flows */
+export interface FetchAllDataFlowsFilterBy {
+  /** The status to fetch */
+  status?: ConsentTrackerStatus;
+  /**
+   * Only return data flows seen on these consent site hosts.
+   * Pass hosts exactly as listed in consent sites, including any port (for example `localhost:5173`).
+   */
+  consentSiteHosts?: string[];
+}
+
 const PAGE_SIZE = 20;
 
 const DEFAULT_DATA_FLOW_ORDER: DataFlowOrder[] = [
@@ -38,17 +49,14 @@ export async function fetchAllDataFlows(
     /** Logger instance */
     logger?: Logger;
     /** Filter options */
-    filterBy?: {
-      /** The status to fetch */
-      status?: ConsentTrackerStatus;
-    };
+    filterBy?: FetchAllDataFlowsFilterBy;
     /** Sort ordering (defaults to createdAt ASC, value ASC) */
     orderBy?: DataFlowOrder[];
   } = {},
 ): Promise<TranscendDataFlowGql[]> {
   const {
     logger,
-    filterBy: { status = ConsentTrackerStatus.Live } = {},
+    filterBy: { status = ConsentTrackerStatus.Live, consentSiteHosts } = {},
     orderBy = DEFAULT_DATA_FLOW_ORDER,
   } = options;
   const dataFlows: TranscendDataFlowGql[] = [];
@@ -67,6 +75,7 @@ export async function fetchAllDataFlows(
         offset,
         filterBy: {
           status,
+          ...(consentSiteHosts?.length ? { consentSiteHosts } : {}),
           ...(status === ConsentTrackerStatus.NeedsReview ? { showZeroActivity: true } : {}),
         },
         orderBy,

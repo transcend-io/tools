@@ -1,5 +1,27 @@
 # @transcend-io/cli
 
+## 13.15.0
+
+### Minor Changes
+
+- e968da8: Add `transcend consent init` to pull consent-manager, consent-sites, data-flows, cookies, and purposes into a new transcend.yml for consent-as-code workflows.
+
+## 13.14.3
+
+### Patch Changes
+
+- 15508b7: Example command dates from `getExampleDate` now parse `MM/DD/YYYY` inputs as UTC calendar dates. Ranges such as January 1 to March 1 stay in order on machines east of UTC instead of shifting a day earlier in UTC.
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
+## 13.14.2
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+- Updated dependencies [7c44c5e]
+  - @transcend-io/privacy-types@8.0.1
+
 ## 13.14.1
 
 ### Patch Changes
