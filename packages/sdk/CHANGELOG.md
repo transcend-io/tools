@@ -1,5 +1,71 @@
 # @transcend-io/sdk
 
+## 4.13.2
+
+### Patch Changes
+
+- 57e8c2e: Update the consent manager deploy mutations to send the bundle environment using the schema's `ConsentEnvironment` type. Existing `TEST` and `PRODUCTION` deploys are unchanged.
+
+## 4.13.1
+
+### Patch Changes
+
+- 5b27ee8: Stop inventory push from resetting Web Auditor schedule start times when transcend.yml omits `start-at`, and clear stored schedule assertions when the test omits an assertions block.
+
+## 4.13.0
+
+### Minor Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+
+## 4.12.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+## 4.11.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+
+## 4.11.0
+
+### Minor Changes
+
+- f82199c: Add `admin_list_audit_events` to the Admin MCP server. It lists configuration audit trail events grouped by transaction, with product, event type, actor, channel, date, and resource filters. Add the `viewAuditEvents` scope to the Admin server OAuth scopes in the SDK.
+
+### Patch Changes
+
+- Updated dependencies [f82199c]
+  - @transcend-io/privacy-types@7.13.0
+
+## 4.10.0
+
+### Minor Changes
+
+- 803b5d0: The SDK gains the Web Auditor run engine: it starts a Web Auditor run for a `web-auditor-tests` entry, polls until the run finishes or times out, pages through the failing findings, and checks them against the test's assertions, returning per-class/severity counts. The `transcend auditor test` CLI command that drives it lands in the layer above this one. If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 4.9.0
+
+### Minor Changes
+
+- a1ddd0c: Inventory push and pull now handle `web-auditor-tests`: push syncs entries that carry a `schedule` block to Web Auditor schedules, matched by title (unscheduled entries sync nothing, duplicate titles are rejected, and schedules missing from the file are never deleted), and pull writes titled schedules back to `transcend.yml` (untitled schedules are skipped). If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 4.8.1
+
+### Patch Changes
+
+- 547c8ca: Add the Web Auditor building blocks inside the SDK: the GraphQL documents for schedules (query, create, update) and runs (run, poll, findings), the input builders that apply the codec defaults and convert assertions to the server shape, and a pure assertion evaluator that checks failing findings against a test's rules (max severity, forbidden finding classes, max failed findings). Inventory push and pull do not use these yet; the next change in this stack wires them into `web-auditor-tests` sync.
+
+## 4.8.0
+
+### Minor Changes
+
+- 2767113: Added pure preference CSV helpers for managed imports: a `PreferenceImportConfig` codec with a decode helper, `profilePreferenceCsvRows` for headers, distinct values, and value shapes, `validatePreferenceCsvRowsAgainstConfig` for config checks that never expose identifier cell text, and `splitPreferenceCsvIntoParts` for row-aligned parts that each carry the header row. Also moved the `PreferenceTopic` type from `fetchAllPreferenceTopics` into the preference-management `types` module; it keeps the same shape and is still exported from the package root, with no behavior change.
+
 ## 4.7.0
 
 ### Minor Changes

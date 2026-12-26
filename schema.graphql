@@ -591,6 +591,7 @@ enum FormAutoComplete {
   PHOTO
   NEW_PASSWORD
   CURRENT_PASSWORD
+  ONE_TIME_CODE
 }
 
 enum ViewState {
@@ -661,6 +662,7 @@ enum DatabaseModelName {
   ActionItemUser
   AirgapCookieUser
   AirgapCookieTeam
+  ConsentSiteConsentService
   ConsentSiteUser
   ConsentSiteTeam
   ConsentSitePathUser
@@ -882,6 +884,8 @@ enum DatabaseModelName {
   auditorFinding
   auditorRun
   auditorSchedule
+  auditorScheduleAssertion
+  auditorScheduleAssertionFindingClass
   auditorRunDataFlow
   auditorRunCookie
   backendCache
@@ -918,6 +922,7 @@ enum DatabaseModelName {
   assessmentSection
   assessmentEmailSet
   assessmentFormTemplate
+  assessmentFormTemplateDraft
   assessmentFormTemplateVersion
   assessmentFormComment
   assessmentFormExternalAssignee
@@ -952,6 +957,8 @@ enum DatabaseModelName {
   FailedLoginAttempt
   userAuthFactor
   userAuthFactorChallenge
+  userAuthFactorTotp
+  userAuthRecoveryCode
   userDevice
   featureDefinition
   feature
@@ -1082,6 +1089,10 @@ enum DatabaseModelName {
   consentUiTheme
   consentUiThemeVersion
   ProfileDataPointPreferenceMapping
+  preferenceImportConfig
+  preferenceImport
+  preferenceImportPart
+  preferenceImportRowError
 }
 
 enum RequestStatus {
@@ -1159,6 +1170,12 @@ enum TelemetryPartitionStrategy {
 enum ConsentBundleType {
   PRODUCTION
   TEST
+}
+
+enum ConsentEnvironment {
+  TEST
+  STAGING
+  PRODUCTION
 }
 
 enum ConsentUiUserFlow {
@@ -1574,6 +1591,7 @@ enum CommunicationMessage {
   DATA_SILO_OWNER_ATTENTION_REQUESTED
   MAESTRO_RULE_TERMINAL_FAILURE
   NEW_DEVICE_SIGN_IN
+  USER_AUTH_FACTOR_CHANGED
 }
 
 enum RetentionScheduleType {
@@ -2059,6 +2077,29 @@ enum TrackerOverrideModule {
   VimeoDNT
   WistiaDNT
   YouTubePrivacyEnhancedMode
+}
+
+enum USStateIABSignal {
+  GPP_USCA
+  GPP_USVA
+  GPP_USCO
+  GPP_USUT
+  GPP_USCT
+  GPP_USFL
+  GPP_USMT
+  GPP_USOR
+  GPP_USTX
+  GPP_USDE
+  GPP_USIA
+  GPP_USNE
+  GPP_USNH
+  GPP_USNJ
+  GPP_USTN
+  GPP_USMN
+  GPP_USMD
+  GPP_USIN
+  GPP_USKY
+  GPP_USRI
 }
 
 enum AssessmentQuestionCommentType {
@@ -3289,6 +3330,7 @@ enum OpfsFirstRoutingReason {
   ANDROID_STREAMSAVER_CANCEL_RETRY
   STREAMSAVER_CANCEL_RETRY
   WEBKIT_STREAM_SAVER_FAILURE_RETRY
+  STREAM_SAVER_FAILURE_RETRY
   LARGE_ARCHIVE_OPFS_FIRST
 }
 
@@ -4544,6 +4586,7 @@ enum FeatureDefinitionName {
   LLM_UNSTRUCTURED
   MAX_SYNC_DOMAIN_COUNT
   MOBILE_CONSENT_APPS
+  MANAGED_PREFERENCE_IMPORT
   PREFERENCE_STORE
   PRIVACY_CENTER
   PROMPTS
@@ -4837,6 +4880,12 @@ enum UserAuthFactorChallengePurpose {
   Enroll
   Login
   RoleAssumption
+}
+
+enum UserAuthFactorChange {
+  TOTP_ENABLED
+  TOTP_REMOVED
+  RECOVERY_CODES_REGENERATED
 }
 
 enum UserAuthFactorType {
@@ -5533,6 +5582,7 @@ type Query {
   assessmentFormComments(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsPayload!
   assessmentFormCommentsToken(first: Int, offset: Int = 0, last: Int, input: TokenInput!, filterBy: AssessmentFormCommentFiltersInput): AssessmentFormCommentsTokenPayload!
   assessmentForms(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormFiltersInput, orderBy: [AssessmentFormRawOrder!]): AssessmentFormsPayload!
+  assessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): AssessmentFormTemplateDraftPayload!
   assessmentFormTemplates(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: AssessmentFormTemplateFiltersInput): AssessmentFormTemplatesPayload!
   assessmentFormTemplateVersions(input: AssessmentFormTemplateVersionsInput!): AssessmentFormTemplateVersionsPayload!
   assessmentFormToken(input: TokenInput!): AssessmentFormTokenPayload!
@@ -5584,6 +5634,7 @@ type Query {
   consentManagerConfigurationJson(id: ID!): ConsentManagerConfigurationJsonPayload!
   consentManagerTheme(input: AirgapBundleInput!): ConsentManagerThemePayload!
   consentManagerUIs(first: Int, offset: Int = 0, last: Int): ConsentManagerUIsPayload!
+  consentManagerUnpublishedChanges(id: ID!): ConsentManagerUnpublishedChangesPayload!
   consentPartitions(first: Int, offset: Int = 0, last: Int, filterBy: ConsentPartitionFiltersInput): ConsentPartitionsPayload!
   consentSdks(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: ConsentSdkFiltersInput): ConsentSdksPayload!
   consentServices(first: Int, offset: Int = 0, last: Int, input: AirgapBundleInput!, filterBy: FilterConsentServicesInput): ConsentServicesPayload!
@@ -5769,6 +5820,7 @@ type Query {
   unstructuredSubDataPointRecommendations(first: Int, offset: Int = 0, last: Int, useMaster: Boolean, isExportCsv: Boolean, filterBy: UnstructuredSubDataPointRecommendationsFilterInput, orderBy: [UnstructuredSubDataPointRecommendationOrder!]): UnstructuredSubDataPointRecommendationsPayload!
   usageDataMart(input: UsageDataMartInput!): UsageDataMartResult!
   user: CurrentUser
+  userAuthFactorStatus: UserAuthFactorStatus!
   users(first: Int, offset: Int = 0, last: Int, filterBy: UserFiltersInput, orderBy: [UserOrder!]): UsersPayload!
   vendorCommunicationsMetadata(first: Int, offset: Int = 0, last: Int, input: VendorCommunicationsMetadataInput!): VendorCommunicationsMetadataPayload!
   vendorModelProviders: VendorModelProviders!
@@ -5804,6 +5856,7 @@ type Mutation {
   assignMaestroRuleCustomFunction(input: AssignMaestroRuleCustomFunctionInput!): AssignMaestroRuleCustomFunctionPayload!
   assumeRole(id: ID!, publicKey: String!): AssumeRolePayload!
   batchApproveSqlStatements(input: BatchApproveSqlStatementsInput!, dhEncrypted: String!): BatchApproveSqlStatementsPayload!
+  beginEnrollTotpAuthFactor(input: BeginEnrollTotpAuthFactorInput!): BeginEnrollTotpAuthFactorPayload!
   bulkApplyDropOutstandingStatus(input: BulkApplyDropOutstandingStatusInput!): BulkApplyDropOutstandingStatusPayload!
   bulkRetryProfileDataPoints(input: BulkRetryProfileDataPointsInput!): BulkRetryProfileDataPointsPayload!
   bulkUnwrapProfileIdentifiers(input: BulkUnwrapProfileIdentifiersInput!, dhEncrypted: String!): BulkUnwrapProfileIdentifiersPayload!
@@ -5819,6 +5872,8 @@ type Mutation {
   cloneWorkflowConfig(input: WorkflowConfigIdInput!): CloneWorkflowConfigPayload!
   compileRequest(id: ID!): CompileRequestPayload!
   completeDropIntake(input: CompleteDropIntakeInput!): CompleteDropIntakePayload!
+  completeLoginRecoveryCodeChallenge(input: CompleteLoginRecoveryCodeChallengeInput!, publicKey: String!): CompleteLoginRecoveryCodeChallengePayload!
+  completeLoginTotpChallenge(input: CompleteLoginTotpChallengeInput!, publicKey: String!): CompleteLoginTotpChallengePayload!
   completePreferenceManagementOnboarding: CompletePreferenceManagementOnboardingPayload!
   consentPreferences(first: Int, input: ConsentPreferencesInput!, dhEncrypted: String!): ConsentPreferencesPayload!
   createActionItemCollection(input: CreateActionItemCollectionInput!): CreateActionItemCollectionPayload!
@@ -5912,6 +5967,7 @@ type Mutation {
   deleteAssessmentEmailSets(input: DeleteAssessmentEmailSetsInput!): DeleteAssessmentEmailSetsPayload!
   deleteAssessmentFormComments(input: DeleteAssessmentFormCommentsInput!): DeleteAssessmentFormCommentsPayload!
   deleteAssessmentForms(input: DeleteAssessmentFormsInput!): DeleteAssessmentFormsPayload!
+  deleteAssessmentFormTemplateDraft(input: AssessmentFormTemplateDraftInput!): DeleteAssessmentFormTemplateDraftPayload!
   deleteAssessmentFormTemplates(input: DeleteAssessmentFormTemplatesInput!): DeleteAssessmentFormTemplatesPayload!
   deleteAssessmentGroups(input: DeleteAssessmentGroupsInput!): DeleteAssessmentGroupsPayload!
   deleteAssessmentQuestionComments(input: DeleteAssessmentQuestionCommentsInput!): DeleteAssessmentQuestionCommentsPayload!
@@ -6049,6 +6105,7 @@ type Mutation {
   recordDropStatusOverrides(input: RecordDropStatusOverridesInput!): RecordDropStatusOverridesPayload!
   redactRequestFiles(input: RedactRequestFilesInput!): RedactRequestFilesPayload!
   refetchSubDataPointSample(input: RefetchSubDataPointSampleInput!): RefetchSubDataPointSamplePayload!
+  regenerateUserAuthRecoveryCodes(input: RegenerateUserAuthRecoveryCodesInput!): RegenerateUserAuthRecoveryCodesPayload!
   rejectRequestDataSilos(input: RejectRequestDataSilosInput!): RejectRequestDataSilosPayload!
   removeAirgapPrefixModulesFromAirgapBundle(input: RemoveAirgapPrefixModulesFromAirgapBundleInput!): RemoveAirgapPrefixModulesFromAirgapBundlePayload!
   removeDataSiloFromWorkflowConfig(input: WorkflowDataSiloInput!): RemoveDataSiloFromWorkflowConfigPayload!
@@ -6058,6 +6115,7 @@ type Mutation {
   removeRequestIdentifiers(input: RemoveRequestIdentifiersInput!): RemoveRequestIdentifiersPayload!
   removeSombra(id: ID!): RemoveSombraPayload!
   removeTCFStacksFromBundle(input: SetTCFStacksInput!): RemoveTcfStacksFromBundlePayload!
+  removeTotpAuthFactor(input: RemoveTotpAuthFactorInput!): RemoveTotpAuthFactorPayload!
   removeUser(id: ID, input: RemoveUserInput): RemoveUserPayload!
   removeUsers(input: RemoveUsersInput!): RemoveUsersPayload!
   reportAiFeatureAsInaccurate(input: ReportAiFeatureAsInaccurateInput!): ReportAiFeatureAsInaccuratePayload!
@@ -6076,6 +6134,7 @@ type Mutation {
   resolveAssessmentSectionComments(input: ResolveAssessmentSectionCommentsInput!): ResolveAssessmentSectionCommentsPayload!
   resolvePrivacyCenterAccessToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): ResolvePrivacyCenterAccessTokenPayload!
   restartSiloObjectClassifications(input: RestartSiloObjectClassificationsInput!): RestartSiloObjectClassificationsPayload!
+  restoreAssessmentFormTemplateVersion(input: RestoreAssessmentFormTemplateVersionInput!): RestoreAssessmentFormTemplateVersionPayload!
   restoreCustomFunction(input: RestoreCustomFunctionInput!): RestoreCustomFunctionPayload!
   restoreCustomFunctionVersion(input: RestoreCustomFunctionVersionInput!): RestoreCustomFunctionVersionPayload!
   restoreDataSilos(input: RestoreDataSilosInput!): RestoreDataSilosPayload!
@@ -6100,6 +6159,7 @@ type Mutation {
   rotateSombraRootKeys(dhEncrypted: String!): RotateSombraRootKeysPayload!
   runAuditor(input: AuditorRunInput!): RunAuditorPayload!
   runCustomFunction(input: RunCustomFunctionInput!, dhEncrypted: String): RunCustomFunctionPayload!
+  saveAssessmentFormTemplateDraft(input: SaveAssessmentFormTemplateDraftInput!): SaveAssessmentFormTemplateDraftPayload!
   saveComplianceReport(input: SaveComplianceReportInput!): SaveComplianceReportPayload!
   savePaVCompletionStatus(input: MarkBulkRequestsAsCompletedInput!): SavePaVCompletionStatusPayload!
   selectAssessmentQuestionAnswers(input: SelectAssessmentQuestionAnswerInput!): SelectAssessmentQuestionAnswersPayload!
@@ -6155,6 +6215,7 @@ type Mutation {
   updateAction(input: UpdateActionInput!): UpdateActionPayload!
   updateActionItemCollection(input: UpdateActionItemCollectionInput!): UpdateActionItemCollectionPayload!
   updateActionItems(input: UpdateActionItemsInput!): UpdateActionItemsPayload!
+  updateAirgapPrefixModuleOnAirgapBundle(input: UpdateAirgapPrefixModuleOnAirgapBundleInput!): UpdateAirgapPrefixModuleOnAirgapBundlePayload!
   updateAiSetting(input: UpdateAiSettingInput!): UpdateAiSettingPayload!
   updateApiKey(input: UpdateApiKeyInput!): UpdateApiKeyPayload!
   updateAssessmentEmailSet(input: UpdateAssessmentEmailSetInput!): UpdateAssessmentEmailSetPayload!
@@ -6267,6 +6328,7 @@ type Mutation {
   updateWorkflowConfigDataSilo(input: UpdateWorkflowConfigDataSiloInput!): UpdateWorkflowConfigDataSiloPayload!
   verifyPrivacyCenterLoginEmail(lookup: PrivacyCenterLookupInput, input: TokenInput!): VerifyPrivacyCenterLoginEmailPayload!
   verifyRequestToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): VerifyRequestTokenPayload!
+  verifyTotpAuthFactorEnrollment(input: VerifyTotpAuthFactorEnrollmentInput!): VerifyTotpAuthFactorEnrollmentPayload!
   wrongLoginEmail(lookup: PrivacyCenterLookupInput, input: TokenInput!): WrongLoginEmailPayload!
   wrongRequestToken(lookup: PrivacyCenterLookupInput, input: TokenInput!): WrongRequestTokenPayload!
 }
@@ -6898,6 +6960,7 @@ input AirgapBundleVersionsInput {
   isTest: Boolean!
   cdn: AirgapCdn
   airgapNamespace: String
+  requireCoreModule: Boolean
 }
 
 type AirgapCookieOrDataFlowPreview {
@@ -7425,6 +7488,21 @@ type AssessmentFormTemplateAttributePreview {
   title: String!
 }
 
+type AssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  draft: AssessmentFormTemplateDraft
+}
+
+type AssessmentFormTemplateDraft {
+  id: ID!
+  content: String!
+  updatedAt: Date!
+}
+
+input AssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
+}
+
 input AssessmentFormTemplateFiltersInput {
   ids: [ID!]
   text: String
@@ -7458,6 +7536,7 @@ type AssessmentFormTemplateRaw {
   isLocked: Boolean!
   isArchived: Boolean!
   versionNumber: Int!
+  hasDraft: Boolean!
   createdAt: Date!
   updatedAt: Date!
   sections: [AssessmentSectionRaw!]!
@@ -8346,6 +8425,8 @@ input AuditEventFiltersInput {
   createdAtBefore: Date
   createdAtAfter: Date
   filterMessageProperties: [MessageProperties!]
+  text: String
+  textCodes: [AuditEventCode!]
 }
 
 type AuditEventPreviewRaw {
@@ -8638,6 +8719,8 @@ type AuditorSchedule {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
   attributeValues: [AttributeValue!]!
 }
 
@@ -8650,6 +8733,8 @@ input AuditorScheduleInput {
   scheduleFrequency: String!
   useGPC: Boolean!
   region: AuditorGQLRegionEnum
+  title: String
+  assertions: String
 }
 
 type AuditorSchedulesPayload {
@@ -8661,6 +8746,7 @@ type AuditorSchedulesPayload {
 input AuditorSchedulesFiltersInput {
   id: ID
   urlToScan: String
+  title: String
   text: String
 }
 
@@ -8691,6 +8777,15 @@ type BatchApproveSqlStatementsPayload {
 
 input BatchApproveSqlStatementsInput {
   workflowConfigId: ID!
+}
+
+type BeginEnrollTotpAuthFactorPayload {
+  clientMutationId: String
+  totpEnrollment: TotpEnrollment!
+}
+
+input BeginEnrollTotpAuthFactorInput {
+  password: String!
 }
 
 type Border {
@@ -9154,14 +9249,16 @@ type Certificate {
 
 type ChangePasswordPayload {
   clientMutationId: String
-  user: CurrentUser!
+  user: CurrentUser
   decryptionContext: DecryptionContext
+  pendingLoginChallenge: PendingLoginChallenge
 }
 
 input ChangePasswordInput {
   newPassword: String!
   token: String!
   policyAgreementResponse: PolicyAgreementResponseInput
+  allowPendingLoginChallenge: Boolean
 }
 
 type ChangePasswordResult {
@@ -9500,6 +9597,30 @@ type CompleteDropIntakePayload {
 
 input CompleteDropIntakeInput {
   dropRunId: ID!
+}
+
+type CompleteLoginRecoveryCodeChallengePayload {
+  clientMutationId: String
+  user: CurrentUser!
+  decryptionContext: DecryptionContext
+}
+
+input CompleteLoginRecoveryCodeChallengeInput {
+  challengeId: ID!
+  challengeToken: String!
+  recoveryCode: String!
+}
+
+type CompleteLoginTotpChallengePayload {
+  clientMutationId: String
+  user: CurrentUser!
+  decryptionContext: DecryptionContext
+}
+
+input CompleteLoginTotpChallengeInput {
+  challengeId: ID!
+  challengeToken: String!
+  code: String!
 }
 
 type CompletePreferenceManagementOnboardingPayload {
@@ -9889,6 +10010,8 @@ type ConsentHost {
   consentUiThemeId: ID
   consentUiTheme: ConsentUiThemePreview
   attributeValues: [AttributeValue!]!
+  consentServices: [ConsentService!]!
+  inheritsBundleDefault: Boolean!
 }
 
 type ConsentHostsPayload {
@@ -9922,6 +10045,8 @@ type ConsentManager {
   id: ID!
   name: String!
   off: Boolean!
+  isTestEnabled: Boolean!
+  isStagingEnabled: Boolean!
   versionLocked: Boolean!
   autoAddServicesToDataInventory: Boolean!
   state: BundleDeployStatus!
@@ -9929,6 +10054,7 @@ type ConsentManager {
   bundleURL: String!
   deploymentId: String
   testBundleURL: String!
+  stagingBundleURL: String!
   onboardingStatus: ConsentManagerOnboardingStatus!
   lastDeployedAt: Date
   lastTelemetrySync: Date
@@ -10034,6 +10160,17 @@ type ConsentManagerUIsPayload {
   clientMutationId: String
   nodes: [ConsentManagerUI!]!
   totalCount: Int!
+}
+
+type ConsentManagerUnpublishedChangesPayload {
+  clientMutationId: String
+  consentManagerUnpublishedChanges: ConsentManagerUnpublishedChanges!
+}
+
+type ConsentManagerUnpublishedChanges {
+  id: ID!
+  production: Boolean!
+  test: Boolean!
 }
 
 type ConsentPartition {
@@ -13407,6 +13544,11 @@ input DeleteAssessmentFormsInput {
   ids: [ID!]!
 }
 
+type DeleteAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
 type DeleteAssessmentFormTemplatesPayload {
   clientMutationId: String
   success: Boolean!
@@ -13991,8 +14133,8 @@ type DeployConsentManagerBundlePayload {
 }
 
 input DeployConsentManagerInput {
-  bundleType: ConsentBundleType
-  bundleTypes: [ConsentBundleType!]
+  bundleType: ConsentEnvironment
+  bundleTypes: [ConsentEnvironment!]
 }
 
 type DeployDraftVersionForPrivacyCenterPayload {
@@ -15802,8 +15944,9 @@ input LogEmailReplyInput {
 
 type LoginPayload {
   clientMutationId: String
-  user: CurrentUser!
+  user: CurrentUser
   decryptionContext: DecryptionContext
+  pendingLoginChallenge: PendingLoginChallenge
 }
 
 input LoginDetailsInput {
@@ -15814,6 +15957,7 @@ input LoginDetailsInput {
 input LoginInput {
   email: String!
   password: String!
+  allowPendingLoginChallenge: Boolean
 }
 
 type LoginMethod {
@@ -16688,6 +16832,11 @@ type ParentPrivacyCenter {
 input ParentTeamFiltersInput {
   ids: [ID!]
   text: String
+}
+
+type PendingLoginChallenge {
+  challengeId: ID!
+  challengeToken: String!
 }
 
 type PlaceRequestOnHoldPayload {
@@ -18126,6 +18275,17 @@ input RefetchSubDataPointSampleInput {
   subDataPoints: [SubDataPointRefetchSampleInfoInput!]!
 }
 
+type RegenerateUserAuthRecoveryCodesPayload {
+  clientMutationId: String
+  userAuthRecoveryCodes: UserAuthRecoveryCodes!
+}
+
+input RegenerateUserAuthRecoveryCodesInput {
+  password: String!
+  code: String
+  recoveryCode: String
+}
+
 type Region {
   country: IsoCountryCode!
   countrySubDivision: String
@@ -18315,6 +18475,17 @@ type RemoveSombraPayload {
 type RemoveTcfStacksFromBundlePayload {
   clientMutationId: String
   success: Boolean!
+}
+
+type RemoveTotpAuthFactorPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input RemoveTotpAuthFactorInput {
+  password: String!
+  code: String
+  recoveryCode: String
 }
 
 type RemoveUserPayload {
@@ -18632,6 +18803,7 @@ type RequestDownloadAttempt {
   testRunId: String
   attemptElapsedMs: Float
   totalSizeBytes: Float
+  bytesDownloaded: Float
   totalNumFiles: Int
   filesCompleted: Int
   zipOutputBytes: Float
@@ -19349,6 +19521,15 @@ input RestartSiloObjectClassificationsInput {
   clearExistingClassifications: Boolean
 }
 
+type RestoreAssessmentFormTemplateVersionPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input RestoreAssessmentFormTemplateVersionInput {
+  id: ID!
+}
+
 type RestoreCustomFunctionPayload {
   clientMutationId: String
   customFunction: CustomFunction!
@@ -19976,6 +20157,17 @@ input SAMLSchemaInput {
   issuer: String
   audience: String
   acceptedClockSkewMs: Int
+}
+
+type SaveAssessmentFormTemplateDraftPayload {
+  clientMutationId: String
+  assessmentFormTemplate: AssessmentFormTemplateRaw!
+}
+
+input SaveAssessmentFormTemplateDraftInput {
+  assessmentFormTemplateId: ID!
+  content: String!
+  versionNumber: Int!
 }
 
 type SaveComplianceReportPayload {
@@ -21318,6 +21510,7 @@ type SyncedConsentManager {
   configuration: SyncedConsentManagerBundleConfig!
   bundleURL: String!
   testBundleURL: String!
+  stagingBundleURL: String!
   tcfUiBundleURL: String!
 }
 
@@ -21813,6 +22006,11 @@ type TokenSecrets {
   secrets: [String!]!
 }
 
+type TotpEnrollment {
+  secret: String!
+  otpauthUrl: String!
+}
+
 type TrackingPurpose {
   id: ID!
   name: String!
@@ -22101,6 +22299,11 @@ input UpdateActionItemsRollupInput {
   assigneesUserIds: [ID!]
   resolved: Boolean
   isAggregate: Boolean
+}
+
+type UpdateAirgapPrefixModuleOnAirgapBundlePayload {
+  clientMutationId: String
+  airgapBundleAirgapPrefixModule: AirgapBundleAirgapPrefixModule!
 }
 
 input UpdateAirgapPrefixModuleOnAirgapBundleInput {
@@ -22392,8 +22595,16 @@ type UpdateAuditorSchedulePayload {
 
 input UpdateAuditorScheduleInput {
   id: ID!
+  title: String
+  urlToScan: String
+  colorScheme: ColorScheme
+  deviceType: String
+  browserSteps: String
+  scheduleStartAt: Date
+  scheduleFrequency: String
   useGPC: Boolean
   region: AuditorGQLRegionEnum
+  assertions: String
 }
 
 type UpdateBusinessEntitiesPayload {
@@ -22517,6 +22728,8 @@ input UpdateConsentManagerInput {
   useModules: Boolean
   useIabFramework: Boolean
   versionLocked: Boolean
+  isTestEnabled: Boolean
+  isStagingEnabled: Boolean
   autoAddServicesToDataInventory: Boolean
   webhookUrl: String
   headers: [CustomHeaderInput!]
@@ -24206,6 +24419,17 @@ type User implements UserInterface {
   lastLoggedIn: Date
 }
 
+type UserAuthFactorStatus {
+  setupAllowed: Boolean!
+  hasPassword: Boolean!
+  totpEnabled: Boolean!
+  recoveryCodesRemaining: Int!
+}
+
+type UserAuthRecoveryCodes {
+  recoveryCodes: [String!]!
+}
+
 input UserFiltersInput {
   ids: [ID!]
   text: String
@@ -24390,6 +24614,16 @@ type VerifyPrivacyCenterLoginEmailPayload {
 type VerifyRequestTokenPayload {
   clientMutationId: String
   success: Boolean!
+}
+
+type VerifyTotpAuthFactorEnrollmentPayload {
+  clientMutationId: String
+  userAuthRecoveryCodes: UserAuthRecoveryCodes!
+}
+
+input VerifyTotpAuthFactorEnrollmentInput {
+  password: String!
+  code: String!
 }
 
 type WiredIdentifier implements IdentifierInterface {

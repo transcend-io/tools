@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/mcp-server-base",
-  "version": "5.0.2",
+  "version": "5.1.0",
   "description": "Shared infrastructure for Transcend MCP Server packages.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/mcp/mcp-server-base",
   "license": "Apache-2.0",
@@ -81,9 +81,9 @@
     "publint": "0.3.21",
     "react": "19.2.8",
     "tailwindcss": "4.3.3",
-    "tsdown": "0.21.10",
+    "tsdown": "0.23.10",
     "tsx": "4.22.4",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.11",
     "zod": "4.6.6"
   },

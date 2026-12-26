@@ -1,5 +1,49 @@
 # @transcend-io/cli
 
+## 13.15.0
+
+### Minor Changes
+
+- e968da8: Add `transcend consent init` to pull consent-manager, consent-sites, data-flows, cookies, and purposes into a new transcend.yml for consent-as-code workflows.
+
+## 13.14.3
+
+### Patch Changes
+
+- 15508b7: Example command dates from `getExampleDate` now parse `MM/DD/YYYY` inputs as UTC calendar dates. Ranges such as January 1 to March 1 stay in order on machines east of UTC instead of shifting a day earlier in UTC.
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
+## 13.14.2
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+- Updated dependencies [7c44c5e]
+  - @transcend-io/privacy-types@8.0.1
+
+## 13.14.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/sdk@4.11.1
+
+## 13.14.0
+
+### Minor Changes
+
+- 8df4939: Add the `transcend auditor test` command: it runs each `web-auditor-tests` entry (or only the titles named with `--title`) through the Web Auditor, checks the results against each test's assertions, prints one summary line per test with a link to the run, optionally writes a JSON report with `--reportFile`, and exits non-zero when any test fails or errors, so CI can gate on audit results. If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 13.13.1
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [b4c3faf]
+  - @transcend-io/custom-function-types@0.2.1
+
 ## 13.13.0
 
 ### Minor Changes

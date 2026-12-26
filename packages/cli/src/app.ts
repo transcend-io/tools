@@ -2,6 +2,7 @@ import { buildInstallCommand, buildUninstallCommand } from '@stricli/auto-comple
 import { buildApplication, buildRouteMap, text_en } from '@stricli/core';
 
 import { adminRoutes } from './commands/admin/routes.js';
+import { auditorRoutes } from './commands/auditor/routes.js';
 import { consentRoutes } from './commands/consent/routes.js';
 import { customFunctionsRoutes } from './commands/custom-functions/routes.js';
 import { inventoryRoutes } from './commands/inventory/routes.js';
@@ -16,6 +17,7 @@ const routes = buildRouteMap({
     request: requestRoutes,
     consent: consentRoutes,
     'custom-functions': customFunctionsRoutes,
+    auditor: auditorRoutes,
     inventory: inventoryRoutes,
     admin: adminRoutes,
     migration: migrationRoutes,
