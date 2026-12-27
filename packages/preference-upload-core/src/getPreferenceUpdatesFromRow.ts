@@ -1,8 +1,9 @@
 import { PreferenceStorePurposeResponse, PreferenceTopicType } from '@transcend-io/privacy-types';
 import { apply } from '@transcend-io/type-utils';
-import { splitCsvToList } from '@transcend-io/utils';
 
 import { PurposeRowMapping } from './codecs.js';
+import { ResolvedPreferenceCellKind } from './enums.js';
+import { getValueMappingValue, looksNull, resolvePreferenceCell } from './resolvePreferenceCell.js';
 import type { PreferenceTopic } from './types.js';
 
 /**
@@ -24,10 +25,10 @@ import type { PreferenceTopic } from './types.js';
  * }
  *
  * OMISSION RULE:
- * - If `valueMapping[row[columnName]]`
- *   returns `undefined` or `null`, we **omit** that column entirely (do not set purpose enabled, do not push a preference).
- *   - For MultiSelect, **each token** is treated independently: tokens that map to `undefined|null` are skipped;
- *       if all tokens are skipped, nothing is pushed.
+ * - Preference cells resolve through the shared cell resolver (the same one
+ *   validation uses): a mapping to `null`, or no surviving token, **omits**
+ *   that column entirely (do not set purpose enabled, do not push a preference).
+ *   Unmapped, non-null-like values throw, matching validation.
  * - We still validate **types** for mapped values (e.g., boolean must map to boolean, select must map to string, etc.).
  *
  * NOTE:
@@ -96,57 +97,46 @@ export function getPreferenceUpdatesFromRow({
         }
 
         // handle each type of preference
+        const resolved = resolvePreferenceCell({ rawValue, valueMapping });
         switch (preferenceTopic.type) {
           case PreferenceTopicType.Boolean: {
-            const mappedValue = valueMapping[rawValue];
-            // Throw error on missing mapping
-            if (mappedValue === undefined && rawValue !== '') {
+            if (resolved.kind === ResolvedPreferenceCellKind.Omit) {
+              return;
+            }
+            if (resolved.kind === ResolvedPreferenceCellKind.Unmapped) {
               throw new Error(
                 `No preference mapping found for value "${rawValue}" in column ` +
                   `"${columnName}" (purpose=${purpose}, preference=${preference})`,
               );
             }
-
-            // Purposefully missing mapping
-            if (mappedValue === null || mappedValue === undefined) {
-              return;
-            }
-
-            // Ensure boolean
-            if (typeof mappedValue !== 'boolean') {
+            if (resolved.kind !== ResolvedPreferenceCellKind.Boolean) {
               throw new Error(
                 `Invalid value for boolean preference: ${preference}, expected boolean, got: ${rawValue}`,
               );
             }
             result[purpose].preferences!.push({
               topic: preference,
-              choice: { booleanValue: mappedValue },
+              choice: { booleanValue: resolved.value },
             });
             break;
           }
 
           case PreferenceTopicType.Select: {
-            const mappedValue = valueMapping[rawValue];
-            // Throw error on missing mapping
-            if (mappedValue === undefined && rawValue !== '') {
+            if (resolved.kind === ResolvedPreferenceCellKind.Omit) {
+              return;
+            }
+            if (resolved.kind === ResolvedPreferenceCellKind.Unmapped) {
               throw new Error(
                 `No preference mapping found for value "${rawValue}" in column ` +
                   `"${columnName}" (purpose=${purpose}, preference=${preference})`,
               );
             }
-
-            // Omit if null
-            if (mappedValue === null || mappedValue === undefined) {
-              return;
-            }
-
-            // Ensure string
-            if (typeof mappedValue !== 'string') {
+            if (resolved.kind !== ResolvedPreferenceCellKind.String) {
               throw new Error(
                 `Invalid value for select preference: ${preference}, expected string, got: ${rawValue}`,
               );
             }
-            const trimmed = mappedValue.trim() || null;
+            const trimmed = resolved.value || null;
 
             if (
               trimmed &&
@@ -168,43 +158,28 @@ export function getPreferenceUpdatesFromRow({
           }
 
           case PreferenceTopicType.MultiSelect: {
-            if (typeof rawValue !== 'string') {
+            if (resolved.kind === ResolvedPreferenceCellKind.Omit) {
+              break;
+            }
+            if (resolved.kind === ResolvedPreferenceCellKind.Unmapped) {
               throw new Error(
-                `Invalid value for multi select preference: ${preference}, expected string, got: ${rawValue}`,
+                `No preference mapping found for multi select token "${rawValue}" in column ` +
+                  `"${columnName}" (purpose=${purpose}, preference=${preference})`,
               );
             }
-
-            // IMPORTANT: Do NOT rely on valueMapping[rawValue] for CSV.
-            // Split and map per token with the new rule.
-            const selectValues = splitCsvToList(rawValue)
-              .map((token) => {
-                const tokenMapped = valueMapping[token];
-                // Throw error on missing mapping
-                if (tokenMapped === undefined && rawValue !== '') {
-                  throw new Error(
-                    `No preference mapping found for multi select token "${rawValue}" in column ` +
-                      `"${columnName}" (purpose=${purpose}, preference=${preference})`,
-                  );
-                }
-
-                // Omit if null
-                if (tokenMapped === null || tokenMapped === undefined) {
-                  return null;
-                }
-
-                // Ensure string
-                if (typeof tokenMapped !== 'string') {
-                  throw new Error(
-                    `Invalid value for multi select preference: ${preference}, ` +
-                      `expected one of: ${preferenceTopic.preferenceOptionValues
-                        .map(({ slug }) => slug)
-                        .join(', ')}, got: ${token}`,
-                  );
-                }
-                return tokenMapped;
-              })
-              .filter((x): x is string => x !== null)
-              .sort((a, b) => a.localeCompare(b));
+            if (resolved.kind === ResolvedPreferenceCellKind.Boolean) {
+              throw new Error(
+                `Invalid value for multi select preference: ${preference}, ` +
+                  `expected one of: ${preferenceTopic.preferenceOptionValues
+                    .map(({ slug }) => slug)
+                    .join(', ')}, got: ${rawValue.trim()}`,
+              );
+            }
+            const selectValues = (
+              resolved.kind === ResolvedPreferenceCellKind.String
+                ? [resolved.value]
+                : [...resolved.values]
+            ).sort((a, b) => a.localeCompare(b));
 
             // Only push if at least one mapped token survived
             if (selectValues.length > 0) {
@@ -220,9 +195,14 @@ export function getPreferenceUpdatesFromRow({
             throw new Error(`Unknown preference type: ${preferenceTopic.type}`);
         }
       } else {
-        // Top-level purpose (no preference)
-        const mappedValue = valueMapping[rawValue];
-        if (mappedValue === undefined && rawValue !== '') {
+        // Top-level purpose (no preference). Trim before mapping, like
+        // validation, so padded cells resolve the same way in both.
+        const trimmedValue = rawValue.trim();
+        const mappedValue = getValueMappingValue(valueMapping, trimmedValue);
+        if (mappedValue === undefined) {
+          if (looksNull(trimmedValue)) {
+            return;
+          }
           throw new Error(
             `No preference mapping found for value "${rawValue}" in column ` +
               `"${columnName}" (purpose=${purpose}, preference=∅) ${JSON.stringify(row)}`,

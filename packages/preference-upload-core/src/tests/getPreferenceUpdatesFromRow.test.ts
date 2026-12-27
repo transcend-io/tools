@@ -1174,5 +1174,197 @@ describe('getPreferenceUpdatesFromRow', () => {
       expect((err as Error).message).toContain(JSON.stringify(row));
     }
   });
+
+  it('trims purpose and preference cells before mapping', () => {
+    const out = getPreferenceUpdatesFromRow({
+      row: {
+        my_purpose: ' true ',
+        bool_col: ' true ',
+      },
+      purposeSlugs: ['Marketing'],
+      preferenceTopics: [
+        {
+          id: 'b-trim',
+          slug: 'BooleanPreference1',
+          type: PreferenceTopicType.Boolean,
+          preferenceOptionValues: [],
+          purpose: {
+            trackingType: 'Marketing',
+          },
+          showInPrivacyCenter: true,
+          defaultConfiguration: '',
+          title: {
+            defaultMessage: '',
+            id: 'bt',
+          },
+          displayDescription: {
+            defaultMessage: '',
+            id: 'bd',
+          },
+        },
+      ],
+      columnToPurposeName: {
+        my_purpose: {
+          purpose: 'Marketing',
+          preference: null,
+          valueMapping: {
+            true: true,
+            false: false,
+          },
+        },
+        bool_col: {
+          purpose: 'Marketing',
+          preference: 'BooleanPreference1',
+          valueMapping: {
+            true: true,
+            false: false,
+          },
+        },
+      },
+    });
+
+    expect(out).to.deep.equal({
+      Marketing: {
+        enabled: true,
+        preferences: [
+          {
+            topic: 'BooleanPreference1',
+            choice: { booleanValue: true },
+          },
+        ],
+      },
+    });
+  });
+
+  it('omits a boolean preference whose unmapped value looks null', () => {
+    const out = getPreferenceUpdatesFromRow({
+      row: {
+        my_purpose: 'true',
+        bool_col: 'N/A',
+      },
+      purposeSlugs: ['Marketing'],
+      preferenceTopics: [
+        {
+          id: 'b-null-like',
+          slug: 'BooleanPreference1',
+          type: PreferenceTopicType.Boolean,
+          preferenceOptionValues: [],
+          purpose: {
+            trackingType: 'Marketing',
+          },
+          showInPrivacyCenter: true,
+          defaultConfiguration: '',
+          title: {
+            defaultMessage: '',
+            id: 'bt',
+          },
+          displayDescription: {
+            defaultMessage: '',
+            id: 'bd',
+          },
+        },
+      ],
+      columnToPurposeName: {
+        my_purpose: {
+          purpose: 'Marketing',
+          preference: null,
+          valueMapping: {
+            true: true,
+            false: false,
+          },
+        },
+        bool_col: {
+          purpose: 'Marketing',
+          preference: 'BooleanPreference1',
+          valueMapping: {
+            true: true,
+            false: false,
+          },
+        },
+      },
+    });
+
+    expect(out).to.deep.equal({
+      Marketing: {
+        enabled: true,
+        preferences: [],
+      },
+    });
+  });
+
+  it('accepts a whole-cell mapping on a multi-select topic', () => {
+    const out = getPreferenceUpdatesFromRow({
+      row: {
+        my_purpose: 'true',
+        multi: 'Option 1,Option 2',
+      },
+      purposeSlugs: ['Marketing'],
+      preferenceTopics: [
+        {
+          id: 'm-whole',
+          slug: 'MultiSelectPreference',
+          type: PreferenceTopicType.MultiSelect,
+          preferenceOptionValues: [
+            {
+              slug: 'Value1',
+              title: {
+                defaultMessage: 'Option 1',
+                id: 'm1',
+              },
+            },
+            {
+              slug: 'Value2',
+              title: {
+                defaultMessage: 'Option 2',
+                id: 'm2',
+              },
+            },
+          ],
+          purpose: {
+            trackingType: 'Marketing',
+          },
+          showInPrivacyCenter: true,
+          defaultConfiguration: '',
+          title: {
+            defaultMessage: '',
+            id: 'mt',
+          },
+          displayDescription: {
+            defaultMessage: '',
+            id: 'md',
+          },
+        },
+      ],
+      columnToPurposeName: {
+        my_purpose: {
+          purpose: 'Marketing',
+          preference: null,
+          valueMapping: {
+            true: true,
+            false: false,
+          },
+        },
+        multi: {
+          purpose: 'Marketing',
+          preference: 'MultiSelectPreference',
+          valueMapping: {
+            'Option 1,Option 2': 'Value1',
+          },
+        },
+      },
+    });
+
+    expect(out).to.deep.equal({
+      Marketing: {
+        enabled: true,
+        preferences: [
+          {
+            topic: 'MultiSelectPreference',
+            choice: { selectValues: ['Value1'] },
+          },
+        ],
+      },
+    });
+  });
 });
 /* eslint-enable max-lines */

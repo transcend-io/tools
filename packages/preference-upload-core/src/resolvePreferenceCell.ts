@@ -107,6 +107,8 @@ export interface SelectValuesResolvedPreferenceCell {
 export interface UnmappedResolvedPreferenceCell {
   /** Resolution discriminator */
   kind: typeof ResolvedPreferenceCellKind.Unmapped;
+  /** Surviving tokens whose mapping is not a string, in cell order */
+  values: string[];
 }
 
 /** How one preference cell resolves against its column mapping. */
@@ -163,7 +165,12 @@ export function resolvePreferenceCell({
   }
   const tokenValues = survivingTokens.map((token) => getValueMappingValue(valueMapping, token));
   if (!tokenValues.every((tokenValue) => typeof tokenValue === 'string')) {
-    return { kind: ResolvedPreferenceCellKind.Unmapped };
+    return {
+      kind: ResolvedPreferenceCellKind.Unmapped,
+      values: survivingTokens.filter(
+        (token) => typeof getValueMappingValue(valueMapping, token) !== 'string',
+      ),
+    };
   }
   const trimmedTokenValues = (tokenValues as string[]).map((value) => value.trim());
   if (survivingTokens.length > 1) {

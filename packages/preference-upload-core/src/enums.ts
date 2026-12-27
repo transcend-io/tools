@@ -16,6 +16,8 @@ export const PreferenceImportValidationIssueCode = {
   MissingPurposeEnabled: 'missing-purpose-enabled',
   /** Birth date cell outside YYYY-MM-DD, YYYY-MM, and MM-YYYY */
   InvalidBirthDate: 'invalid-birth-date',
+  /** Two columns give the same purpose different enabled values on one row */
+  ConflictingPurposeValue: 'conflicting-purpose-value',
 } as const;
 /** Machine readable reason for one validation issue. */
 export type PreferenceImportValidationIssueCode =

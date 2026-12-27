@@ -1,5 +1,4 @@
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { splitCsvToList } from '@transcend-io/utils';
 
 import { PreferenceImportValidationIssueCode } from './enums.js';
 import {
@@ -252,6 +251,8 @@ export function validatePreferenceImportRows({
     const purposesWithEntries = new Set<string>();
     const purposesWithEnabled = new Set<string>();
     const purposesWithFlaggedCells = new Set<string>();
+    const enabledValueByPurpose = new Map<string, boolean>();
+    const enabledColumnByPurpose = new Map<string, string>();
 
     for (const [column, mapping] of Object.entries(config.columnToPurposeName)) {
       if (identifierColumnSet.has(column) || !headerSet.has(column)) {
@@ -276,23 +277,26 @@ export function validatePreferenceImportRows({
             });
 
       if (topic?.type === PreferenceTopicType.MultiSelect) {
-        if (resolved !== undefined && resolved.kind !== 'unmapped') {
-          if (resolved.kind !== 'omit') {
+        // Bad tokens come from the resolver, plus a whole-cell boolean
+        // mapping, which cannot become select values. Validation never
+        // re-derives the resolver's token rules here.
+        const unmappedTokens =
+          resolved === undefined ||
+          resolved.kind === 'omit' ||
+          resolved.kind === 'string' ||
+          resolved.kind === 'selectValues'
+            ? []
+            : resolved.kind === 'boolean'
+              ? [trimmedValue]
+              : [...new Set(resolved.values)];
+        if (unmappedTokens.length === 0) {
+          if (resolved !== undefined && resolved.kind !== 'omit') {
             purposesWithEntries.add(mapping.purpose);
           }
           continue;
         }
-        const tokens = [...new Set(splitCsvToList(rawValue))];
-        for (const token of tokens) {
-          const tokenMapping = getValueMappingValue(mapping.valueMapping, token);
-          if (
-            typeof tokenMapping === 'string' ||
-            tokenMapping === null ||
-            (looksNull(token) && tokenMapping === undefined)
-          ) {
-            continue;
-          }
-          purposesWithFlaggedCells.add(mapping.purpose);
+        purposesWithFlaggedCells.add(mapping.purpose);
+        for (const token of unmappedTokens) {
           recordUnmappedValue(column, token);
           recordIssue({
             rowNumber,
@@ -317,16 +321,41 @@ export function validatePreferenceImportRows({
           if (typeof mappedValue === 'boolean') {
             purposesWithEntries.add(mapping.purpose);
             purposesWithEnabled.add(mapping.purpose);
+            const firstEnabledValue = enabledValueByPurpose.get(mapping.purpose);
+            if (firstEnabledValue === undefined) {
+              enabledValueByPurpose.set(mapping.purpose, mappedValue);
+              enabledColumnByPurpose.set(mapping.purpose, column);
+            } else if (firstEnabledValue !== mappedValue) {
+              recordIssue({
+                rowNumber,
+                column,
+                code: PreferenceImportValidationIssueCode.ConflictingPurposeValue,
+                value: truncateRawCellText(trimmedValue),
+                message:
+                  `Purpose "${mapping.purpose}" has conflicting enabled values in columns ` +
+                  `"${enabledColumnByPurpose.get(mapping.purpose)}" and "${column}" on row ${rowNumber}.`,
+              });
+            }
           }
           continue;
         }
       } else if (resolved !== undefined && resolved.kind !== 'unmapped') {
         // Track the purpose outcome the mapper will produce, so rows it
-        // would reject for a missing enabled value are flagged here.
-        if (resolved.kind !== 'omit') {
-          purposesWithEntries.add(mapping.purpose);
+        // would reject for a missing enabled value are flagged here. A
+        // result kind the topic type cannot accept falls through to the
+        // unmapped-value issue below, matching the mapper's type check.
+        const acceptsKind =
+          topic?.type === PreferenceTopicType.Boolean
+            ? resolved.kind === 'omit' || resolved.kind === 'boolean'
+            : topic?.type === PreferenceTopicType.Select
+              ? resolved.kind === 'omit' || resolved.kind === 'string'
+              : true;
+        if (acceptsKind) {
+          if (resolved.kind !== 'omit') {
+            purposesWithEntries.add(mapping.purpose);
+          }
+          continue;
         }
-        continue;
       }
       purposesWithFlaggedCells.add(mapping.purpose);
       recordUnmappedValue(column, trimmedValue);
@@ -336,8 +365,14 @@ export function validatePreferenceImportRows({
         code: PreferenceImportValidationIssueCode.UnmappedValue,
         value: truncateRawCellText(trimmedValue),
         message:
-          `Value "${truncateRawCellText(trimmedValue)}" in column "${column}" has no mapping ` +
-          `for purpose "${mapping.purpose}".`,
+          topic?.type === PreferenceTopicType.Boolean && resolved?.kind !== 'unmapped'
+            ? `Value "${truncateRawCellText(trimmedValue)}" in column "${column}" maps to a non-boolean value ` +
+              `for purpose "${mapping.purpose}", preference "${mapping.preference}".`
+            : topic?.type === PreferenceTopicType.Select && resolved?.kind !== 'unmapped'
+              ? `Value "${truncateRawCellText(trimmedValue)}" in column "${column}" maps to a non-string value ` +
+                `for purpose "${mapping.purpose}", preference "${mapping.preference}".`
+              : `Value "${truncateRawCellText(trimmedValue)}" in column "${column}" has no mapping ` +
+                `for purpose "${mapping.purpose}".`,
       });
     }
 
@@ -437,7 +472,7 @@ export interface LegacyPreferenceTopicLike {
  * @param rows - Parsed CSV rows
  * @returns The header list
  */
-function collectHeaders(rows: Record<string, string>[]): string[] {
+export function collectHeaders(rows: Record<string, string>[]): string[] {
   const headers: string[] = [];
   const seenHeaders = new Set<string>();
   for (const row of rows) {
@@ -490,9 +525,9 @@ export function validatePreferenceCsvRowsAgainstConfig(
     rows,
     headers: options?.headers ?? collectHeaders(rows),
     config,
-    firstRowNumber: options?.firstRowNumber ?? 2,
+    firstRowNumber: options?.firstRowNumber,
     rowNumbers: options?.rowNumbers,
     preferenceTopics,
-    maxIssues: options?.maxIssues ?? 1000,
+    maxIssues: options?.maxIssues,
   });
 }

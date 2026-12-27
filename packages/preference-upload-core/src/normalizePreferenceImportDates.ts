@@ -1,6 +1,3 @@
-const ISO_DATE_OR_DATETIME =
-  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i;
-
 const ISO_DATE_OR_DATETIME_PARTS =
   /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)(Z|[+-]\d{2}:?\d{2})?)?$/i;
 
@@ -11,14 +8,30 @@ const BIRTHDATE_MONTH_YEAR = /^(\d{2})-(\d{4})$/;
 /**
  * Whether a trimmed value is a valid ISO 8601 date or datetime.
  *
- * The regex alone accepts impossible calendar dates such as `2026-13-45`,
- * so the value must also parse as a real date.
+ * Shares the timestamp normalizer, so impossible calendar dates such as
+ * `2026-02-30` are rejected everywhere dates are checked.
  *
  * @param trimmedValue - The cell value with surrounding whitespace removed
  * @returns true when the value parses as an ISO date or datetime
  */
 export function isIsoDateOrDateTime(trimmedValue: string): boolean {
-  return ISO_DATE_OR_DATETIME.test(trimmedValue) && !Number.isNaN(Date.parse(trimmedValue));
+  return normalizeIsoTimestampToUtc(trimmedValue) !== undefined;
+}
+
+/**
+ * Whether year, month, and day form a date that exists on the calendar.
+ * Out-of-range parts roll over in `Date.UTC`, so round-trip the parts.
+ *
+ * @param year - Four-digit year
+ * @param month - Month, 1-12
+ * @param day - Day of month
+ * @returns True when the date exists
+ */
+function isRealCalendarDate(year: number, month: number, day: number): boolean {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
 }
 
 /**
@@ -38,14 +51,7 @@ export function normalizeIsoTimestampToUtc(trimmedValue: string): string | undef
   }
   const datePart = match[1]!;
   const [yearText, monthText, dayText] = datePart.split('-');
-  const calendarCheck = new Date(
-    Date.UTC(Number(yearText), Number(monthText) - 1, Number(dayText)),
-  );
-  if (
-    calendarCheck.getUTCFullYear() !== Number(yearText) ||
-    calendarCheck.getUTCMonth() !== Number(monthText) - 1 ||
-    calendarCheck.getUTCDate() !== Number(dayText)
-  ) {
+  if (!isRealCalendarDate(Number(yearText), Number(monthText), Number(dayText))) {
     return undefined;
   }
   const timePart = match[2] as string | undefined;
@@ -73,15 +79,7 @@ export function normalizeIsoTimestampToUtc(trimmedValue: string): string | undef
 export function isValidPreferenceImportBirthDate(trimmedValue: string): boolean {
   const fullMatch = BIRTHDATE_FULL.exec(trimmedValue);
   if (fullMatch !== null) {
-    const year = Number(fullMatch[1]);
-    const month = Number(fullMatch[2]);
-    const day = Number(fullMatch[3]);
-    const calendarCheck = new Date(Date.UTC(year, month - 1, day));
-    return (
-      calendarCheck.getUTCFullYear() === year &&
-      calendarCheck.getUTCMonth() === month - 1 &&
-      calendarCheck.getUTCDate() === day
-    );
+    return isRealCalendarDate(Number(fullMatch[1]), Number(fullMatch[2]), Number(fullMatch[3]));
   }
   const yearMonthMatch = BIRTHDATE_YEAR_MONTH.exec(trimmedValue);
   if (yearMonthMatch !== null) {

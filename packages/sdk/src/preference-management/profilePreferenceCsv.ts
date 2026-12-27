@@ -1,4 +1,4 @@
-import { isIsoDateOrDateTime } from '@transcend-io/preference-upload-core';
+import { collectHeaders, isIsoDateOrDateTime } from '@transcend-io/preference-upload-core';
 
 /** Shape guessed from a single trimmed CSV cell value. */
 export enum PreferenceCsvValueShape {
@@ -89,16 +89,7 @@ export function profilePreferenceCsvRows(
 ): PreferenceCsvProfile {
   const maxDistinctValuesPerColumn = options?.maxDistinctValuesPerColumn ?? 100;
 
-  const headers: string[] = [];
-  const seenHeaders = new Set<string>();
-  for (const row of rows) {
-    for (const header of Object.keys(row)) {
-      if (!seenHeaders.has(header)) {
-        seenHeaders.add(header);
-        headers.push(header);
-      }
-    }
-  }
+  const headers = collectHeaders(rows);
 
   const distinctValuesByColumn = new Map<string, Set<string>>();
   const shapesByColumn = new Map<string, Partial<Record<PreferenceCsvValueShape, number>>>();
