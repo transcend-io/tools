@@ -1,5 +1,11 @@
 # @transcend-io/sdk
 
+## 4.14.0
+
+### Minor Changes
+
+- c113702: Export `looksNull` from `@transcend-io/sdk` and use it in the CLI preference CSV parser. The parser deletes its own copy of the null values set. Behavior stays the same.
+
 ## 4.13.2
 
 ### Patch Changes
