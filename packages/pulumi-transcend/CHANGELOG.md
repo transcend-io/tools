@@ -1,5 +1,13 @@
 # @transcend-io/pulumi-transcend
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [7c626d2]
+- Updated dependencies [f9beae3]
+  - @transcend-io/sdk@5.0.0
+
 ## 0.2.2
 
 ### Patch Changes
