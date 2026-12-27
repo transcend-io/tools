@@ -51,6 +51,20 @@ describe('parsePreferenceFileFormatFromCsv', () => {
     ).rejects.toThrow(/missing or invalid.*0/);
   });
 
+  it('rejects non-ISO timestamps that Date.parse would accept', async () => {
+    const schemaState = createSchemaState({
+      columnToIdentifier: { email: { name: 'email', isUniqueOnPreferenceStore: true } },
+    });
+
+    await expect(
+      parsePreferenceFileFormatFromCsv(
+        [{ email: 'a@example.com', updatedAt: '01/15/2026' }],
+        schemaState,
+        { nonInteractive: true },
+      ),
+    ).rejects.toThrow(/missing or invalid.*0/);
+  });
+
   it('validates every row has a timestamp when configured', async () => {
     const schemaState = createSchemaState({
       columnToIdentifier: { email: { name: 'email', isUniqueOnPreferenceStore: true } },

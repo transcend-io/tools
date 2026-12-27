@@ -1,6 +1,7 @@
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
 import { describe, expect, it } from 'vitest';
 
+import { mapPreferenceRowToUpdate } from '../mapPreferenceRowToUpdate.js';
 import type { PreferenceImportConfig } from '../preferenceImportConfig.js';
 import type { PreferenceTopicLike } from '../resolvePreferenceCell.js';
 import {
@@ -918,7 +919,7 @@ describe('validatePreferenceImportRows', () => {
     expect(issues).toEqual([]);
   });
 
-  it('rejects an option slug cell in validation', () => {
+  it('rejects an option slug cell in both validation and mapping', () => {
     // Why: validation and mapping must agree on one row, so a slug
     //   with no config mapping is flagged and throws, never half-passes.
     // Given: topic metadata whose option slug is not in the mapping.
@@ -962,6 +963,18 @@ describe('validatePreferenceImportRows', () => {
       column: 'channels',
       code: 'unmapped-value',
     });
+    let message = '';
+    try {
+      mapPreferenceRowToUpdate({
+        row,
+        config: slugConfig,
+        importCreatedAt: '2026-01-15T10:00:00.000Z',
+        preferenceTopics,
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toContain('No preference mapping found');
   });
 
   it('accepts a full-cell mapping on a multi-select topic', () => {

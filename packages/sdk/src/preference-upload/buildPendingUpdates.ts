@@ -1,15 +1,16 @@
 import {
-  getPreferenceIdentifiersFromRow,
-  getPreferenceMetadataFromRow,
-  getPreferenceUpdatesFromRow,
-  isValidPreferenceImportBirthDate,
+  assertSingleSelectOptionValues,
+  assertValidPurposeAndPreferenceSlugs,
+  mapPreferenceRowToUpdate,
   NONE_PREFERENCE_MAP,
   type ColumnIdentifierMap,
   type ColumnMetadataMap,
   type ColumnPurposeMap,
   type PendingSafePreferenceUpdates,
   type PendingWithConflictPreferenceUpdates,
+  type PreferenceImportConfig,
   type PreferenceTopic,
+  type PreferenceTopicLike,
 } from '@transcend-io/preference-upload-core';
 import { MAX_SOURCE_SYSTEM_LENGTH, type PreferenceUpdateItem } from '@transcend-io/privacy-types';
 
@@ -55,17 +56,17 @@ export interface BuildPendingParams {
   mergeRecordsOnConflict?: boolean;
 }
 
-function toValidBirthDate(value: string): string {
-  if (!isValidPreferenceImportBirthDate(value)) {
-    throw new Error(`Invalid birthDate "${value}". Expected YYYY-MM-DD, YYYY-MM, or MM-YYYY.`);
-  }
-  return value;
-}
-
 /**
  * Convert parsed CSV rows into a map of PreferenceUpdateItem payloads.
  *
- * This function is pure (no IO, logging or state writes).
+ * This function is pure (no IO, logging or state writes). Row mapping
+ * follows the shared strict rules in the core package: cells trim
+ * before mapping, conflicting values throw, a row with no identifiers
+ * throws, and timestamps must be ISO dates. The purpose slug, topic
+ * existence, and single-select option checks the old implementation
+ * made run through the shared core helpers, since this entry point has
+ * no separate validation step. Mapping errors are rethrown with the
+ * row's position (header is row 1) and no identifier values.
  *
  * @param params - Transformation inputs
  * @returns Map of primaryKey -> PreferenceUpdateItem
@@ -109,54 +110,72 @@ export function buildPendingUpdates(
       };
 
   const purposeSlugs = purposes.map((x) => x.trackingType);
+  assertValidPurposeAndPreferenceSlugs({
+    columnToPurposeName,
+    purposeSlugs,
+    preferenceTopics,
+  });
+
+  const config: PreferenceImportConfig = {
+    partition,
+    columnToIdentifier,
+    columnToPurposeName,
+    skipWorkflowTriggers,
+    ...(columnToMetadata ? { columnToMetadata } : {}),
+    ...(localeColumn ? { localeColumn } : {}),
+    ...(birthDateColumn ? { birthDateColumn } : {}),
+    ...(sourceSystem ? { sourceSystem } : {}),
+    ...(mergeRecordsOnConflict !== undefined ? { mergeRecordsOnConflict } : {}),
+    ...(timestampColumn && timestampColumn !== NONE_PREFERENCE_MAP ? { timestampColumn } : {}),
+  };
+  const topicLikes: PreferenceTopicLike[] = preferenceTopics.map((topic) => ({
+    purpose: topic.purpose.trackingType,
+    slug: topic.slug,
+    type: topic.type,
+  }));
+  const importCreatedAt = new Date().toISOString();
   const out: Record<string, PreferenceUpdateItem> = {};
 
-  for (const [userId, row] of Object.entries(merged)) {
-    const ts =
-      timestampColumn === NONE_PREFERENCE_MAP || !timestampColumn
-        ? new Date()
-        : new Date(row[timestampColumn]);
+  const mergedEntries = Object.entries(merged);
+  for (let rowIndex = 0; rowIndex < mergedEntries.length; rowIndex++) {
+    const [userId, row] = mergedEntries[rowIndex]!;
+    try {
+      const item = mapPreferenceRowToUpdate({
+        row,
+        config,
+        importCreatedAt,
+        preferenceTopics: topicLikes,
+      });
 
-    const updates = getPreferenceUpdatesFromRow({
-      row,
-      columnToPurposeName,
-      preferenceTopics,
-      purposeSlugs,
-    });
+      const purposesList = item.purposes ?? [];
+      // The shared mapper does not check option slug membership. Keep the
+      // long-standing check for single-select values at this entry point.
+      assertSingleSelectOptionValues({
+        purposes: purposesList,
+        preferenceTopics,
+      });
 
-    const identifiers = getPreferenceIdentifiersFromRow({
-      row,
-      columnToIdentifier,
-    });
-
-    const metadata = columnToMetadata
-      ? getPreferenceMetadataFromRow({ row, columnToMetadata })
-      : undefined;
-
-    const locale = localeColumn ? row[localeColumn]?.trim() : undefined;
-    const birthDateValue = birthDateColumn ? row[birthDateColumn]?.trim() : undefined;
-    const birthDate = birthDateValue ? toValidBirthDate(birthDateValue) : undefined;
-
-    out[userId] = {
-      identifiers,
-      partition,
-      timestamp: ts.toISOString(),
-      purposes: Object.entries(updates).map(([purpose, value]) => ({
-        ...value,
-        purpose,
-        ...(sourceSystem ? { sourceSystem } : {}),
-        workflowSettings: {
-          attributes: workflowAttrs,
-          isSilent,
-          skipWorkflowTrigger: skipWorkflowTriggers,
-          ...(forceTriggerWorkflows ? { forceTriggerWorkflow: forceTriggerWorkflows } : {}),
-        },
-      })),
-      ...(metadata && metadata.length > 0 ? { metadata } : {}),
-      ...(locale ? { locale } : {}),
-      ...(birthDate ? { birthDate } : {}),
-      ...(mergeRecordsOnConflict !== undefined ? { options: { mergeRecordsOnConflict } } : {}),
-    };
+      out[userId] = {
+        ...item,
+        purposes: purposesList.map((purposeEntry) => ({
+          ...purposeEntry,
+          workflowSettings: {
+            attributes: workflowAttrs,
+            isSilent,
+            skipWorkflowTrigger: skipWorkflowTriggers,
+            ...(forceTriggerWorkflows ? { forceTriggerWorkflow: forceTriggerWorkflows } : {}),
+          },
+        })),
+      };
+    } catch (error) {
+      // Row numbers match the validator: the header is row 1 and the first
+      // data row is row 2. The merged key is an identifier value, so it
+      // stays out of the message.
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(`Invalid preference data on row ${rowIndex + 2}: ${message}`, {
+        cause: error,
+      });
+    }
   }
 
   return out;

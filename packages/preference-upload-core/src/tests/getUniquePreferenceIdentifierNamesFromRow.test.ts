@@ -110,6 +110,25 @@ describe('getUniquePreferenceIdentifierNamesFromRow', () => {
     expect(result).toEqual([]);
   });
 
+  it('trims values and skips blank or null-like cells', () => {
+    const result = getUniquePreferenceIdentifierNamesFromRow({
+      row: {
+        email_col: '  alice@example.com  ',
+        user_id_col: 'null',
+      },
+      columnToIdentifier,
+    });
+
+    expect(result).toEqual([
+      {
+        name: 'email',
+        isUniqueOnPreferenceStore: true,
+        columnName: 'email_col',
+        value: 'alice@example.com',
+      },
+    ]);
+  });
+
   it('returns empty array for empty columnToIdentifier', () => {
     const result = getUniquePreferenceIdentifierNamesFromRow({
       row: { email_col: 'alice@example.com' },
