@@ -1,9 +1,11 @@
 import type { PreferenceStoreIdentifier } from '@transcend-io/privacy-types';
 
 import type { FileFormatState } from './codecs.js';
+import { extractIdentifiersFromRow } from './mapPreferenceRowToUpdate.js';
 
 /**
  * Extract preference store identifiers from a CSV row based on the column-to-identifier mapping.
+ * Values are trimmed, and blank or null-like cells are skipped.
  *
  * @param options - Options
  * @returns Array of identifiers for the preference store API
@@ -17,17 +19,7 @@ export function getPreferenceIdentifiersFromRow({
   /** The current file metadata state */
   columnToIdentifier: FileFormatState['columnToIdentifier'];
 }): PreferenceStoreIdentifier[] {
-  const identifiers = Object.entries(columnToIdentifier)
-    .filter(([col]) => !!row[col])
-    .map(([col, identifierMapping]) => ({
-      name: identifierMapping.name,
-      value: row[col]!,
-    }));
-  return identifiers.sort(
-    (a, b) =>
-      (a.name === 'email' ? -1 : 0) - (b.name === 'email' ? -1 : 0) ||
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
-  );
+  return extractIdentifiersFromRow(row, columnToIdentifier);
 }
 
 /** Sentinel value indicating no timestamp/format column was selected */

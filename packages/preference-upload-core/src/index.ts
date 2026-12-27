@@ -4,6 +4,7 @@ export * from './getPreferenceMetadataFromRow.js';
 export * from './getPreferenceIdentifiersFromRow.js';
 export * from './getUniquePreferenceIdentifierNamesFromRow.js';
 export * from './getPreferenceUpdatesFromRow.js';
+export { mapPreferenceRowToUpdate } from './mapPreferenceRowToUpdate.js';
 export * from './checkIfPendingPreferenceUpdatesAreNoOp.js';
 export * from './checkIfPendingPreferenceUpdatesCauseConflict.js';
 export * from './buildConsentChunks.js';

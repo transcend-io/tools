@@ -255,17 +255,12 @@ describe('getPreferenceUpdatesFromRow', () => {
     ).to.deep.equal({
       Marketing: {
         enabled: true,
+        // Two columns for the same multi-select topic merge into one entry.
         preferences: [
           {
             topic: 'MultiSelectPreference',
             choice: {
               selectValues: ['Value1', 'Value2'],
-            },
-          },
-          {
-            topic: 'MultiSelectPreference',
-            choice: {
-              selectValues: ['Value1'],
             },
           },
         ],
@@ -655,7 +650,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       expect.fail('Should have thrown');
     } catch (err) {
       expect((err as Error).message).to.equal(
-        'No preference mapping found for value "true" in column "has_topic_1" ' +
+        'No preference mapping found in column "has_topic_1" ' +
           '(purpose=Marketing, preference=SingleSelectPreference)',
       );
     }
@@ -728,7 +723,6 @@ describe('getPreferenceUpdatesFromRow', () => {
     expect(out).to.deep.equal({
       Marketing: {
         enabled: true,
-        preferences: [],
       },
     });
   });
@@ -800,7 +794,6 @@ describe('getPreferenceUpdatesFromRow', () => {
     expect(out).to.deep.equal({
       Marketing: {
         enabled: true,
-        preferences: [],
       },
     });
   });
@@ -870,7 +863,7 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
     } catch (err) {
       expect((err as Error).message).to.equal(
-        'No preference mapping found for multi select token "Option 2,Unknown,Option 1" in column "multi"' +
+        'No preference mapping found in column "multi"' +
           ' (purpose=Marketing, preference=MultiSelectPreference)',
       );
     }
@@ -942,7 +935,6 @@ describe('getPreferenceUpdatesFromRow', () => {
     expect(out).to.deep.equal({
       Marketing: {
         enabled: true,
-        preferences: [],
       },
     });
   });
@@ -1014,7 +1006,6 @@ describe('getPreferenceUpdatesFromRow', () => {
     expect(out).to.deep.equal({
       Marketing: {
         enabled: true,
-        preferences: [],
       },
     });
   });
@@ -1070,7 +1061,6 @@ describe('getPreferenceUpdatesFromRow', () => {
     expect(out).to.deep.equal({
       Marketing: {
         enabled: true,
-        preferences: [],
       },
     });
   });
@@ -1141,13 +1131,13 @@ describe('getPreferenceUpdatesFromRow', () => {
       expect.fail('Should have thrown');
     } catch (err) {
       expect((err as Error).message).to.equal(
-        'No preference mapping found for multi select token "Nope,AlsoNope" in ' +
-          'column "multi" (purpose=Marketing, preference=MultiSelectPreference)',
+        'No preference mapping found in column "multi" ' +
+          '(purpose=Marketing, preference=MultiSelectPreference)',
       );
     }
   });
 
-  it('includes the full row in error for unmapped top-level purpose value', () => {
+  it('excludes cell and row values from error for unmapped top-level purpose value', () => {
     const row = { my_col: 'UNKNOWN_VALUE' };
     try {
       getPreferenceUpdatesFromRow({
@@ -1167,11 +1157,11 @@ describe('getPreferenceUpdatesFromRow', () => {
       });
       expect.fail('Should have thrown');
     } catch (err) {
-      expect((err as Error).message).toContain(
-        'No preference mapping found for value "UNKNOWN_VALUE" in column "my_col"',
+      expect((err as Error).message).to.equal(
+        'No preference mapping found in column "my_col" (purpose=Marketing)',
       );
-      expect((err as Error).message).toContain('preference=∅');
-      expect((err as Error).message).toContain(JSON.stringify(row));
+      expect((err as Error).message).not.toContain('UNKNOWN_VALUE');
+      expect((err as Error).message).not.toContain(JSON.stringify(row));
     }
   });
 });

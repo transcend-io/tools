@@ -1,16 +1,20 @@
 import {
-  getPreferenceIdentifiersFromRow,
-  getPreferenceMetadataFromRow,
-  getPreferenceUpdatesFromRow,
+  mapPreferenceRowToUpdate,
   NONE_PREFERENCE_MAP,
   type ColumnIdentifierMap,
   type ColumnMetadataMap,
   type ColumnPurposeMap,
   type PendingSafePreferenceUpdates,
   type PendingWithConflictPreferenceUpdates,
+  type PreferenceImportConfig,
   type PreferenceTopic,
+  type PreferenceTopicLike,
 } from '@transcend-io/preference-upload-core';
-import { MAX_SOURCE_SYSTEM_LENGTH, type PreferenceUpdateItem } from '@transcend-io/privacy-types';
+import {
+  MAX_SOURCE_SYSTEM_LENGTH,
+  PreferenceTopicType,
+  type PreferenceUpdateItem,
+} from '@transcend-io/privacy-types';
 
 import type { FormattedAttribute } from '../dsr-automation/formatAttributeValues.js';
 import type { Purpose } from '../preference-management/fetchAllPurposes.js';
@@ -54,23 +58,16 @@ export interface BuildPendingParams {
   mergeRecordsOnConflict?: boolean;
 }
 
-function validateBirthDate(value: string): string {
-  const fullDate = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(value);
-  const day = fullDate ? Number(fullDate[3]) : undefined;
-  const isValid =
-    (fullDate !== null && day !== undefined && day >= 1 && day <= 31) ||
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
-    /^(0[1-9]|1[0-2])-\d{4}$/.test(value);
-  if (!isValid) {
-    throw new Error(`Invalid birthDate "${value}". Expected YYYY-MM-DD, YYYY-MM, or MM-YYYY.`);
-  }
-  return value;
-}
-
 /**
  * Convert parsed CSV rows into a map of PreferenceUpdateItem payloads.
  *
- * This function is pure (no IO, logging or state writes).
+ * This function is pure (no IO, logging or state writes). Row mapping
+ * follows the shared strict rules in the core package: cells trim
+ * before mapping, conflicting values throw, a row with no identifiers
+ * throws, and timestamps must be ISO dates. The purpose slug, topic
+ * existence, and single-select option checks the old implementation
+ * made stay here, since this entry point has no separate validation
+ * step.
  *
  * @param params - Transformation inputs
  * @returns Map of primaryKey -> PreferenceUpdateItem
@@ -114,42 +111,82 @@ export function buildPendingUpdates(
       };
 
   const purposeSlugs = purposes.map((x) => x.trackingType);
+  for (const { purpose, preference } of Object.values(columnToPurposeName)) {
+    if (!purposeSlugs.includes(purpose)) {
+      throw new Error(`Invalid purpose slug: ${purpose}, expected: ${purposeSlugs.join(', ')}`);
+    }
+    if (
+      preference !== null &&
+      !preferenceTopics.some((x) => x.slug === preference && x.purpose.trackingType === purpose)
+    ) {
+      const allowedTopics = preferenceTopics
+        .filter((x) => x.purpose.trackingType === purpose)
+        .map((x) => x.slug);
+      throw new Error(
+        `Invalid preference slug: ${preference} for purpose: ${purpose}. ` +
+          `Allowed preference slugs for purpose are: ${allowedTopics.join(',')}`,
+      );
+    }
+  }
+
+  const config: PreferenceImportConfig = {
+    partition,
+    columnToIdentifier,
+    columnToPurposeName,
+    skipWorkflowTriggers,
+    ...(columnToMetadata ? { columnToMetadata } : {}),
+    ...(localeColumn ? { localeColumn } : {}),
+    ...(birthDateColumn ? { birthDateColumn } : {}),
+    ...(sourceSystem ? { sourceSystem } : {}),
+    ...(mergeRecordsOnConflict !== undefined ? { mergeRecordsOnConflict } : {}),
+    ...(timestampColumn && timestampColumn !== NONE_PREFERENCE_MAP ? { timestampColumn } : {}),
+  };
+  const topicLikes: PreferenceTopicLike[] = preferenceTopics.map((topic) => ({
+    purpose: topic.purpose.trackingType,
+    slug: topic.slug,
+    type: topic.type,
+  }));
+  const importCreatedAt = new Date().toISOString();
   const out: Record<string, PreferenceUpdateItem> = {};
 
   for (const [userId, row] of Object.entries(merged)) {
-    const ts =
-      timestampColumn === NONE_PREFERENCE_MAP || !timestampColumn
-        ? new Date()
-        : new Date(row[timestampColumn]);
-
-    const updates = getPreferenceUpdatesFromRow({
+    const item = mapPreferenceRowToUpdate({
       row,
-      columnToPurposeName,
-      preferenceTopics,
-      purposeSlugs,
+      config,
+      importCreatedAt,
+      preferenceTopics: topicLikes,
     });
 
-    const identifiers = getPreferenceIdentifiersFromRow({
-      row,
-      columnToIdentifier,
-    });
-
-    const metadata = columnToMetadata
-      ? getPreferenceMetadataFromRow({ row, columnToMetadata })
-      : undefined;
-
-    const locale = localeColumn ? row[localeColumn]?.trim() : undefined;
-    const birthDateValue = birthDateColumn ? row[birthDateColumn]?.trim() : undefined;
-    const birthDate = birthDateValue ? validateBirthDate(birthDateValue) : undefined;
+    const purposesList = item.purposes ?? [];
+    // The shared mapper does not check option slug membership. Keep the
+    // long-standing check for single-select values at this entry point.
+    for (const purposeEntry of purposesList) {
+      for (const preferenceEntry of purposeEntry.preferences ?? []) {
+        const { selectValue } = preferenceEntry.choice;
+        if (selectValue === undefined || selectValue === null) {
+          continue;
+        }
+        const topic = preferenceTopics.find(
+          (x) =>
+            x.slug === preferenceEntry.topic && x.purpose.trackingType === purposeEntry.purpose,
+        );
+        if (topic?.type !== PreferenceTopicType.Select) {
+          continue;
+        }
+        const optionSlugs = topic.preferenceOptionValues.map(({ slug }) => slug);
+        if (!optionSlugs.includes(selectValue)) {
+          throw new Error(
+            `Invalid value for select preference: ${preferenceEntry.topic}, expected one of: ` +
+              `${optionSlugs.join(', ')}, got: ${selectValue}`,
+          );
+        }
+      }
+    }
 
     out[userId] = {
-      identifiers,
-      partition,
-      timestamp: ts.toISOString(),
-      purposes: Object.entries(updates).map(([purpose, value]) => ({
-        ...value,
-        purpose,
-        ...(sourceSystem ? { sourceSystem } : {}),
+      ...item,
+      purposes: purposesList.map((purposeEntry) => ({
+        ...purposeEntry,
         workflowSettings: {
           attributes: workflowAttrs,
           isSilent,
@@ -157,10 +194,6 @@ export function buildPendingUpdates(
           ...(forceTriggerWorkflows ? { forceTriggerWorkflow: forceTriggerWorkflows } : {}),
         },
       })),
-      ...(metadata && metadata.length > 0 ? { metadata } : {}),
-      ...(locale ? { locale } : {}),
-      ...(birthDate ? { birthDate } : {}),
-      ...(mergeRecordsOnConflict !== undefined ? { options: { mergeRecordsOnConflict } } : {}),
     };
   }
 

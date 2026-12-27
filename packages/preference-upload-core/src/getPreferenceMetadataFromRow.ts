@@ -1,7 +1,9 @@
 import type { ColumnMetadataMap } from './codecs.js';
+import { extractMetadataFromRow } from './mapPreferenceRowToUpdate.js';
 
 /**
  * Extract metadata values from a CSV row based on the column-to-metadata mapping.
+ * Values are trimmed, and blank or null-like cells are skipped.
  *
  * @param options - Options for extracting metadata
  * @returns Array of metadata key-value pairs for the preference store API
@@ -19,22 +21,5 @@ export function getPreferenceMetadataFromRow({
   /** Metadata value from the CSV row */
   value: string;
 }> {
-  return Object.entries(columnToMetadata)
-    .map(([columnName, { key }]) => {
-      const value = row[columnName];
-      // Skip if no value in the row or empty string
-      if (value === undefined || value === '') {
-        return null;
-      }
-      return { key, value };
-    })
-    .filter(
-      (
-        x,
-      ): x is {
-        /** Metadata key name */ key: string;
-        /** Metadata value from the CSV row */
-        value: string;
-      } => x !== null,
-    );
+  return extractMetadataFromRow(row, columnToMetadata);
 }

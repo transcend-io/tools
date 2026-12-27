@@ -1,8 +1,7 @@
 import { PreferenceStorePurposeResponse, PreferenceTopicType } from '@transcend-io/privacy-types';
-import { apply } from '@transcend-io/type-utils';
-import { splitCsvToList } from '@transcend-io/utils';
 
 import { PurposeRowMapping } from './codecs.js';
+import { mapPurposesFromRow } from './mapPreferenceRowToUpdate.js';
 import type { PreferenceTopic } from './types.js';
 
 /**
@@ -23,16 +22,18 @@ import type { PreferenceTopic } from './types.js';
  *  'has_topic_2': 'Option 1'
  * }
  *
- * OMISSION RULE:
- * - If `valueMapping[row[columnName]]`
- *   returns `undefined` or `null`, we **omit** that column entirely (do not set purpose enabled, do not push a preference).
- *   - For MultiSelect, **each token** is treated independently: tokens that map to `undefined|null` are skipped;
- *       if all tokens are skipped, nothing is pushed.
- * - We still validate **types** for mapped values (e.g., boolean must map to boolean, select must map to string, etc.).
+ * Cell resolution follows the shared strict rules in
+ * `mapPurposesFromRow`: cells trim before mapping, a null mapping or a
+ * null-like cell omits the column, unmapped non-empty values throw, and
+ * conflicting values for one purpose or topic throw instead of letting
+ * the last column win. Every purpose touched must end up with an
+ * `enabled` value, or this throws.
  *
- * NOTE:
- * - Final shape must have `enabled` for every purpose touched (enforced by `apply` below). If you omit all top-level purpose mappings,
- *   but emit preferences, this will throw at the end. This preserves the existing “enabled required” contract.
+ * This legacy entry point keeps the checks the shared mapper does not
+ * do: the purpose slug must be in `purposeSlugs`, the preference topic
+ * must exist for the purpose, and single-select values must be known
+ * option slugs. New callers should prefer `mapPreferenceRowToUpdate`
+ * with a `PreferenceImportConfig`.
  *
  * @param options - Options
  * @returns The parsed row
@@ -54,204 +55,75 @@ export function getPreferenceUpdatesFromRow({
 }): {
   [k in string]: Omit<PreferenceStorePurposeResponse, 'purpose'>;
 } {
-  // Create a result object to store the parsed preferences
-  const result: {
-    [k in string]: Partial<PreferenceStorePurposeResponse>;
-  } = {};
-
-  // Iterate over each column and map to the purpose or preference
-  Object.entries(columnToPurposeName).forEach(
-    ([columnName, { purpose, preference, valueMapping }]) => {
-      // Ensure the purpose is valid
-      if (!purposeSlugs.includes(purpose)) {
-        throw new Error(`Invalid purpose slug: ${purpose}, expected: ${purposeSlugs.join(', ')}`);
-      }
-
-      // The raw value from the CSV row for this column
-      const rawValue = row[columnName] ?? '';
-
-      // Check if parsing a preference or just the top level purpose
-      if (preference) {
-        const preferenceTopic = preferenceTopics.find(
-          (x) => x.slug === preference && x.purpose.trackingType === purpose,
-        );
-        if (!preferenceTopic) {
-          const allowedTopics = preferenceTopics
-            .filter((x) => x.purpose.trackingType === purpose)
-            .map((x) => x.slug);
-          throw new Error(
-            `Invalid preference slug: ${preference} for purpose: ${purpose}. ` +
-              `Allowed preference slugs for purpose are: ${allowedTopics.join(',')}`,
-          );
-        }
-
-        // Ensure destination array
-        if (!result[purpose]) {
-          result[purpose] = {
-            preferences: [],
-          };
-        }
-        if (!result[purpose].preferences) {
-          result[purpose].preferences = [];
-        }
-
-        // handle each type of preference
-        switch (preferenceTopic.type) {
-          case PreferenceTopicType.Boolean: {
-            const mappedValue = valueMapping[rawValue];
-            // Throw error on missing mapping
-            if (mappedValue === undefined && rawValue !== '') {
-              throw new Error(
-                `No preference mapping found for value "${rawValue}" in column ` +
-                  `"${columnName}" (purpose=${purpose}, preference=${preference})`,
-              );
-            }
-
-            // Purposefully missing mapping
-            if (mappedValue === null || mappedValue === undefined) {
-              return;
-            }
-
-            // Ensure boolean
-            if (typeof mappedValue !== 'boolean') {
-              throw new Error(
-                `Invalid value for boolean preference: ${preference}, expected boolean, got: ${rawValue}`,
-              );
-            }
-            result[purpose].preferences!.push({
-              topic: preference,
-              choice: { booleanValue: mappedValue },
-            });
-            break;
-          }
-
-          case PreferenceTopicType.Select: {
-            const mappedValue = valueMapping[rawValue];
-            // Throw error on missing mapping
-            if (mappedValue === undefined && rawValue !== '') {
-              throw new Error(
-                `No preference mapping found for value "${rawValue}" in column ` +
-                  `"${columnName}" (purpose=${purpose}, preference=${preference})`,
-              );
-            }
-
-            // Omit if null
-            if (mappedValue === null || mappedValue === undefined) {
-              return;
-            }
-
-            // Ensure string
-            if (typeof mappedValue !== 'string') {
-              throw new Error(
-                `Invalid value for select preference: ${preference}, expected string, got: ${rawValue}`,
-              );
-            }
-            const trimmed = mappedValue.trim() || null;
-
-            if (
-              trimmed &&
-              !preferenceTopic.preferenceOptionValues.map(({ slug }) => slug).includes(trimmed)
-            ) {
-              throw new Error(
-                `Invalid value for select preference: ${preference}, expected one of: ` +
-                  `${preferenceTopic.preferenceOptionValues
-                    .map(({ slug }) => slug)
-                    .join(', ')}, got: ${rawValue}`,
-              );
-            }
-
-            result[purpose].preferences!.push({
-              topic: preference,
-              choice: { selectValue: trimmed },
-            });
-            break;
-          }
-
-          case PreferenceTopicType.MultiSelect: {
-            if (typeof rawValue !== 'string') {
-              throw new Error(
-                `Invalid value for multi select preference: ${preference}, expected string, got: ${rawValue}`,
-              );
-            }
-
-            // IMPORTANT: Do NOT rely on valueMapping[rawValue] for CSV.
-            // Split and map per token with the new rule.
-            const selectValues = splitCsvToList(rawValue)
-              .map((token) => {
-                const tokenMapped = valueMapping[token];
-                // Throw error on missing mapping
-                if (tokenMapped === undefined && rawValue !== '') {
-                  throw new Error(
-                    `No preference mapping found for multi select token "${rawValue}" in column ` +
-                      `"${columnName}" (purpose=${purpose}, preference=${preference})`,
-                  );
-                }
-
-                // Omit if null
-                if (tokenMapped === null || tokenMapped === undefined) {
-                  return null;
-                }
-
-                // Ensure string
-                if (typeof tokenMapped !== 'string') {
-                  throw new Error(
-                    `Invalid value for multi select preference: ${preference}, ` +
-                      `expected one of: ${preferenceTopic.preferenceOptionValues
-                        .map(({ slug }) => slug)
-                        .join(', ')}, got: ${token}`,
-                  );
-                }
-                return tokenMapped;
-              })
-              .filter((x): x is string => x !== null)
-              .sort((a, b) => a.localeCompare(b));
-
-            // Only push if at least one mapped token survived
-            if (selectValues.length > 0) {
-              result[purpose].preferences!.push({
-                topic: preference,
-                choice: { selectValues },
-              });
-            }
-            break;
-          }
-
-          default:
-            throw new Error(`Unknown preference type: ${preferenceTopic.type}`);
-        }
-      } else {
-        // Top-level purpose (no preference)
-        const mappedValue = valueMapping[rawValue];
-        if (mappedValue === undefined && rawValue !== '') {
-          throw new Error(
-            `No preference mapping found for value "${rawValue}" in column ` +
-              `"${columnName}" (purpose=${purpose}, preference=∅) ${JSON.stringify(row)}`,
-          );
-        }
-        if (mappedValue === null) {
-          return; // Omit if null
-        }
-
-        if (!result[purpose]) {
-          // Top-level purpose: set enabled strictly from mapped boolean
-          result[purpose] = { enabled: mappedValue === true };
-        } else {
-          // Preserve preferences; update enabled
-          result[purpose].enabled = mappedValue === true;
-        }
-      }
-    },
-  );
-
-  // Ensure that enabled is provided for any purpose that appears.
-  // (This preserves the prior contract and existing tests.)
-  return apply(result, (x, purposeName) => {
-    if (typeof x.enabled !== 'boolean') {
-      throw new Error(`No mapping provided for purpose.enabled=true/false value: ${purposeName}`);
+  for (const { purpose, preference } of Object.values(columnToPurposeName)) {
+    if (!purposeSlugs.includes(purpose)) {
+      throw new Error(`Invalid purpose slug: ${purpose}, expected: ${purposeSlugs.join(', ')}`);
     }
-    return {
-      ...x,
-      enabled: x.enabled!,
-    };
+    if (preference !== null) {
+      const preferenceTopic = preferenceTopics.find(
+        (x) => x.slug === preference && x.purpose.trackingType === purpose,
+      );
+      if (!preferenceTopic) {
+        const allowedTopics = preferenceTopics
+          .filter((x) => x.purpose.trackingType === purpose)
+          .map((x) => x.slug);
+        throw new Error(
+          `Invalid preference slug: ${preference} for purpose: ${purpose}. ` +
+            `Allowed preference slugs for purpose are: ${allowedTopics.join(',')}`,
+        );
+      }
+    }
+  }
+
+  const topicTypeByPreference = new Map<string, string>();
+  for (const topic of preferenceTopics) {
+    const key = `${topic.purpose.trackingType}\u0000${topic.slug}`;
+    if (!topicTypeByPreference.has(key)) {
+      topicTypeByPreference.set(key, topic.type);
+    }
+  }
+
+  // This entry point never learned which columns carry identifiers, so
+  // no column is skipped as identifier-only here. Callers that know
+  // should use mapPreferenceRowToUpdate, which skips them.
+  const mapped = mapPurposesFromRow({
+    row,
+    columnToPurposeName,
+    identifierColumns: new Set<string>(),
+    topicTypeByPreference,
   });
+
+  // The shared mapper does not check option slug membership. Keep the
+  // long-standing check for single-select values at this entry point.
+  for (const [purpose, value] of mapped) {
+    for (const preferenceEntry of value.preferences) {
+      const { selectValue } = preferenceEntry.choice;
+      if (selectValue === undefined || selectValue === null) {
+        continue;
+      }
+      const topic = preferenceTopics.find(
+        (x) => x.slug === preferenceEntry.topic && x.purpose.trackingType === purpose,
+      );
+      if (topic?.type !== PreferenceTopicType.Select) {
+        continue;
+      }
+      const optionSlugs = topic.preferenceOptionValues.map(({ slug }) => slug);
+      if (!optionSlugs.includes(selectValue)) {
+        throw new Error(
+          `Invalid value for select preference: ${preferenceEntry.topic}, expected one of: ` +
+            `${optionSlugs.join(', ')}, got: ${selectValue}`,
+        );
+      }
+    }
+  }
+
+  return Object.fromEntries(
+    [...mapped.entries()].map(([purpose, value]) => [
+      purpose,
+      {
+        enabled: value.enabled!,
+        ...(value.preferences.length > 0 ? { preferences: value.preferences } : {}),
+      },
+    ]),
+  );
 }
