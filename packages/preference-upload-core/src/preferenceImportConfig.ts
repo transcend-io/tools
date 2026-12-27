@@ -1,9 +1,6 @@
-import {
-  ColumnIdentifierMap,
-  ColumnMetadataMap,
-  ColumnPurposeMap,
-} from '@transcend-io/preference-upload-core';
 import * as t from 'io-ts';
+
+import { ColumnIdentifierMap, ColumnMetadataMap, ColumnPurposeMap } from './codecs.js';
 
 /**
  * Saved config for a managed preference import.

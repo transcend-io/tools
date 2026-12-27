@@ -1,4 +1,4 @@
-import { isIsoDateOrDateTime } from './isIsoDateOrDateTime.js';
+import { isIsoDateOrDateTime } from '@transcend-io/preference-upload-core';
 
 /** Shape guessed from a single trimmed CSV cell value. */
 export enum PreferenceCsvValueShape {
