@@ -166,6 +166,9 @@ export const FileFormatState = t.intersection([
 /** Override type */
 export type FileFormatState = t.TypeOf<typeof FileFormatState>;
 
+/** Sentinel value indicating no timestamp/format column was selected */
+export const NONE_PREFERENCE_MAP = '[NONE]';
+
 /**
  * This is the type of the receipts that are stored in the file
  * that is used to track the state of the upload process.

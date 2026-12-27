@@ -1,7 +1,5 @@
 export * from './codecs.js';
 export * from './types.js';
-export * from './getPreferenceMetadataFromRow.js';
-export * from './getPreferenceIdentifiersFromRow.js';
 export * from './getUniquePreferenceIdentifierNamesFromRow.js';
 export * from './getPreferenceUpdatesFromRow.js';
 export {
