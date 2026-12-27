@@ -67,7 +67,7 @@ export interface PreferenceImportValidationResult {
   };
 }
 
-/** Values that clearly mean "no preference recorded" and map to null. Mirrors the CLI. */
+/** Values that clearly mean "no preference recorded" and map to null. */
 const NULL_VALUES = new Set(['', 'undefined', 'null', 'none', 'n/a', 'na']);
 
 /**
@@ -76,7 +76,7 @@ const NULL_VALUES = new Set(['', 'undefined', 'null', 'none', 'n/a', 'na']);
  * @param value - Raw CSV cell value
  * @returns true when the value should be treated as null (no preference)
  */
-function looksNull(value: string): boolean {
+export function looksNull(value: string): boolean {
   return NULL_VALUES.has(value.trim().toLowerCase());
 }
 
