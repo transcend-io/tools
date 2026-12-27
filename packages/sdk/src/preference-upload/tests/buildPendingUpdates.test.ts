@@ -232,6 +232,25 @@ describe('buildPendingUpdates', () => {
     ).toThrow(/Invalid birthDate/);
   });
 
+  it('rethrows mapping errors with the row position and no identifier', () => {
+    let message = '';
+    try {
+      buildPendingUpdates({
+        ...baseParams,
+        safe: {
+          'a@example.com': rowA,
+          'b@example.com': { ...rowB, marketing: 'maybe' },
+        },
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+
+    expect(message).toContain('row 3');
+    expect(message).toContain('No preference mapping found');
+    expect(message).not.toContain('b@example.com');
+  });
+
   it('rejects full birth dates with a day outside 01-31', () => {
     for (const bad of ['1990-02-99', '1990-05-00', '1990-05-32']) {
       expect(() =>

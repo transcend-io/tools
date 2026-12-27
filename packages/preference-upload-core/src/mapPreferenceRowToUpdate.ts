@@ -35,6 +35,112 @@ export interface MappedPurpose {
 }
 
 /**
+ * Check that every purpose slug in the column mapping is known and every
+ * mapped preference topic exists for its purpose. Callers that map rows
+ * without a separate validation step run this once before mapping.
+ *
+ * @param options - Options
+ */
+export function assertValidPurposeAndPreferenceSlugs({
+  /** Mapping from column name to purpose/preference slugs */
+  columnToPurposeName,
+  /** The set of allowed purpose slugs */
+  purposeSlugs,
+  /** The loaded preference topics */
+  preferenceTopics,
+}: {
+  /** Mapping from column name to purpose/preference slugs */
+  columnToPurposeName: Record<string, { purpose: string; preference: string | null }>;
+  /** The set of allowed purpose slugs */
+  purposeSlugs: readonly string[];
+  /** The loaded preference topics */
+  preferenceTopics: readonly { slug: string; purpose: { trackingType: string } }[];
+}): void {
+  for (const { purpose, preference } of Object.values(columnToPurposeName)) {
+    if (!purposeSlugs.includes(purpose)) {
+      throw new Error(`Invalid purpose slug: ${purpose}, expected: ${purposeSlugs.join(', ')}`);
+    }
+    if (preference !== null) {
+      const preferenceTopic = preferenceTopics.find(
+        (x) => x.slug === preference && x.purpose.trackingType === purpose,
+      );
+      if (!preferenceTopic) {
+        const allowedTopics = preferenceTopics
+          .filter((x) => x.purpose.trackingType === purpose)
+          .map((x) => x.slug);
+        throw new Error(
+          `Invalid preference slug: ${preference} for purpose: ${purpose}. ` +
+            `Allowed preference slugs for purpose are: ${allowedTopics.join(',')}`,
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Check that every single-select preference value in mapped purposes is a
+ * known option slug for its topic. The shared mapper does not check option
+ * membership, so entry points without a validation step run this after
+ * mapping.
+ *
+ * @param options - Options
+ */
+export function assertSingleSelectOptionValues({
+  /** Mapped purpose entries to check */
+  purposes,
+  /** The loaded preference topics */
+  preferenceTopics,
+}: {
+  /** Mapped purpose entries to check */
+  purposes: readonly {
+    /** Purpose slug */
+    purpose: string;
+    /** Mapped preference choices for the purpose */
+    preferences?:
+      | readonly {
+          /** Preference topic slug */
+          topic: string;
+          /** Mapped choice */
+          choice: { selectValue?: string | null };
+        }[]
+      | null;
+  }[];
+  /** The loaded preference topics */
+  preferenceTopics: readonly {
+    /** Preference topic slug */
+    slug: string;
+    /** Owning purpose */
+    purpose: { trackingType: string };
+    /** Topic type */
+    type: string;
+    /** Known option values for select topics */
+    preferenceOptionValues: readonly { slug: string }[];
+  }[];
+}): void {
+  for (const purposeEntry of purposes) {
+    for (const preferenceEntry of purposeEntry.preferences ?? []) {
+      const { selectValue } = preferenceEntry.choice;
+      if (selectValue === undefined || selectValue === null) {
+        continue;
+      }
+      const topic = preferenceTopics.find(
+        (x) => x.slug === preferenceEntry.topic && x.purpose.trackingType === purposeEntry.purpose,
+      );
+      if (topic?.type !== PreferenceTopicType.Select) {
+        continue;
+      }
+      const optionSlugs = topic.preferenceOptionValues.map(({ slug }) => slug);
+      if (!optionSlugs.includes(selectValue)) {
+        throw new Error(
+          `Invalid value for select preference: ${preferenceEntry.topic}, expected one of: ` +
+            `${optionSlugs.join(', ')}, got: ${selectValue}`,
+        );
+      }
+    }
+  }
+}
+
+/**
  * Extract preference store identifiers from a CSV row, trimmed, skipping
  * blank and null-like cells.
  *
@@ -195,9 +301,28 @@ export function mapPurposesFromRow({
       );
     }
     const topicKey = `${purpose}\u0000${preference}`;
-    const isMultiSelectTopic =
-      topicTypeByPreference.get(topicKey) === PreferenceTopicType.MultiSelect;
+    const topicType = topicTypeByPreference.get(topicKey);
+    const isMultiSelectTopic = topicType === PreferenceTopicType.MultiSelect;
     const isKnownSingleSelectTopic = topicTypeByPreference.has(topicKey) && !isMultiSelectTopic;
+    // A mapped value whose kind does not fit the loaded topic type throws,
+    // matching the validator. Topics the caller did not load keep the
+    // resolved kind, since there is no type to check against.
+    if (
+      topicType === PreferenceTopicType.Boolean &&
+      resolved.kind !== ResolvedPreferenceCellKind.Boolean
+    ) {
+      throw new TypeError(
+        `Invalid mapping for preference "${preference}" of purpose "${purpose}" in column "${columnName}": expected a boolean mapping.`,
+      );
+    }
+    if (
+      (topicType === PreferenceTopicType.Select || topicType === PreferenceTopicType.MultiSelect) &&
+      resolved.kind === ResolvedPreferenceCellKind.Boolean
+    ) {
+      throw new TypeError(
+        `Invalid mapping for preference "${preference}" of purpose "${purpose}" in column "${columnName}": expected a string mapping.`,
+      );
+    }
     let preferenceEntry: Preference | undefined;
     if (resolved.kind === ResolvedPreferenceCellKind.Boolean) {
       preferenceEntry = {

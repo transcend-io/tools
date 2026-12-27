@@ -1179,4 +1179,112 @@ describe('mapPreferenceRowToUpdate', () => {
     expect(message).toContain('single-select topic');
     expect(message).not.toContain('daily');
   });
+
+  it('throws when a boolean topic maps to a string value', () => {
+    // Why: a boolean topic can only store booleanValue, so a string
+    //   mapping must fail here instead of emitting selectValue.
+    // Given: a topic loaded as boolean and a cell mapping to a string.
+    // When: the row is mapped.
+    // Then: mapping throws the boolean-mapping error.
+    expect(() =>
+      mapPreferenceRowToUpdate({
+        row: {
+          email: 'person@example.com',
+          marketing_opt_in: 'true',
+          product_alerts: 'yes',
+        },
+        config: {
+          ...baseConfig,
+          columnToPurposeName: {
+            ...baseConfig.columnToPurposeName,
+            product_alerts: {
+              purpose: 'Marketing',
+              preference: 'ProductAlerts',
+              valueMapping: { yes: 'YES', no: 'NO' },
+            },
+          },
+        },
+        importCreatedAt: IMPORT_CREATED_AT,
+        preferenceTopics: [
+          {
+            purpose: 'Marketing',
+            slug: 'ProductAlerts',
+            type: PreferenceTopicType.Boolean,
+          },
+        ],
+      }),
+    ).toThrow(/expected a boolean mapping/);
+  });
+
+  it('throws when a select topic maps to a boolean value', () => {
+    // Why: a select topic can only store selectValue, so a boolean
+    //   mapping must fail here instead of emitting booleanValue.
+    // Given: a topic loaded as select and a cell mapping to true.
+    // When: the row is mapped.
+    // Then: mapping throws the string-mapping error.
+    expect(() =>
+      mapPreferenceRowToUpdate({
+        row: {
+          email: 'person@example.com',
+          marketing_opt_in: 'true',
+          news_frequency: 'true',
+        },
+        config: {
+          ...baseConfig,
+          columnToPurposeName: {
+            ...baseConfig.columnToPurposeName,
+            news_frequency: {
+              purpose: 'Marketing',
+              preference: 'NewsFrequency',
+              valueMapping: { true: true, false: false },
+            },
+          },
+        },
+        importCreatedAt: IMPORT_CREATED_AT,
+        preferenceTopics: [
+          {
+            purpose: 'Marketing',
+            slug: 'NewsFrequency',
+            type: PreferenceTopicType.Select,
+          },
+        ],
+      }),
+    ).toThrow(/expected a string mapping/);
+  });
+
+  it('throws when a multi-select topic maps to a boolean value', () => {
+    // Why: a multi-select topic can only store selectValues, so a boolean
+    //   mapping must fail here instead of emitting booleanValue.
+    // Given: a topic loaded as multi-select and a cell mapping to true.
+    // When: the row is mapped.
+    // Then: mapping throws the string-mapping error.
+    expect(() =>
+      mapPreferenceRowToUpdate({
+        row: {
+          email: 'person@example.com',
+          marketing_opt_in: 'true',
+          channels: 'true',
+        },
+        config: {
+          ...baseConfig,
+          columnToPurposeName: {
+            ...baseConfig.columnToPurposeName,
+            channels: {
+              purpose: 'Marketing',
+              preference: 'ContactChannels',
+              valueMapping: { true: true, false: false },
+            },
+          },
+        },
+        importCreatedAt: IMPORT_CREATED_AT,
+        preferenceTopics: [
+          {
+            purpose: 'Marketing',
+            slug: 'ContactChannels',
+            type: PreferenceTopicType.MultiSelect,
+          },
+        ],
+      }),
+    ).toThrow(/expected a string mapping/);
+  });
 });

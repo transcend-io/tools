@@ -1,7 +1,11 @@
-import { PreferenceStorePurposeResponse, PreferenceTopicType } from '@transcend-io/privacy-types';
+import { PreferenceStorePurposeResponse } from '@transcend-io/privacy-types';
 
 import { PurposeRowMapping } from './codecs.js';
-import { mapPurposesFromRow } from './mapPreferenceRowToUpdate.js';
+import {
+  assertSingleSelectOptionValues,
+  assertValidPurposeAndPreferenceSlugs,
+  mapPurposesFromRow,
+} from './mapPreferenceRowToUpdate.js';
 import type { PreferenceTopic } from './types.js';
 
 /**
@@ -55,25 +59,11 @@ export function getPreferenceUpdatesFromRow({
 }): {
   [k in string]: Omit<PreferenceStorePurposeResponse, 'purpose'>;
 } {
-  for (const { purpose, preference } of Object.values(columnToPurposeName)) {
-    if (!purposeSlugs.includes(purpose)) {
-      throw new Error(`Invalid purpose slug: ${purpose}, expected: ${purposeSlugs.join(', ')}`);
-    }
-    if (preference !== null) {
-      const preferenceTopic = preferenceTopics.find(
-        (x) => x.slug === preference && x.purpose.trackingType === purpose,
-      );
-      if (!preferenceTopic) {
-        const allowedTopics = preferenceTopics
-          .filter((x) => x.purpose.trackingType === purpose)
-          .map((x) => x.slug);
-        throw new Error(
-          `Invalid preference slug: ${preference} for purpose: ${purpose}. ` +
-            `Allowed preference slugs for purpose are: ${allowedTopics.join(',')}`,
-        );
-      }
-    }
-  }
+  assertValidPurposeAndPreferenceSlugs({
+    columnToPurposeName,
+    purposeSlugs,
+    preferenceTopics,
+  });
 
   const topicTypeByPreference = new Map<string, string>();
   for (const topic of preferenceTopics) {
@@ -95,27 +85,13 @@ export function getPreferenceUpdatesFromRow({
 
   // The shared mapper does not check option slug membership. Keep the
   // long-standing check for single-select values at this entry point.
-  for (const [purpose, value] of mapped) {
-    for (const preferenceEntry of value.preferences) {
-      const { selectValue } = preferenceEntry.choice;
-      if (selectValue === undefined || selectValue === null) {
-        continue;
-      }
-      const topic = preferenceTopics.find(
-        (x) => x.slug === preferenceEntry.topic && x.purpose.trackingType === purpose,
-      );
-      if (topic?.type !== PreferenceTopicType.Select) {
-        continue;
-      }
-      const optionSlugs = topic.preferenceOptionValues.map(({ slug }) => slug);
-      if (!optionSlugs.includes(selectValue)) {
-        throw new Error(
-          `Invalid value for select preference: ${preferenceEntry.topic}, expected one of: ` +
-            `${optionSlugs.join(', ')}, got: ${selectValue}`,
-        );
-      }
-    }
-  }
+  assertSingleSelectOptionValues({
+    purposes: [...mapped.entries()].map(([purpose, value]) => ({
+      purpose,
+      preferences: value.preferences,
+    })),
+    preferenceTopics,
+  });
 
   return Object.fromEntries(
     [...mapped.entries()].map(([purpose, value]) => [
