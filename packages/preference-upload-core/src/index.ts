@@ -8,3 +8,8 @@ export * from './checkIfPendingPreferenceUpdatesAreNoOp.js';
 export * from './checkIfPendingPreferenceUpdatesCauseConflict.js';
 export * from './buildConsentChunks.js';
 export * from './getComparisonTimeForRecord.js';
+export * from './preferenceImportConfig.js';
+export * from './resolvePreferenceCell.js';
+export * from './normalizePreferenceImportDates.js';
+export * from './enums.js';
+export * from './validatePreferenceCsvRows.js';

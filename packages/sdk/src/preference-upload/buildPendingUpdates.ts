@@ -2,6 +2,7 @@ import {
   getPreferenceIdentifiersFromRow,
   getPreferenceMetadataFromRow,
   getPreferenceUpdatesFromRow,
+  isValidPreferenceImportBirthDate,
   NONE_PREFERENCE_MAP,
   type ColumnIdentifierMap,
   type ColumnMetadataMap,
@@ -54,14 +55,8 @@ export interface BuildPendingParams {
   mergeRecordsOnConflict?: boolean;
 }
 
-function validateBirthDate(value: string): string {
-  const fullDate = /^(\d{4})-(0[1-9]|1[0-2])-(\d{2})$/.exec(value);
-  const day = fullDate ? Number(fullDate[3]) : undefined;
-  const isValid =
-    (fullDate !== null && day !== undefined && day >= 1 && day <= 31) ||
-    /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ||
-    /^(0[1-9]|1[0-2])-\d{4}$/.test(value);
-  if (!isValid) {
+function toValidBirthDate(value: string): string {
+  if (!isValidPreferenceImportBirthDate(value)) {
     throw new Error(`Invalid birthDate "${value}". Expected YYYY-MM-DD, YYYY-MM, or MM-YYYY.`);
   }
   return value;
@@ -140,7 +135,7 @@ export function buildPendingUpdates(
 
     const locale = localeColumn ? row[localeColumn]?.trim() : undefined;
     const birthDateValue = birthDateColumn ? row[birthDateColumn]?.trim() : undefined;
-    const birthDate = birthDateValue ? validateBirthDate(birthDateValue) : undefined;
+    const birthDate = birthDateValue ? toValidBirthDate(birthDateValue) : undefined;
 
     out[userId] = {
       identifiers,
