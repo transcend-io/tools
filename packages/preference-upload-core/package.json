@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/preference-upload-core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Preference CSV row mapping for Transcend uploads.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/preference-upload-core",
   "license": "Apache-2.0",

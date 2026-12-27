@@ -1,5 +1,14 @@
 # @transcend-io/mcp-server-consent
 
+## 1.9.1
+
+### Patch Changes
+
+- Updated dependencies [7c626d2]
+- Updated dependencies [f9beae3]
+  - @transcend-io/sdk@5.0.0
+  - @transcend-io/mcp-server-base@5.1.1
+
 ## 1.9.0
 
 ### Minor Changes
