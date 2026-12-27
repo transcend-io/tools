@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { mapPreferenceRowToUpdate } from '../mapPreferenceRowToUpdate.js';
 import type { PreferenceImportConfig } from '../preferenceImportConfig.js';
 import type { PreferenceTopicLike } from '../resolvePreferenceCell.js';
-import { validatePreferenceImportRows } from '../validatePreferenceCsvRows.js';
+import {
+  validatePreferenceCsvRowsAgainstConfig,
+  validatePreferenceImportRows,
+} from '../validatePreferenceCsvRows.js';
 
 const config: PreferenceImportConfig = {
   partition: 'preference-store',
@@ -1106,6 +1109,239 @@ describe('validatePreferenceImportRows', () => {
       rowNumber: 3,
       column: 'marketing_opt_in',
       code: 'unmapped-value',
+    });
+  });
+
+  it('flags a single-token cell mapped to a boolean on a multi-select topic', () => {
+    // Why: a one-token cell mapped as a whole to a boolean resolves as a
+    //   boolean, which the mapper cannot turn into select values, so
+    //   validation must flag it like a boolean token in a longer cell.
+    // Given: a multi-select cell whose only token maps to true.
+    // When: the row is validated with topics.
+    // Then: the cell is an unmapped-token issue naming the token.
+    const { issues } = validatePreferenceImportRows({
+      rows: [{ email: 'a@example.com', channels: 'sms', marketing_opt_in: 'true' }],
+      headers: ['email', 'channels', 'marketing_opt_in'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { sms: true },
+          },
+        },
+      },
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.MultiSelect,
+        },
+      ],
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      column: 'channels',
+      code: 'unmapped-token',
+    });
+    expect(issues[0]!.message).toContain('"sms"');
+  });
+
+  it('flags a string-mapped cell on a boolean topic', () => {
+    // Why: the mapper throws when a boolean topic resolves to a string,
+    //   so validation must flag the same cell instead of passing it.
+    // Given: a boolean topic whose cell maps to a string.
+    // When: the row is validated with topics.
+    // Then: the cell is an unmapped-value issue.
+    const { issues } = validatePreferenceImportRows({
+      rows: [{ email: 'a@example.com', flags: 'yes', marketing_opt_in: 'true' }],
+      headers: ['email', 'flags', 'marketing_opt_in'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          flags: {
+            purpose: 'Marketing',
+            preference: 'Flags',
+            valueMapping: { yes: 'YES' },
+          },
+        },
+      },
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'Flags',
+          type: PreferenceTopicType.Boolean,
+        },
+      ],
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      column: 'flags',
+      code: 'unmapped-value',
+    });
+    expect(issues[0]!.message).toContain('non-boolean');
+  });
+
+  it('flags a boolean-mapped cell on a select topic', () => {
+    // Why: the mapper throws when a select topic resolves to a boolean,
+    //   so validation must flag the same cell instead of passing it.
+    // Given: a select topic whose cell maps to a boolean.
+    // When: the row is validated with topics.
+    // Then: the cell is an unmapped-value issue.
+    const { issues } = validatePreferenceImportRows({
+      rows: [{ email: 'a@example.com', frequency: 'weekly', marketing_opt_in: 'true' }],
+      headers: ['email', 'frequency', 'marketing_opt_in'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          frequency: {
+            purpose: 'Marketing',
+            preference: 'Frequency',
+            valueMapping: { weekly: true },
+          },
+        },
+      },
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'Frequency',
+          type: PreferenceTopicType.Select,
+        },
+      ],
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      column: 'frequency',
+      code: 'unmapped-value',
+    });
+    expect(issues[0]!.message).toContain('non-string');
+  });
+
+  it('flags two purpose columns that enable the same purpose differently', () => {
+    // Why: mapping keeps only the last enabled value, so conflicting
+    //   purpose cells must fail validation instead of silently winning.
+    // Given: two purpose columns for one purpose with opposite values.
+    // When: the row is validated.
+    // Then: one conflicting-purpose-value issue names the second column.
+    const { issues } = validatePreferenceImportRows({
+      rows: [{ email: 'a@example.com', opt_in_a: 'true', opt_in_b: 'false' }],
+      headers: ['email', 'opt_in_a', 'opt_in_b'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          opt_in_a: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          opt_in_b: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+        },
+      },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      rowNumber: 2,
+      column: 'opt_in_b',
+      code: 'conflicting-purpose-value',
+    });
+  });
+});
+
+describe('validatePreferenceCsvRowsAgainstConfig', () => {
+  it('builds headers from row keys and numbers the first data row as row 2', () => {
+    // Why: positional callers pass no header list, so the adapter must
+    //   derive headers from row keys and keep the stored row model where
+    //   the header is row 1 and the first data row is row 2.
+    // Given: rows with an extra unmapped key and an unmapped value.
+    // When: the rows are validated through the positional entry point.
+    // Then: the header issue is row 1 and the data issue is row 2.
+    const { issues } = validatePreferenceCsvRowsAgainstConfig(
+      [{ email: 'a@example.com', marketing_opt_in: 'maybe', extra: 'x' }],
+      config,
+    );
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ rowNumber: 1, column: 'extra', code: 'unmapped-column' }),
+        expect.objectContaining({
+          rowNumber: 2,
+          column: 'marketing_opt_in',
+          code: 'unmapped-value',
+        }),
+      ]),
+    );
+  });
+
+  it('converts loaded topic purposes before routing multi-select cells', () => {
+    // Why: loaded topics carry a purpose object while the validator
+    //   matches purposes as slugs, so the adapter must convert them or
+    //   multi-select routing (and its per-token issues) is lost.
+    // Given: a multi-select cell with a boolean-mapped token.
+    // When: the rows are validated with the topic purpose loaded as an
+    //   object and as a slug string.
+    // Then: both forms flag the token as unmapped.
+    const multiConfig: PreferenceImportConfig = {
+      ...config,
+      columnToPurposeName: {
+        marketing_opt_in: {
+          purpose: 'Marketing',
+          preference: null,
+          valueMapping: { true: true, false: false },
+        },
+        channels: {
+          purpose: 'Marketing',
+          preference: 'ContactChannels',
+          valueMapping: { sms: true, email: 'EMAIL' },
+        },
+      },
+    };
+    const rows = [{ email: 'a@example.com', channels: 'sms,email', marketing_opt_in: 'true' }];
+    const loaded = validatePreferenceCsvRowsAgainstConfig(rows, multiConfig, {
+      preferenceTopics: [
+        {
+          purpose: { trackingType: 'Marketing' },
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.MultiSelect,
+        },
+      ],
+    });
+    expect(loaded.issues).toHaveLength(1);
+    expect(loaded.issues[0]).toMatchObject({
+      column: 'channels',
+      code: 'unmapped-token',
+    });
+    const slugged = validatePreferenceCsvRowsAgainstConfig(rows, multiConfig, {
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.MultiSelect,
+        },
+      ],
+    });
+    expect(slugged.issues).toHaveLength(1);
+    expect(slugged.issues[0]).toMatchObject({
+      column: 'channels',
+      code: 'unmapped-token',
     });
   });
 });
