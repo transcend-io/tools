@@ -3,11 +3,11 @@ import {
   checkIfPendingPreferenceUpdatesAreNoOp,
   checkIfPendingPreferenceUpdatesCauseConflict,
   FileMetadataState,
-  getPreferencesForIdentifiers,
   getPreferenceUpdatesFromRow,
   PreferenceState,
   type PreferenceTopic,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
+import { getPreferencesForIdentifiers } from '@transcend-io/sdk';
 import cliProgress from 'cli-progress';
 import colors from 'colors';
 import type { Got } from 'got';

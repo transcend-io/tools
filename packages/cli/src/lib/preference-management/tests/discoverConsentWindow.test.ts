@@ -1,8 +1,8 @@
+import { type PreferencesQueryFilter } from '@transcend-io/preference-upload-core';
 import {
   getBoundsFromConsentFilter,
   findEarliestDayWithData,
   findLatestDayWithData,
-  type PreferencesQueryFilter,
 } from '@transcend-io/sdk';
 import { startOfUtcDay } from '@transcend-io/utils';
 import { addDays } from 'date-fns';
@@ -34,7 +34,7 @@ vi.mock('../../../../../sdk/src/preference-management/pickConsentChunkMode.js', 
   pickConsentChunkMode: vi.fn(() => H.mode),
 }));
 
-vi.mock('../../../../../sdk/src/preference-management/getComparisonTimeForRecord.js', () => ({
+vi.mock('../../../../../preference-upload-core/src/getComparisonTimeForRecord.js', () => ({
   getComparisonTimeForRecord: vi.fn(
     (_mode: 'timestamp' | 'updated', item: any) =>
       // Our mock items carry a .t: Date

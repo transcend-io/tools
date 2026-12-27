@@ -1,11 +1,11 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
-import { PreferenceTopicType } from '@transcend-io/privacy-types';
 import {
   FileFormatState,
-  looksNull,
   type PreferenceTopic,
   type PurposeRowMapping,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
+import { PreferenceTopicType } from '@transcend-io/privacy-types';
+import { looksNull } from '@transcend-io/sdk';
 import { mapSeries, splitCsvToList } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';

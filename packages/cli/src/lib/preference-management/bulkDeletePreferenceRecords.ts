@@ -1,8 +1,8 @@
 import {
   DeletePreferenceRecordCliCsvRow,
   DeletePreferenceRecordsResponse,
-  withTransientRetry,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
+import { withTransientRetry } from '@transcend-io/sdk';
 import { decodeCodec } from '@transcend-io/type-utils';
 import { map } from '@transcend-io/utils';
 import colors from 'colors';

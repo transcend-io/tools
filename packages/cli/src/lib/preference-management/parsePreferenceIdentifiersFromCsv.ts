@@ -1,4 +1,4 @@
-import { FileMetadataState } from '@transcend-io/sdk';
+import { FileMetadataState } from '@transcend-io/preference-upload-core';
 import colors from 'colors';
 import inquirer from 'inquirer';
 import { uniq, groupBy, difference } from 'lodash-es';

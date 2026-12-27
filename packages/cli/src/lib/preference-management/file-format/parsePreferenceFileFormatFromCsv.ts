@@ -1,5 +1,5 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
-import { FileFormatState, NONE_PREFERENCE_MAP } from '@transcend-io/sdk';
+import { FileFormatState, NONE_PREFERENCE_MAP } from '@transcend-io/preference-upload-core';
 import colors from 'colors';
 import inquirer from 'inquirer';
 import { uniq, difference } from 'lodash-es';

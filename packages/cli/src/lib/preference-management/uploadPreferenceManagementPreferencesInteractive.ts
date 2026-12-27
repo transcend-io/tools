@@ -1,13 +1,15 @@
 import { PersistedState } from '@transcend-io/persisted-state';
+import {
+  getPreferenceUpdatesFromRow,
+  NONE_PREFERENCE_MAP,
+  PreferenceState,
+} from '@transcend-io/preference-upload-core';
 import { PreferenceUpdateItem } from '@transcend-io/privacy-types';
 import {
   buildTranscendGraphQLClient,
   createSombraGotInstance,
   fetchAllPurposes,
   fetchAllPreferenceTopics,
-  getPreferenceUpdatesFromRow,
-  NONE_PREFERENCE_MAP,
-  PreferenceState,
 } from '@transcend-io/sdk';
 import { apply } from '@transcend-io/type-utils';
 import { map } from '@transcend-io/utils';

@@ -1,6 +1,7 @@
 import path from 'node:path';
 
-import { createSombraGotInstance, DeletePreferenceRecordCliCsvRow } from '@transcend-io/sdk';
+import { DeletePreferenceRecordCliCsvRow } from '@transcend-io/preference-upload-core';
+import { createSombraGotInstance } from '@transcend-io/sdk';
 import { map } from '@transcend-io/utils';
 import cliProgress from 'cli-progress';
 import colors from 'colors';

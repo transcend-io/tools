@@ -4,7 +4,7 @@ import {
   type ColumnIdentifierMap,
   type ColumnMetadataMap,
   type ColumnPurposeMap,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
 import { retrySamePromise, type RetryPolicy } from '@transcend-io/utils';
 
 export interface PreferenceSchemaInterface {

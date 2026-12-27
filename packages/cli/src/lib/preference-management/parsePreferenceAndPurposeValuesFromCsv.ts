@@ -1,5 +1,5 @@
+import { FileMetadataState, type PreferenceTopic } from '@transcend-io/preference-upload-core';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { FileMetadataState, type PreferenceTopic } from '@transcend-io/sdk';
 import { mapSeries, splitCsvToList } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';

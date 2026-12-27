@@ -6,7 +6,7 @@ import {
   type PendingWithConflictPreferenceUpdates,
   type PreferenceUpdateMap,
   type SkippedPreferenceUpdates,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
 import { retrySamePromise, type RetryPolicy } from '@transcend-io/utils';
 
 export interface PreferenceReceiptsInterface {
