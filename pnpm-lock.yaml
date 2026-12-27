@@ -232,6 +232,9 @@ importers:
       '@transcend-io/persisted-state':
         specifier: ^1.0.6
         version: 1.0.6
+      '@transcend-io/preference-upload-core':
+        specifier: workspace:^
+        version: link:../preference-upload-core
       '@transcend-io/privacy-types':
         specifier: workspace:^
         version: link:../privacy-types

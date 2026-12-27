@@ -8,8 +8,6 @@ import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
 import { fetchAllPurposes, type Purpose } from './fetchAllPurposes.js';
 import { CREATE_PURPOSE, UPDATE_PURPOSE } from './gqls/purpose.js';
 
-export type { PurposeInput } from '@transcend-io/preference-upload-core';
-
 export interface SyncPurposesResult {
   /** Whether every purpose synced without error */
   success: boolean;

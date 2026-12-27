@@ -3,8 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PersistedState } from '@transcend-io/persisted-state';
+import {
+  FileFormatState,
+  type ColumnPurposeMap,
+  type PreferenceTopic,
+} from '@transcend-io/preference-upload-core';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { FileFormatState, type ColumnPurposeMap, type PreferenceTopic } from '@transcend-io/sdk';
 import { describe, it, expect } from 'vitest';
 
 import { parsePreferenceAndPurposeValuesFromCsv } from '../parsePreferenceAndPurposeValuesFromCsv.js';

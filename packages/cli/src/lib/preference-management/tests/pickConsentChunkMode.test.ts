@@ -1,8 +1,5 @@
-import {
-  pickConsentChunkMode,
-  type PreferencesQueryFilter,
-  type ChunkMode,
-} from '@transcend-io/sdk';
+import { type PreferencesQueryFilter, type ChunkMode } from '@transcend-io/preference-upload-core';
+import { pickConsentChunkMode } from '@transcend-io/sdk';
 import { describe, it, expect } from 'vitest';
 
 describe('pickConsentChunkMode', () => {

@@ -1,5 +1,6 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
-import type { FileFormatState, Identifier } from '@transcend-io/sdk';
+import type { FileFormatState } from '@transcend-io/preference-upload-core';
+import type { Identifier } from '@transcend-io/sdk';
 import { mapSeries } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';

@@ -1,6 +1,7 @@
-import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 // Import SUT after mocks
-import { ConsentPreferenceResponse, fetchConsentPreferences } from '@transcend-io/sdk';
+import { ConsentPreferenceResponse } from '@transcend-io/preference-upload-core';
+import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
+import { fetchConsentPreferences } from '@transcend-io/sdk';
 import type { Got } from 'got';
 /* eslint-disable @typescript-eslint/no-explicit-any,@typescript-eslint/no-unused-vars,require-await */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';

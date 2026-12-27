@@ -92,6 +92,7 @@
     "@transcend-io/custom-function-types": "workspace:^",
     "@transcend-io/internationalization": "workspace:^",
     "@transcend-io/persisted-state": "^1.0.6",
+    "@transcend-io/preference-upload-core": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/sdk": "workspace:^",
     "@transcend-io/secret-value": "workspace:^",

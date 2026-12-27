@@ -3,8 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PersistedState } from '@transcend-io/persisted-state';
+import { FileFormatState } from '@transcend-io/preference-upload-core';
 import { IdentifierType } from '@transcend-io/privacy-types';
-import { FileFormatState, type Identifier } from '@transcend-io/sdk';
+import { type Identifier } from '@transcend-io/sdk';
 import { describe, it, expect } from 'vitest';
 
 import { parsePreferenceIdentifiersFromCsv } from '../parsePreferenceIdentifiersFromCsv.js';

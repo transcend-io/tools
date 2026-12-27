@@ -1,3 +1,4 @@
+import { type PreferenceIdentifier } from '@transcend-io/preference-upload-core';
 import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import {
   buildTranscendGraphQLClient,
@@ -7,7 +8,6 @@ import {
   fetchConsentPreferences,
   fetchConsentPreferencesChunked,
   transformPreferenceRecordToCsv,
-  type PreferenceIdentifier,
 } from '@transcend-io/sdk';
 import colors from 'colors';
 

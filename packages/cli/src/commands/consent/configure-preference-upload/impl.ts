@@ -1,5 +1,6 @@
 import { PersistedState } from '@transcend-io/persisted-state';
-import { buildTranscendGraphQLClient, FileFormatState, loadReferenceData } from '@transcend-io/sdk';
+import { FileFormatState } from '@transcend-io/preference-upload-core';
+import { buildTranscendGraphQLClient, loadReferenceData } from '@transcend-io/sdk';
 import colors from 'colors';
 import inquirer from 'inquirer';
 import * as t from 'io-ts';

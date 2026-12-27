@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { PersistedState } from '@transcend-io/persisted-state';
-import { FileFormatState } from '@transcend-io/sdk';
+import { FileFormatState } from '@transcend-io/preference-upload-core';
 import { describe, it, expect } from 'vitest';
 
 import { parsePreferenceFileFormatFromCsv } from '../parsePreferenceFileFormatFromCsv.js';

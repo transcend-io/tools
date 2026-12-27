@@ -1,9 +1,6 @@
+import { type PreferencesQueryFilter } from '@transcend-io/preference-upload-core';
 import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
-import {
-  consentWindowHasAny,
-  withTransientRetry,
-  type PreferencesQueryFilter,
-} from '@transcend-io/sdk';
+import { consentWindowHasAny, withTransientRetry } from '@transcend-io/sdk';
 import type { Got } from 'got';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 

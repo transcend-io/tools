@@ -1,8 +1,8 @@
+import { type PreferencesQueryFilter } from '@transcend-io/preference-upload-core';
 import {
   getBoundsFromConsentFilter,
   findEarliestDayWithData,
   findLatestDayWithData,
-  type PreferencesQueryFilter,
 } from '@transcend-io/sdk';
 import { startOfUtcDay } from '@transcend-io/utils';
 import { addDays } from 'date-fns';

@@ -2,7 +2,6 @@ export * from './fetchAllPurposes.js';
 export * from './fetchAllPreferenceTopics.js';
 export * from './fetchAllPurposesAndPreferences.js';
 export * from './createPreferenceAccessTokens.js';
-export * from '@transcend-io/preference-upload-core';
 export * from './transformPreferenceRecordToCsv.js';
 export * from './pickConsentChunkMode.js';
 export * from './iterateConsentPages.js';

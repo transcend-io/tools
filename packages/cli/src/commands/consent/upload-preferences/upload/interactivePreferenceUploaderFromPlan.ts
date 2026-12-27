@@ -1,9 +1,6 @@
+import { type PreferenceUploadProgress } from '@transcend-io/preference-upload-core';
 import type { PreferenceUpdateItem } from '@transcend-io/privacy-types';
-import {
-  uploadChunkWithSplit,
-  buildPendingUpdates,
-  type PreferenceUploadProgress,
-} from '@transcend-io/sdk';
+import { uploadChunkWithSplit, buildPendingUpdates } from '@transcend-io/sdk';
 import { extractErrorMessage, getErrorStatus, limitRecords } from '@transcend-io/utils';
 import Bluebird from 'bluebird';
 /* eslint-disable no-param-reassign */

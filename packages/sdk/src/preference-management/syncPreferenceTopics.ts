@@ -11,8 +11,6 @@ import { fetchAllPurposes } from './fetchAllPurposes.js';
 import { CREATE_OR_UPDATE_PREFERENCE_TOPIC } from './gqls/preferenceTopic.js';
 import { createOrUpdatePreferenceOptionValues } from './syncPreferenceOptionValues.js';
 
-export type { PreferenceTopicSyncInput } from '@transcend-io/preference-upload-core';
-
 /**
  * Build GraphQL input for creating a preference topic.
  *
