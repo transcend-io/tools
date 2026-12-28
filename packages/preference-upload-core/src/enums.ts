@@ -18,6 +18,8 @@ export const PreferenceImportValidationIssueCode = {
   InvalidBirthDate: 'invalid-birth-date',
   /** Two columns give the same purpose different enabled values on one row */
   ConflictingPurposeValue: 'conflicting-purpose-value',
+  /** Two columns give the same preference topic different values on one row, or one cell maps to multiple values for a single-select topic */
+  ConflictingValue: 'conflicting-value',
 } as const;
 /** Machine readable reason for one validation issue. */
 export type PreferenceImportValidationIssueCode =

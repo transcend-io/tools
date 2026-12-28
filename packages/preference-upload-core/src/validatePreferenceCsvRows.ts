@@ -90,7 +90,7 @@ export function validatePreferenceImportRows({
   config: PreferenceImportConfig;
   /** Row number of the first data row within the uploaded file, counting the header as row 1. Offsets issues to file-level row numbers for one part of a larger file, matching the stored row error model. */
   firstRowNumber?: number;
-  /** Preference topics, when the caller loaded them. Optional because upload-time validation may not load them. Topics only route multi-select cells to per-token issues. Option slug passthrough is not accepted, in validation or mapping. The config valueMapping must cover every value. */
+  /** Preference topics, when the caller loaded them. Optional because upload-time validation may not load them. Topics route multi-select cells to per-token issues and let validation mirror the mapper on topic conflicts and single-select overflow. Option slug passthrough is not accepted, in validation or mapping. The config valueMapping must cover every value. */
   preferenceTopics?: PreferenceTopicLike[];
   /** Maximum number of issues and unmapped values to store. Counts stay exact past the cap. */
   maxIssues?: number;
@@ -253,6 +253,39 @@ export function validatePreferenceImportRows({
     const purposesWithFlaggedCells = new Set<string>();
     const enabledValueByPurpose = new Map<string, boolean>();
     const enabledColumnByPurpose = new Map<string, string>();
+    // First choice seen per purpose and topic on this row. The mapper
+    // throws when a later column disagrees, so validation flags it here.
+    // Known multi-select topics merge instead and never reach this map.
+    const preferenceChoiceByTopic = new Map<string, string>();
+    const recordPreferenceChoice = ({
+      column,
+      purpose,
+      preference,
+      choiceKey,
+      rawValue,
+    }: {
+      column: string;
+      purpose: string;
+      preference: string;
+      choiceKey: string;
+      rawValue: string;
+    }): void => {
+      const topicKey = `${purpose}\u0000${preference}`;
+      const existingChoice = preferenceChoiceByTopic.get(topicKey);
+      if (existingChoice === undefined) {
+        preferenceChoiceByTopic.set(topicKey, choiceKey);
+        return;
+      }
+      if (existingChoice !== choiceKey) {
+        recordIssue({
+          rowNumber,
+          column,
+          code: PreferenceImportValidationIssueCode.ConflictingValue,
+          value: truncateRawCellText(rawValue),
+          message: `Conflicting values for preference "${preference}" of purpose "${purpose}" in column "${column}".`,
+        });
+      }
+    };
 
     for (const [column, mapping] of Object.entries(config.columnToPurposeName)) {
       if (identifierColumnSet.has(column) || !headerSet.has(column)) {
@@ -290,7 +323,13 @@ export function validatePreferenceImportRows({
               ? [trimmedValue]
               : [...new Set(resolved.values)];
         if (unmappedTokens.length === 0) {
-          if (resolved !== undefined && resolved.kind !== 'omit') {
+          // A cell whose mapped values all trim to empty omits the purpose
+          // entry in the mapper, so it must not count as an entry here.
+          const hasSurvivingChoice =
+            resolved !== undefined &&
+            ((resolved.kind === 'string' && resolved.value !== '') ||
+              (resolved.kind === 'selectValues' && resolved.values.some((value) => value !== '')));
+          if (hasSurvivingChoice) {
             purposesWithEntries.add(mapping.purpose);
           }
           continue;
@@ -350,9 +389,60 @@ export function validatePreferenceImportRows({
             : topic?.type === PreferenceTopicType.Select
               ? resolved.kind === 'omit' || resolved.kind === 'string'
               : true;
+        // Mirror the mapper choice for this cell. Values that trim to
+        // empty leave no choice and no purpose entry, like an omit.
+        const survivingSelectValues =
+          resolved.kind === 'selectValues'
+            ? [
+                ...new Set(
+                  resolved.values.map((value) => value.trim()).filter((value) => value !== ''),
+                ),
+              ].sort((a, b) => a.localeCompare(b))
+            : undefined;
+        const isKnownSingleSelectTopic =
+          topic !== undefined && topic.type !== PreferenceTopicType.MultiSelect;
+        // A known single-select topic with several surviving values throws
+        // in the mapper before any kind check, so flag it here too instead
+        // of the generic unmapped-value issue below.
+        if (
+          resolved.kind === 'selectValues' &&
+          topic?.type === PreferenceTopicType.Select &&
+          (survivingSelectValues?.length ?? 0) > 1
+        ) {
+          purposesWithFlaggedCells.add(mapping.purpose);
+          recordIssue({
+            rowNumber,
+            column,
+            code: PreferenceImportValidationIssueCode.ConflictingValue,
+            value: truncateRawCellText(rawValue),
+            message: `Column "${column}" (purpose=${mapping.purpose}, preference=${mapping.preference}) maps to multiple values for a single-select topic.`,
+          });
+          continue;
+        }
         if (acceptsKind) {
-          if (resolved.kind !== 'omit') {
+          const choiceKey =
+            resolved.kind === 'boolean'
+              ? `boolean:${resolved.value}`
+              : resolved.kind === 'string'
+                ? resolved.value === ''
+                  ? undefined
+                  : `value:${resolved.value}`
+                : resolved.kind === 'selectValues'
+                  ? survivingSelectValues!.length === 0
+                    ? undefined
+                    : isKnownSingleSelectTopic
+                      ? `value:${survivingSelectValues![0]!}`
+                      : `values:${survivingSelectValues!.join('\u0000')}`
+                  : undefined;
+          if (choiceKey !== undefined && mapping.preference !== null) {
             purposesWithEntries.add(mapping.purpose);
+            recordPreferenceChoice({
+              column,
+              purpose: mapping.purpose,
+              preference: mapping.preference,
+              choiceKey,
+              rawValue,
+            });
           }
           continue;
         }

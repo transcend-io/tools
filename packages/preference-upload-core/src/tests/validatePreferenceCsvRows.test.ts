@@ -1344,4 +1344,353 @@ describe('validatePreferenceCsvRowsAgainstConfig', () => {
       code: 'unmapped-token',
     });
   });
+
+  it('does not flag a missing enabled value when the mapped choice trims to empty', () => {
+    // Why: the mapper drops blank choices and omits the purpose entry, so
+    //   a blank mapped choice must not count as a purpose entry here.
+    // Given: a preference cell whose mapping value is whitespace only and
+    //   a purpose column mapped to null.
+    // When: the row is validated.
+    // Then: no issues are recorded.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: '',
+          news_frequency: 'weekly',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'news_frequency'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false, '': null },
+          },
+          news_frequency: {
+            purpose: 'Marketing',
+            preference: 'NewsFrequency',
+            valueMapping: { weekly: '   ' },
+          },
+        },
+      },
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('does not flag a missing enabled value when every mapped token trims to empty', () => {
+    // Why: a multi-select cell whose tokens all map to blank values omits
+    //   the purpose entry in the mapper, like a null-like cell.
+    // Given: a multi-select topic whose token mappings are whitespace.
+    // When: the row is validated.
+    // Then: no issues are recorded.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: '',
+          channels: 'email,sms',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'channels'],
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.MultiSelect,
+        },
+      ],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false, '': null },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: ' ', sms: '  ' },
+          },
+        },
+      },
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('flags two columns that disagree on the same single-select topic', () => {
+    // Why: the mapper throws on conflicting topic values, so validation
+    //   must flag the row instead of returning a clean summary.
+    // Given: two columns for one select topic mapping to different values.
+    // When: the row is validated.
+    // Then: one conflicting-value issue is recorded for the second column.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email',
+          channels_alt: 'sms',
+        },
+        {
+          email: 'b@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email',
+          channels_alt: 'email',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'channels', 'channels_alt'],
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.Select,
+        },
+      ],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+          channels_alt: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+        },
+      },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      rowNumber: 2,
+      column: 'channels_alt',
+      code: 'conflicting-value',
+    });
+  });
+
+  it('flags multiple values for a known single-select topic', () => {
+    // Why: the mapper throws when one cell maps to several values for a
+    //   single-select topic, so validation must flag it.
+    // Given: a select topic cell mapping two tokens to distinct values.
+    // When: the row is validated.
+    // Then: one conflicting-value issue is recorded.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email,sms',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'channels'],
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.Select,
+        },
+      ],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+        },
+      },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      rowNumber: 2,
+      column: 'channels',
+      code: 'conflicting-value',
+    });
+  });
+
+  it('merges two columns for the same multi-select topic without an issue', () => {
+    // Why: the mapper merges multi-select values from a second column for
+    //   the same topic, so validation must not call that a conflict.
+    // Given: two columns for one multi-select topic with distinct values.
+    // When: the row is validated.
+    // Then: no issues are recorded.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email',
+          channels_alt: 'sms',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'channels', 'channels_alt'],
+      preferenceTopics: [
+        {
+          purpose: 'Marketing',
+          slug: 'ContactChannels',
+          type: PreferenceTopicType.MultiSelect,
+        },
+      ],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+          channels_alt: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+        },
+      },
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('flags two columns that disagree on a topic when no topics are loaded', () => {
+    // Why: the mapper throws on disagreeing columns for the same topic
+    //   even without topic metadata, so validation must flag it too.
+    // Given: two columns for one topic mapping to different values and no
+    //   preferenceTopics argument.
+    // When: the row is validated.
+    // Then: one conflicting-value issue is recorded for the second column,
+    //   and a row where both columns agree stays clean.
+    const { issues } = validatePreferenceImportRows({
+      rows: [
+        {
+          email: 'a@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email',
+          channels_alt: 'sms',
+        },
+        {
+          email: 'b@example.com',
+          marketing_opt_in: 'true',
+          channels: 'email',
+          channels_alt: 'email',
+        },
+      ],
+      headers: ['email', 'marketing_opt_in', 'channels', 'channels_alt'],
+      config: {
+        ...config,
+        columnToPurposeName: {
+          marketing_opt_in: {
+            purpose: 'Marketing',
+            preference: null,
+            valueMapping: { true: true, false: false },
+          },
+          channels: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+          channels_alt: {
+            purpose: 'Marketing',
+            preference: 'ContactChannels',
+            valueMapping: { email: 'EMAIL', sms: 'SMS' },
+          },
+        },
+      },
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      rowNumber: 2,
+      column: 'channels_alt',
+      code: 'conflicting-value',
+    });
+  });
+
+  it('agrees with the mapper on conflicting and agreeing topic columns', () => {
+    // Why: validation and mapping must reject the same rows, or upload
+    //   accepts a part that processing then fails row by row.
+    // Given: two columns for one select topic.
+    // When: a row disagrees and another agrees.
+    // Then: validation flags only the disagreeing row, and the mapper
+    //   throws only for that row.
+    const topicConfig: PreferenceImportConfig = {
+      ...config,
+      columnToPurposeName: {
+        marketing_opt_in: {
+          purpose: 'Marketing',
+          preference: null,
+          valueMapping: { true: true, false: false },
+        },
+        channels: {
+          purpose: 'Marketing',
+          preference: 'ContactChannels',
+          valueMapping: { email: 'EMAIL', sms: 'SMS' },
+        },
+        channels_alt: {
+          purpose: 'Marketing',
+          preference: 'ContactChannels',
+          valueMapping: { email: 'EMAIL', sms: 'SMS' },
+        },
+      },
+    };
+    const topics: PreferenceTopicLike[] = [
+      {
+        purpose: 'Marketing',
+        slug: 'ContactChannels',
+        type: PreferenceTopicType.Select,
+      },
+    ];
+    const headers = ['email', 'marketing_opt_in', 'channels', 'channels_alt'];
+    const disagreeingRow = {
+      email: 'a@example.com',
+      marketing_opt_in: 'true',
+      channels: 'email',
+      channels_alt: 'sms',
+    };
+    const agreeingRow = { ...disagreeingRow, channels_alt: 'email' };
+
+    const { issues } = validatePreferenceImportRows({
+      rows: [disagreeingRow, agreeingRow],
+      headers,
+      config: topicConfig,
+      preferenceTopics: topics,
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ rowNumber: 2, code: 'conflicting-value' });
+    expect(() =>
+      mapPreferenceRowToUpdate({
+        row: disagreeingRow,
+        config: topicConfig,
+        importCreatedAt: '2026-01-15T10:00:00.000Z',
+        preferenceTopics: topics,
+      }),
+    ).toThrow('Conflicting values for preference "ContactChannels"');
+    expect(
+      mapPreferenceRowToUpdate({
+        row: agreeingRow,
+        config: topicConfig,
+        importCreatedAt: '2026-01-15T10:00:00.000Z',
+        preferenceTopics: topics,
+      }).purposes,
+    ).toHaveLength(1);
+  });
 });
