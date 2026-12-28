@@ -1,7 +1,8 @@
-import { execSync } from 'child_process';
-
 import fastGlob from 'fast-glob';
 import { difference } from 'lodash-es';
+
+import { assertGitRefName } from '../git/assertGitRefName.js';
+import { runGit } from '../git/runGit.js';
 
 /**
  * Function thats gets the git files that have changed
@@ -37,53 +38,45 @@ export function getGitFilesThatChanged({
   /** File diffs */
   fileDiffs: { [k in string]: string };
 } {
-  // Pull base branch
-  execSync(`git fetch origin ${baseBranch}`);
+  assertGitRefName(baseBranch, 'baseBranch');
 
-  // Latest commit on base branch. If we are on the base branch, we take the prior commit
-  const latestBasedCommit = execSync(
-    `git ls-remote ${githubRepo} "refs/heads/${baseBranch}" | cut -f 1`,
-    { encoding: 'utf-8' },
-  ).split('\n')[0];
+  runGit(['fetch', '--', 'origin', baseBranch]);
 
-  // This commit
-  const latestThisCommit = execSync('git rev-parse HEAD', {
-    encoding: 'utf-8',
-  }).split('\n')[0];
+  const lsRemoteOut = runGit(['ls-remote', '--', githubRepo, `refs/heads/${baseBranch}`]);
+  const latestBasedCommit = lsRemoteOut
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.split('\t')[0]!)[0];
 
-  // Ensure commits are present
+  const latestThisCommit = runGit(['rev-parse', 'HEAD']).trim().split('\n')[0];
+
   if (!latestBasedCommit || !latestThisCommit) {
     throw new Error('FAILED TO FIND COMMIT RANGE');
   }
 
-  // Get the diff between the given branch and base branch
-  const diff = execSync(
-    `git fetch && git diff --name-only "${
-      baseBranch || latestBasedCommit
-    }...${latestThisCommit}" -- ${rootDirectory}`,
-    { encoding: 'utf-8' },
-  );
+  runGit(['fetch', '--', 'origin']);
 
-  // Filter out block list
+  const diffRange = `${baseBranch || latestBasedCommit}...${latestThisCommit}`;
+  const diffArgs = ['diff', '-z', '--name-only', diffRange];
+  if (rootDirectory) {
+    diffArgs.push('--', rootDirectory);
+  }
+  const diff = runGit(diffArgs);
+
   const changedFiles = difference(
-    diff.split('\n').filter((f) => f),
+    diff.split('\0').filter((f) => f),
     fileBlockList,
   );
 
-  // Filter out globs
   const filteredChanges =
     excludedGlob.length > 0 ? fastGlob.sync(changedFiles, { ignore: excludedGlob }) : changedFiles;
 
-  // Get the contents of only the changed files
   const fileDiffs: { [k in string]: string } = {};
   filteredChanges.forEach((file) => {
-    const contents = execSync(`git show ${latestThisCommit}:${file}`, {
-      encoding: 'utf-8',
-    });
-    fileDiffs[file] = contents;
+    fileDiffs[file] = runGit(['show', `${latestThisCommit}:${file}`]);
   });
 
-  // Pull the github repo name
   const repoName = githubRepo.split('/').pop()!.split('.')[0];
 
   return {
