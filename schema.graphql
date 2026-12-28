@@ -1546,6 +1546,7 @@ enum ActionItemCode {
   COOKIE_ASSIGNED_FOR_REVIEW
   CONSENT_MANAGER_VERSION_UPGRADE
   CONSENT_SITE_TELEMETRY_STALE
+  CONSENT_DEPLOY_WEBHOOK_FAILED
   PLUGINS_WITH_ERRORS
   ONBOARDING
   REQUEST_ASSIGNED_TO_USER
@@ -3296,6 +3297,8 @@ enum DownloadSinkMode {
 enum DownloadSinkVariant {
   STREAM_SAVER_SW
   STREAM_SAVER_BLOB
+  OPFS_MAIN_THREAD
+  OPFS_WORKER
 }
 
 enum FileNameSource {
@@ -4886,6 +4889,7 @@ enum UserAuthFactorChange {
   TOTP_ENABLED
   TOTP_REMOVED
   RECOVERY_CODES_REGENERATED
+  RESET
 }
 
 enum UserAuthFactorType {
@@ -5211,6 +5215,18 @@ enum AuditEventCode {
   MAESTRO_CUSTOM_FUNCTION
   DROP_RUN
   DROP_BROKER_CREDENTIAL
+}
+
+enum AuditTrailProductScopeId {
+  DATA_INVENTORY
+  CONSENT
+  PREFERENCES
+  DSR_WORKFLOWS
+  PRIVACY_CENTER
+  ASSESSMENTS
+  SOMBRA
+  DEVELOPER_TOOLS
+  ADMINISTRATION
 }
 
 enum CONSENT_AUDIT_EVENTS {
@@ -5821,6 +5837,7 @@ type Query {
   usageDataMart(input: UsageDataMartInput!): UsageDataMartResult!
   user: CurrentUser
   userAuthFactorStatus: UserAuthFactorStatus!
+  userAuthFactorSummaries(input: UserAuthFactorSummariesInput!): UserAuthFactorSummariesPayload!
   users(first: Int, offset: Int = 0, last: Int, filterBy: UserFiltersInput, orderBy: [UserOrder!]): UsersPayload!
   vendorCommunicationsMetadata(first: Int, offset: Int = 0, last: Int, input: VendorCommunicationsMetadataInput!): VendorCommunicationsMetadataPayload!
   vendorModelProviders: VendorModelProviders!
@@ -6127,6 +6144,7 @@ type Mutation {
   reScanPluginPermissions(input: UpdatePluginInput!): ReScanPluginPermissionsPayload!
   resendAssessmentFormNotifications(input: ResendAssessmentFormNotificationsInput!): ResendAssessmentFormNotificationsPayload!
   resetDataSiloRateLimitsToDefault(id: ID!): ResetDataSiloRateLimitsToDefaultPayload!
+  resetUserAuthFactors(input: ResetUserAuthFactorsInput!): ResetUserAuthFactorsPayload!
   resetUserPassword(input: ResetPasswordInput!): ResetUserPasswordPayload!
   reSignSaaSContexts(input: ReSignSaaSContextsInput!, dhEncrypted: String!): ReSignSaaSContextsPayload!
   resolveAssessmentFormComments(input: ResolveAssessmentFormCommentsInput!): ResolveAssessmentFormCommentsPayload!
@@ -6320,6 +6338,7 @@ type Mutation {
   updateTemplate(input: UpdateTemplateInput!): UpdateTemplatePayload!
   updateUnstructuredSubDataPointRecommendations(input: UpdateScannedObjectsInput!): UpdateUnstructuredSubDataPointRecommendationsPayload!
   updateUser(input: UpdateUserInput!): UpdateUserPayload!
+  updateUserLocale(input: UpdateUserLocaleInput!): UpdateUserLocalePayload!
   updateUserProfile(input: UpdateCurrentUserInput!): UpdateUserProfilePayload!
   updateUsers(input: UpdateUsersInput!): UpdateUsersPayload!
   updateVendors(input: UpdateVendorsInput!): UpdateVendorsPayload!
@@ -8424,6 +8443,8 @@ input AuditEventFiltersInput {
   performedByPrometheus: Boolean
   createdAtBefore: Date
   createdAtAfter: Date
+  transactionUuids: [String!]
+  productScopes: [AuditTrailProductScopeId!]
   filterMessageProperties: [MessageProperties!]
   text: String
   textCodes: [AuditEventCode!]
@@ -14357,6 +14378,9 @@ input DownloadAndDecryptMetricsInput {
   archiveTrailer: DownloadArchiveTrailerInput
   recentActivity: String
   hiddenMs: Float
+  sinkWaitMs: Float
+  sourceWaitMs: Float
+  stallWaitMs: Float
   declaredArchiveSizeBytes: Float
   declaredLengthOverrunBytes: Float
 }
@@ -15535,6 +15559,9 @@ type GlobalActionItemContext {
   requestType: String
   latestAirgapVersion: String
   consentSiteLastDiscoveredAt: String
+  consentDeployWebhookStatusCode: Int
+  consentDeployWebhookFailureReason: String
+  consentDeployWebhookAttemptedAt: String
   parentTitle: String
   pluginType: String
   aggregateCount: Int
@@ -19442,6 +19469,19 @@ input ResetSsoProviderInput {
   organizationId: ID!
 }
 
+type ResetUserAuthFactorsPayload {
+  clientMutationId: String
+  success: Boolean!
+}
+
+input ResetUserAuthFactorsAsAdminInput {
+  userId: ID!
+}
+
+input ResetUserAuthFactorsInput {
+  userId: ID!
+}
+
 type ResetUserPasswordPayload {
   clientMutationId: String
   sent: Boolean!
@@ -20220,6 +20260,9 @@ input ScannedObjectHierarchyFiltersInput {
   teamIds: [ID!]
   attributeValueIds: [ID!]
   fileTypes: [String!]
+  sourceKinds: [String!]
+  labels: [String!]
+  authorQuery: String
 }
 
 type ScannedObjectHierarchyItem {
@@ -20235,6 +20278,7 @@ type ScannedObjectHierarchyItem {
   teams: [ID!]
   attributeValues: [AttributeValue!]!
   fileType: String
+  sourceKind: String
   size: Float!
   guessedDataSubCategories: [DataSubCategoryPreview!]!
   confirmedDataSubCategories: [DataSubCategoryPreview!]!
@@ -22107,6 +22151,9 @@ type UnstructuredDataDiscoveryFile {
   name: String!
   metadataAsJSONString: String
   fileType: String
+  sourceKind: String
+  labels: [String!]
+  authors: [UnstructuredDiscoveryAuthor!]
   samplingStatus: UnstructuredDataSamplingStatus
   categories: [DataSubCategoryPreview!] @deprecated(reason: "Use confirmedDataSubCategories and/or guessedDataSubCategories instead")
   guessedDataSubCategories: [DataSubCategoryPreview!]
@@ -22130,6 +22177,15 @@ input UnstructuredDataDiscoveryFilesFilterInput {
   dataCategories: [DataCategoryType!]
   dataSubCategoryIds: [ID!]
   status: UnstructuredSubDataPointRecommendationStatus
+  sourceKinds: [String!]
+  labels: [String!]
+  authorQuery: String
+}
+
+type UnstructuredDiscoveryAuthor {
+  id: String
+  email: String
+  displayName: String
 }
 
 type UnstructuredSubDataPointRecommendation {
@@ -24266,6 +24322,15 @@ input UpdateUserInput {
   dataSilos: [ID!]
 }
 
+type UpdateUserLocalePayload {
+  clientMutationId: String
+  user: CurrentUser!
+}
+
+input UpdateUserLocaleInput {
+  locale: String!
+}
+
 type UpdateUserProfilePayload {
   clientMutationId: String
   user: CurrentUser!
@@ -24424,6 +24489,22 @@ type UserAuthFactorStatus {
   hasPassword: Boolean!
   totpEnabled: Boolean!
   recoveryCodesRemaining: Int!
+}
+
+type UserAuthFactorSummariesPayload {
+  clientMutationId: String
+  nodes: [UserAuthFactorSummary!]!
+  isAvailable: Boolean!
+}
+
+input UserAuthFactorSummariesInput {
+  userIds: [ID!]!
+}
+
+type UserAuthFactorSummary {
+  userId: ID!
+  enabled: Boolean!
+  canReset: Boolean!
 }
 
 type UserAuthRecoveryCodes {
