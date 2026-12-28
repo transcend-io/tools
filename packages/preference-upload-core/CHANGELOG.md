@@ -1,5 +1,11 @@
 # @transcend-io/preference-upload-core
 
+## 0.1.1
+
+### Patch Changes
+
+- 71c5329: Flag rows where two columns disagree on a preference topic value, and where one cell maps to multiple values for a single-select topic, with the restored `conflicting-value` issue code. Validation now rejects these at upload instead of leaving the mapper to throw at processing time. Also stop reporting `missing-purpose-enabled` when a mapped choice trims to empty, matching the mapper, which drops blank choices.
+
 ## 0.1.0
 
 ### Minor Changes
