@@ -1,15 +1,17 @@
 import type { PersistedState } from '@transcend-io/persisted-state';
+import {
+  FileFormatState,
+  looksNull,
+  type PreferenceTopic,
+  type PurposeRowMapping,
+} from '@transcend-io/preference-upload-core';
 import { PreferenceTopicType } from '@transcend-io/privacy-types';
-import { FileFormatState, type PreferenceTopic, type PurposeRowMapping } from '@transcend-io/sdk';
 import { mapSeries, splitCsvToList } from '@transcend-io/utils';
 import colors from 'colors';
 import inquirer from 'inquirer';
 import { uniq, difference } from 'lodash-es';
 
 import { logger } from '../../../logger.js';
-
-/** Values that clearly mean "no preference recorded" and should map to null. */
-const NULL_VALUES = new Set(['', 'undefined', 'null', 'none', 'n/a', 'na']);
 
 const FALSY_VALUES = new Set([
   'false',
@@ -22,16 +24,6 @@ const FALSY_VALUES = new Set([
   'opt_out',
   'unsubscribed',
 ]);
-
-/**
- * Check whether a raw CSV value represents "no data" and should map to null.
- *
- * @param value - raw CSV cell value
- * @returns true when the value should be treated as null (no preference)
- */
-function looksNull(value: string): boolean {
-  return NULL_VALUES.has(value.trim().toLowerCase());
-}
 
 /**
  * Infer a sensible Y/n default for a purpose/preference value prompt.

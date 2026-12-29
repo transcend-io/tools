@@ -1,5 +1,11 @@
 # @transcend-io/custom-function-types
 
+## 0.2.1
+
+### Patch Changes
+
+- b4c3faf: Internal build tooling update. No changes to the published types or schemas.
+
 ## 0.2.0
 
 ### Minor Changes

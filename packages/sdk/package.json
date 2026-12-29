@@ -1,6 +1,6 @@
 {
   "name": "@transcend-io/sdk",
-  "version": "4.8.1",
+  "version": "5.0.0",
   "description": "Transcend SDK — shared GraphQL/REST API clients and preference management utilities.",
   "homepage": "https://github.com/transcend-io/tools/tree/main/packages/sdk",
   "license": "Apache-2.0",
@@ -36,6 +36,7 @@
   "dependencies": {
     "@transcend-io/airgap.js-types": "workspace:^",
     "@transcend-io/internationalization": "workspace:^",
+    "@transcend-io/preference-upload-core": "workspace:^",
     "@transcend-io/privacy-types": "workspace:^",
     "@transcend-io/type-utils": "workspace:^",
     "@transcend-io/utils": "workspace:^",
@@ -59,8 +60,8 @@
     "@types/node": "26.6.12",
     "@types/semver": "7.7.1",
     "publint": "0.3.21",
-    "tsdown": "0.21.10",
-    "typescript": "6.0.3",
+    "tsdown": "0.23.10",
+    "typescript": "7.0.2",
     "vitest": "4.1.11"
   },
   "engines": {

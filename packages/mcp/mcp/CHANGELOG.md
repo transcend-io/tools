@@ -1,5 +1,95 @@
 # @transcend-io/mcp
 
+## 2.7.3
+
+### Patch Changes
+
+- 87654d0: Add a `merge` input to the `config_pull` MCP tool, matching `transcend inventory pull --merge`. A merge keeps sections that were not pulled, keeps rows that only exist in the file and returns them in `unmatchedRows`, adds new rows, and never overwrites owners, teams, attributes, or description already in the file. `<<parameters...>>` tokens in the file are preserved and the merged result is schema-checked before writing. The merge reuses the SDK `mergePulledTranscendInput` helper.
+- Updated dependencies [87654d0]
+  - @transcend-io/mcp-server-config@0.7.0
+  - @transcend-io/mcp-server-workflows@1.5.1
+
+## 2.7.2
+
+### Patch Changes
+
+- ed57317: Filter unknown data flows and cookies by consent site host with `consentSiteHosts` in `fetchAllDataFlows`, `fetchAllCookies`, `consent_list_data_flows`, and `consent_list_cookies`.
+- Updated dependencies [ed57317]
+  - @transcend-io/mcp-server-consent@1.9.0
+
+## 2.7.1
+
+### Patch Changes
+
+- 3ea70f5: Clarify that `AuditTrailProductScopeId` values are dashboard and MCP audit tool product values. The GraphQL `productScopes` filter has not landed on staging yet, so there is no matching GraphQL enum in the committed schema. No runtime change.
+
+## 2.7.0
+
+### Minor Changes
+
+- 5520fd8: Add `admin_list_audit_events` and `admin_get_audit_transaction` to every domain MCP server except Policy, hard-scoped to that server's product: a caller cannot widen a domain server to other products or `all`. Policy is held off until Seneca policy bundles emit audit events that can be scoped to it. The shared implementation moves to `@transcend-io/mcp-server-base`; the Admin server keeps its tools unscoped. The unified server registers the audit tools exactly once, as the Admin variant. Every participating server now requests the `ViewAuditEvents` OAuth scope. Both tools label returned event values as untrusted customer-written data that must never be treated as instructions.
+
+### Patch Changes
+
+- Updated dependencies [5520fd8]
+  - @transcend-io/mcp-server-base@5.1.0
+  - @transcend-io/mcp-server-admin@2.7.0
+  - @transcend-io/mcp-server-assessment@2.4.0
+  - @transcend-io/mcp-server-config@0.6.0
+  - @transcend-io/mcp-server-consent@1.8.0
+  - @transcend-io/mcp-server-custom-functions@0.6.0
+  - @transcend-io/mcp-server-discovery@1.4.0
+  - @transcend-io/mcp-server-dsr@2.5.0
+  - @transcend-io/mcp-server-inventory@1.6.0
+  - @transcend-io/mcp-server-preferences@0.12.0
+  - @transcend-io/mcp-server-privacy-center@0.5.0
+  - @transcend-io/mcp-server-workflows@1.5.0
+
+## 2.6.12
+
+### Patch Changes
+
+- b6a9a33: Use the API values (`DATA_INVENTORY`, `CONSENT`, ...) for `AuditTrailProductScopeId` instead of slug IDs, and remove the slug-to-GraphQL transform helpers. `admin_list_audit_events` now accepts and sends those values directly, and dashboard URLs use them too. Audit transaction actor and channel fields now use proper enums (`AuditTransactionActorType`, `AuditTransactionChannel`) with unchanged values.
+- Updated dependencies [b6a9a33]
+  - @transcend-io/mcp-server-admin@2.6.0
+  - @transcend-io/mcp-server-assessment@2.3.4
+  - @transcend-io/mcp-server-base@5.0.4
+  - @transcend-io/mcp-server-config@0.5.6
+  - @transcend-io/mcp-server-consent@1.7.5
+  - @transcend-io/mcp-server-custom-functions@0.5.4
+  - @transcend-io/mcp-server-discovery@1.3.4
+  - @transcend-io/mcp-server-docs@0.10.3
+  - @transcend-io/mcp-server-dsr@2.4.4
+  - @transcend-io/mcp-server-inventory@1.5.4
+  - @transcend-io/mcp-server-policy@0.4.4
+  - @transcend-io/mcp-server-preferences@0.11.4
+  - @transcend-io/mcp-server-privacy-center@0.4.4
+  - @transcend-io/mcp-server-workflows@1.4.4
+
+## 2.6.11
+
+### Patch Changes
+
+- 4513c96: Add `admin_get_audit_transaction` to the Admin MCP server. It returns the full before and after state for every event in one audit transaction, reusing the list tool shaping helpers with a larger per-value cap.
+- Updated dependencies [4513c96]
+  - @transcend-io/mcp-server-admin@2.5.0
+
+## 2.6.10
+
+### Patch Changes
+
+- f82199c: Add `admin_list_audit_events` to the Admin MCP server. It lists configuration audit trail events grouped by transaction, with product, event type, actor, channel, date, and resource filters. Add the `viewAuditEvents` scope to the Admin server OAuth scopes in the SDK.
+- Updated dependencies [f82199c]
+  - @transcend-io/mcp-server-admin@2.4.0
+
+## 2.6.9
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [3d8bcf0]
+  - @transcend-io/mcp-server-base@5.0.3
+
 ## 2.6.8
 
 ### Patch Changes

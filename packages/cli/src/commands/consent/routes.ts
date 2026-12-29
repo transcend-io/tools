@@ -5,6 +5,7 @@ import { configurePreferenceUploadCommand } from './configure-preference-upload/
 import { deletePreferenceRecordsCommand } from './delete-preference-records/command.js';
 import { deployCommand } from './deploy/command.js';
 import { generateAccessTokensCommand } from './generate-access-tokens/command.js';
+import { initCommand } from './init/command.js';
 import { previewDeployCommand } from './preview-deploy/command.js';
 import { pullConsentMetricsCommand } from './pull-consent-metrics/command.js';
 import { pullConsentPreferencesCommand } from './pull-consent-preferences/command.js';
@@ -20,6 +21,7 @@ export const consentRoutes = buildRouteMap({
     'build-xdi-sync-endpoint': buildXdiSyncEndpointCommand,
     'configure-preference-upload': configurePreferenceUploadCommand,
     deploy: deployCommand,
+    init: initCommand,
     'generate-access-tokens': generateAccessTokensCommand,
     'pull-consent-metrics': pullConsentMetricsCommand,
     'pull-consent-preferences': pullConsentPreferencesCommand,

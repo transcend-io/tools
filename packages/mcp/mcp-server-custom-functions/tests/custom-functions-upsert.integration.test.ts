@@ -150,13 +150,15 @@ describe('Custom Functions tools', () => {
   const getTool = (name: string, restClient?: ToolClients['rest']) =>
     getTools(restClient).find((tool) => tool.name === name)!;
 
-  it('registers the five expected tools', () => {
+  it('registers the seven expected tools', () => {
     expect(getTools().map((tool) => tool.name)).toEqual([
       'custom_functions_upsert',
       'custom_functions_list',
       'custom_functions_get_code',
       'custom_functions_promote_version',
       'custom_functions_test_run',
+      'admin_list_audit_events',
+      'admin_get_audit_transaction',
     ]);
   });
 

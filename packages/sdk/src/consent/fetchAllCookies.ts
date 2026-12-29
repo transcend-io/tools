@@ -18,6 +18,17 @@ export interface CookieOrder {
   direction: OrderDirection;
 }
 
+/** Filter options for fetching cookies */
+export interface FetchAllCookiesFilterBy {
+  /** The status to fetch */
+  status?: ConsentTrackerStatus;
+  /**
+   * Only return cookies seen on these consent site hosts.
+   * Pass hosts exactly as listed in consent sites, including any port (for example `localhost:5173`).
+   */
+  consentSiteHosts?: string[];
+}
+
 const PAGE_SIZE = 20;
 
 const DEFAULT_COOKIE_ORDER: CookieOrder[] = [
@@ -38,17 +49,14 @@ export async function fetchAllCookies(
     /** Logger instance */
     logger?: Logger;
     /** Filter options */
-    filterBy?: {
-      /** The status to fetch */
-      status?: ConsentTrackerStatus;
-    };
+    filterBy?: FetchAllCookiesFilterBy;
     /** Sort ordering (defaults to createdAt ASC, name ASC) */
     orderBy?: CookieOrder[];
   } = {},
 ): Promise<TranscendCookieGql[]> {
   const {
     logger,
-    filterBy: { status = ConsentTrackerStatus.Live } = {},
+    filterBy: { status = ConsentTrackerStatus.Live, consentSiteHosts } = {},
     orderBy = DEFAULT_COOKIE_ORDER,
   } = options;
   const cookies: TranscendCookieGql[] = [];
@@ -65,7 +73,10 @@ export async function fetchAllCookies(
         input: { airgapBundleId },
         first: PAGE_SIZE,
         offset,
-        filterBy: { status },
+        filterBy: {
+          status,
+          ...(consentSiteHosts?.length ? { consentSiteHosts } : {}),
+        },
         orderBy,
       },
       logger,

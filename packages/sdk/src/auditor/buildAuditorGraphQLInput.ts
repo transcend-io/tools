@@ -96,32 +96,56 @@ export function buildAuditorRunFields(test: WebAuditorTestInput): AuditorGraphQL
   };
 }
 
+type AuditorScheduleGraphQLFields = AuditorGraphQLRunFields & {
+  /** Test title */
+  title: string;
+  /** Run frequency in milliseconds, as a string */
+  scheduleFrequency: string;
+  /** ISO 8601 date and time of the first scheduled run */
+  scheduleStartAt?: string;
+  /** Test assertions as a JSON string, when set */
+  assertions?: string;
+};
+
 /**
  * Build the GraphQL fields for creating or updating a schedule from a test.
  *
  * @param test - The test definition from transcend.yml
  * @param schedule - The test's schedule block
+ * @param options - Options
  * @returns The schedule GraphQL fields, without the title or schedule ID
  */
 export function buildAuditorScheduleFields(
   test: WebAuditorTestInput,
   schedule: WebAuditorTestSchedule,
-): AuditorGraphQLRunFields & {
-  /** Test title */
-  title: string;
-  /** ISO 8601 date and time of the first scheduled run */
-  scheduleStartAt: string;
-  /** Run frequency in milliseconds, as a string */
-  scheduleFrequency: string;
-  /** Test assertions as a JSON string, when set */
-  assertions?: string;
-} {
+  options: {
+    /**
+     * When true, omit `scheduleStartAt` unless the YAML sets `start-at`, so push
+     * does not reset `scheduledAt` on the server. Clears stored assertions when
+     * the test omits an assertions block.
+     */
+    isUpdate?: boolean;
+  } = {},
+): AuditorScheduleGraphQLFields {
+  const { isUpdate = false } = options;
   const assertions = convertAssertionsToGql(test.assertions);
+  const scheduleStartAt = schedule['start-at'] ?? (isUpdate ? undefined : new Date().toISOString());
+
+  const assertionField = ((): { assertions?: string } => {
+    if (assertions !== undefined) {
+      return { assertions: JSON.stringify(assertions) };
+    }
+    if (isUpdate) {
+      return { assertions: JSON.stringify({}) };
+    }
+    return {};
+  })();
+
   return {
     ...buildAuditorRunFields(test),
     title: test.title,
-    scheduleStartAt: schedule['start-at'] ?? new Date().toISOString(),
     scheduleFrequency: String(schedule['frequency-days'] * ONE_DAY_MS),
-    ...(assertions !== undefined ? { assertions: JSON.stringify(assertions) } : {}),
+    ...(scheduleStartAt !== undefined ? { scheduleStartAt } : {}),
+    ...assertionField,
   };
 }

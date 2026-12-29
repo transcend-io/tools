@@ -33,10 +33,23 @@ jobs:
       - name: Publish PR previews
         shell: bash
         run: | #shell
-          pnpm exec pkg-pr-new publish \
-            --pnpm \
-            --packageManager=pnpm,yarn \
-            --commentWithSha \
-            --previewVersion \
-            './packages/*' \
-            './packages/mcp'
+          # pkg-pr-new resolves the PR server-side via a GitHub webhook. If
+          # that registration lags, publish fails with a server 500/404
+          # ("no workflow defined") even though build and quality passed.
+          # Retry the whole publish a few times with a pause so a lagging
+          # registration can catch up instead of reddening the PR.
+          for attempt in 1 2 3; do
+            if pnpm exec pkg-pr-new publish \
+              --pnpm \
+              --packageManager=pnpm,yarn \
+              --commentWithSha \
+              --previewVersion \
+              './packages/*' \
+              './packages/mcp'; then
+              exit 0
+            fi
+            echo "pkg-pr-new publish attempt ${attempt} failed; retrying in 30s..."
+            sleep 30
+          done
+          echo "pkg-pr-new publish failed after 3 attempts."
+          exit 1

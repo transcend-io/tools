@@ -35,6 +35,13 @@ export const ListCookiesSchema = OffsetPaginationSchema.extend({
     .optional()
     .describe('Purpose slugs from consent_list_purposes (e.g. Advertising).'),
   minOccurrences: z.number().min(0).optional().describe('Minimum occurrence (traffic) count.'),
+  consentSiteHosts: z
+    .array(z.string())
+    .min(1)
+    .optional()
+    .describe(
+      'Consent site hosts to filter by, exactly as listed by consent_list_sites (include ports).',
+    ),
   lastDiscoveredAtBefore: z
     .string()
     .optional()
@@ -58,8 +65,7 @@ export function createConsentListCookiesTool(clients: ToolClients) {
       'List cookies in your consent manager. ' +
       'Requires status: NEEDS_REVIEW (triage) or LIVE (approved). ' +
       'Returns name, service, purposes, occurrences, junk status. ' +
-      'Filter via trackingPurposes, lastDiscoveredAtBefore/After, minOccurrences, orderField.',
-
+      'Filter via trackingPurposes, consentSiteHosts, lastDiscoveredAtBefore/After, minOccurrences, orderField.',
     category: 'Consent Management',
     readOnly: true,
     annotations: {
@@ -79,6 +85,7 @@ export function createConsentListCookiesTool(clients: ToolClients) {
       service,
       trackingPurposes,
       minOccurrences,
+      consentSiteHosts,
       lastDiscoveredAtBefore,
       lastDiscoveredAtAfter,
       orderField,
@@ -97,6 +104,7 @@ export function createConsentListCookiesTool(clients: ToolClients) {
           ...(service ? { service } : {}),
           ...(trackingPurposes ? { trackingPurposes } : {}),
           ...(minOccurrences !== undefined ? { minOccurrences } : {}),
+          ...(consentSiteHosts ? { consentSiteHosts } : {}),
           ...(lastDiscoveredAtBefore ? { lastDiscoveredAtBefore } : {}),
           ...(lastDiscoveredAtAfter ? { lastDiscoveredAtAfter } : {}),
         },

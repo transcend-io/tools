@@ -3,6 +3,7 @@ export * from './actions.js';
 export * from './assessmentForm.js';
 export * from './assessmentQuestion.js';
 export * from './attribute.js';
+export * from './auditEvent.js';
 export * from './auditor.js';
 export * from './browserTimeZones.js';
 export * from './code.js';

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthCredentials } from '../src/auth.js';
-import type { CreateClientsArgs } from '../src/server/create-server.js';
+import { createMCPServer, type CreateClientsArgs } from '../src/server/create-server.js';
 
 const connect = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock('../src/server/resolve-graphql-url.js', () => ({
+  resolveMcpGraphqlUrl: vi.fn().mockResolvedValue('https://api.transcend.io'),
+}));
 
 vi.mock('../src/server/build-server.js', () => ({
   buildMcpServer: vi.fn(() => ({
@@ -15,25 +19,21 @@ vi.mock('@modelcontextprotocol/sdk/server/stdio.js', () => ({
   StdioServerTransport: vi.fn(),
 }));
 
-// Each test re-imports create-server after resetModules, which passes 5s on a busy machine.
-describe('createMCPServer stdio optional startup auth', { timeout: 30_000 }, () => {
+describe.sequential('createMCPServer stdio optional startup auth', () => {
   const originalApiKey = process.env.TRANSCEND_API_KEY;
 
   beforeEach(() => {
     connect.mockClear();
     delete process.env.TRANSCEND_API_KEY;
-    vi.resetModules();
   });
 
   afterEach(() => {
     if (originalApiKey === undefined) delete process.env.TRANSCEND_API_KEY;
     else process.env.TRANSCEND_API_KEY = originalApiKey;
-    vi.resetModules();
   });
 
   async function bootDocsLikeServer(): Promise<AuthCredentials | null> {
     let capturedAuth: AuthCredentials | null | undefined;
-    const { createMCPServer } = await import('../src/server/create-server.js');
     await createMCPServer({
       name: 'test-stdio-auth',
       version: '0.0.0-test',
@@ -77,7 +77,6 @@ describe('createMCPServer stdio optional startup auth', { timeout: 30_000 }, () 
     const stdout = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     const getTools = vi.fn(() => []);
     try {
-      const { createMCPServer } = await import('../src/server/create-server.js');
       await createMCPServer({
         name: 'test-stdio-auth',
         version: '0.0.0-test',

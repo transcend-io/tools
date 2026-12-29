@@ -1,12 +1,14 @@
 import {
-  loadReferenceData,
   type FileFormatState,
-  type FormattedAttribute,
   type PendingSafePreferenceUpdates,
   type PendingWithConflictPreferenceUpdates,
   type PreferenceUploadProgress,
-  type PreferenceUploadReferenceData,
   type SkippedPreferenceUpdates,
+} from '@transcend-io/preference-upload-core';
+import {
+  loadReferenceData,
+  type FormattedAttribute,
+  type PreferenceUploadReferenceData,
 } from '@transcend-io/sdk';
 import { limitRecords } from '@transcend-io/utils';
 import colors from 'colors';

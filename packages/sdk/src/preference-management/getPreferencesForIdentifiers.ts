@@ -1,3 +1,4 @@
+import { ConsentPreferenceResponse } from '@transcend-io/preference-upload-core';
 import { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import { decodeCodec } from '@transcend-io/type-utils';
 import { extractErrorMessage, map, splitInHalf, type Logger } from '@transcend-io/utils';
@@ -6,7 +7,6 @@ import { chunk } from 'lodash-es';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import { withTransientRetry } from '../api/withTransientRetry.js';
-import { ConsentPreferenceResponse } from './types.js';
 
 /** Identifier input for preference store query */
 export type PreferenceStoreIdentifier = {

@@ -1,20 +1,19 @@
 import { PersistedState } from '@transcend-io/persisted-state';
-import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import {
   checkIfPendingPreferenceUpdatesAreNoOp,
   checkIfPendingPreferenceUpdatesCauseConflict,
-  getPreferencesForIdentifiers,
   getPreferenceUpdatesFromRow,
   getUniquePreferenceIdentifierNamesFromRow,
   FileFormatState,
-  type Identifier,
   type PendingSafePreferenceUpdates,
   type PendingWithConflictPreferenceUpdates,
   type PreferenceTopic,
   type PreferenceUploadProgress,
   type RequestUploadReceipts,
   type SkippedPreferenceUpdates,
-} from '@transcend-io/sdk';
+} from '@transcend-io/preference-upload-core';
+import type { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
+import { getPreferencesForIdentifiers, type Identifier } from '@transcend-io/sdk';
 import type { ObjByString } from '@transcend-io/type-utils';
 import colors from 'colors';
 import type { Got } from 'got';

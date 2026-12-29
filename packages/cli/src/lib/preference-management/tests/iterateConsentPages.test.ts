@@ -1,4 +1,5 @@
-import { iterateConsentPages, type PreferencesQueryFilter } from '@transcend-io/sdk';
+import { type PreferencesQueryFilter } from '@transcend-io/preference-upload-core';
+import { iterateConsentPages } from '@transcend-io/sdk';
 import type { Got } from 'got';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, vi, beforeEach } from 'vitest';

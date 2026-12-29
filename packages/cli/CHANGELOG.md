@@ -1,5 +1,78 @@
 # @transcend-io/cli
 
+## 13.15.2
+
+### Patch Changes
+
+- 7c626d2: The pure preference CSV row-mapping helpers, codecs, and types now live in the new `@transcend-io/preference-upload-core` package instead of `@transcend-io/sdk`, so other services can import them directly instead of copying them.
+
+  **Breaking change:** `@transcend-io/sdk` no longer exports the moved helpers, codecs, and types (including `buildConsentChunks`, `getPreferenceUpdatesFromRow`, `FileFormatState`, `PreferenceTopic`, `PreferenceTopicSyncInput`, and `PurposeInput`). Import them from `@transcend-io/preference-upload-core` instead — for example, change `import { buildConsentChunks } from '@transcend-io/sdk'` to `import { buildConsentChunks } from '@transcend-io/preference-upload-core'` and add `@transcend-io/preference-upload-core` as a dependency. The CLI now imports the helpers from the new package directly; its commands are unchanged.
+
+- f9beae3: Added shared preference CSV row mapping (`mapPreferenceRowToUpdate`), cell resolution, ISO date normalization, and row validation to `@transcend-io/preference-upload-core`.
+
+  Row mapping and validation now share one set of rules. Cells trim before mapping. Blank and null-like values count as no value. Values with no mapping entry are rejected, including option slugs with no entry. Birth dates must be real calendar dates. Timestamps must be ISO dates, and blank timestamp cells fall back to the import creation time. Timestamps with no offset are now read as UTC instead of the host timezone (for example, `2026-01-15T10:00:00` on a machine in New York now uploads five hours earlier than before), so check offset-less cells before upgrading. Two columns that disagree on a purpose enabled value, or on one topic's value, fail the row instead of the last column winning. Columns for the same multi-select topic merge into one entry. Identifier values are trimmed and stored without null-like text, identifiers-only columns never map as purposes, and a row with no surviving identifiers fails instead of producing a keyless update. Error messages name the column and purpose and never include cell or row values.
+
+  `getPreferenceUpdatesFromRow` keeps its signature and now follows the same rules. `getPreferenceIdentifiersFromRow` and `getPreferenceMetadataFromRow` are removed; use `mapPreferenceRowToUpdate` instead, which extracts identifiers and metadata from the row as part of mapping. Their error messages changed, and purposes with no surviving preferences no longer carry an empty `preferences` list. In `@transcend-io/sdk`, `buildPendingUpdates` now uses the shared mapper, so the rules above apply there too.
+
+  Migration: these exports are no longer available from `@transcend-io/sdk`: `validatePreferenceCsvRowsAgainstConfig`, `looksNull`, `PreferenceTopicLike`, `PreferenceImportValidationIssue`, `PreferenceImportValidationIssueCode`, `PreferenceImportValidationResult`, `isIsoDateOrDateTime`, `PreferenceImportConfig`, and `decodePreferenceImportConfig`. Import them from `@transcend-io/preference-upload-core` instead; `validatePreferenceCsvRowsAgainstConfig` keeps the same calling convention, with stricter rules. Issue row numbers also changed: header issues now use row 1 (was 0) and the first data row is row 2 (was 1), so code that matches issues to file lines by row number will be off by one until it adjusts. If validation starts rejecting rows that used to pass only because a cell already matched an option slug, add a mapping entry for that value in the import config. If code matched on the old error message text, match on the column and purpose names instead.
+
+- Updated dependencies [7c626d2]
+- Updated dependencies [f9beae3]
+  - @transcend-io/preference-upload-core@0.1.0
+  - @transcend-io/sdk@5.0.0
+
+## 13.15.1
+
+### Patch Changes
+
+- c113702: Export `looksNull` from `@transcend-io/sdk` and use it in the CLI preference CSV parser. The parser deletes its own copy of the null values set. Behavior stays the same.
+- Updated dependencies [c113702]
+  - @transcend-io/sdk@4.14.0
+
+## 13.15.0
+
+### Minor Changes
+
+- e968da8: Add `transcend consent init` to pull consent-manager, consent-sites, data-flows, cookies, and purposes into a new transcend.yml for consent-as-code workflows.
+
+## 13.14.3
+
+### Patch Changes
+
+- 15508b7: Example command dates from `getExampleDate` now parse `MM/DD/YYYY` inputs as UTC calendar dates. Ranges such as January 1 to March 1 stay in order on machines east of UTC instead of shifting a day earlier in UTC.
+- Updated dependencies [ed57317]
+  - @transcend-io/sdk@4.13.0
+
+## 13.14.2
+
+### Patch Changes
+
+- 7c44c5e: Add `ConsentDeployWebhookFailed` to the `ActionItemCode` enum so failing Consent Manager deploy webhooks can surface as action items. Regenerate the CLI `transcend.yml` JSON schema so the new code is reflected.
+- Updated dependencies [7c44c5e]
+  - @transcend-io/privacy-types@8.0.1
+
+## 13.14.1
+
+### Patch Changes
+
+- Updated dependencies [b6a9a33]
+  - @transcend-io/privacy-types@8.0.0
+  - @transcend-io/sdk@4.11.1
+
+## 13.14.0
+
+### Minor Changes
+
+- 8df4939: Add the `transcend auditor test` command: it runs each `web-auditor-tests` entry (or only the titles named with `--title`) through the Web Auditor, checks the results against each test's assertions, prints one summary line per test with a link to the run, optionally writes a JSON report with `--reportFile`, and exits non-zero when any test fails or errors, so CI can gate on audit results. If you do not add a `web-auditor-tests` section, nothing changes.
+
+## 13.13.1
+
+### Patch Changes
+
+- 3d8bcf0: Internal build tooling update. The published types are unchanged, and now keep doc comments on object members that earlier builds dropped.
+- Updated dependencies [b4c3faf]
+  - @transcend-io/custom-function-types@0.2.1
+
 ## 13.13.0
 
 ### Minor Changes

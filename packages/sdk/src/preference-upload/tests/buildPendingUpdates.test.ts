@@ -1,7 +1,7 @@
+import { NONE_PREFERENCE_MAP } from '@transcend-io/preference-upload-core';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import type { Purpose } from '../../preference-management/fetchAllPurposes.js';
-import { NONE_PREFERENCE_MAP } from '../../preference-management/getPreferenceIdentifiersFromRow.js';
 import { buildPendingUpdates, type BuildPendingParams } from '../buildPendingUpdates.js';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
@@ -230,6 +230,25 @@ describe('buildPendingUpdates', () => {
         birthDateColumn: 'birthCol',
       }),
     ).toThrow(/Invalid birthDate/);
+  });
+
+  it('rethrows mapping errors with the row position and no identifier', () => {
+    let message = '';
+    try {
+      buildPendingUpdates({
+        ...baseParams,
+        safe: {
+          'a@example.com': rowA,
+          'b@example.com': { ...rowB, marketing: 'maybe' },
+        },
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+
+    expect(message).toContain('row 3');
+    expect(message).toContain('No preference mapping found');
+    expect(message).not.toContain('b@example.com');
   });
 
   it('rejects full birth dates with a day outside 01-31', () => {

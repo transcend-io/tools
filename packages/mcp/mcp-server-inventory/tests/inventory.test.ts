@@ -27,6 +27,8 @@ const EXPECTED_TOOL_NAMES = [
   'inventory_list_custom_fields',
   'inventory_write_custom_fields',
   'inventory_analyze',
+  'admin_list_audit_events',
+  'admin_get_audit_transaction',
 ] as const;
 
 describe('Inventory Tools', () => {
@@ -77,9 +79,9 @@ describe('Inventory Tools', () => {
       dashboardUrl: 'https://app.transcend.io',
     });
 
-  it('registers exactly 24 tools with expected names', () => {
+  it('registers exactly 26 tools with expected names', () => {
     const tools = getTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(26);
     expect(tools.map((t) => t.name)).toEqual([...EXPECTED_TOOL_NAMES]);
   });
 

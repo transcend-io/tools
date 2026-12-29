@@ -24,10 +24,12 @@ tools-rm dist node_modules
 
 ## Inside `.worktrees/` Directories
 
-Use `worktree-git` and `worktree-rm` instead — `tools-git` will NOT work in worktrees (repo name check fails).
+Use `worktree-git` and `worktree-rm` instead. They are stricter than `tools-git` and `tools-rm` because they cannot touch the main workspace.
 
-- `worktree-git` — safe git that only runs inside `.worktrees/` directories
-- `worktree-rm` — safe rm that only operates on `.worktrees/` paths
+- `worktree-git` — safe git that only runs inside the repo's `.worktrees/` directory
+- `worktree-rm` — safe rm that only operates on paths inside `.worktrees/`
+
+All four helpers identify the tools repo by its git remotes, not by its folder name, so any clone location works. A fork needs a remote (such as `upstream`) that points at `transcend-io/tools`.
 
 Examples:
 ```

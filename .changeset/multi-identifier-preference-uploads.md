@@ -1,6 +1,6 @@
 ---
 '@transcend-io/cli': major
-'@transcend-io/sdk': major
+'@transcend-io/preference-upload-core': minor
 ---
 
 `transcend consent upload-preferences` now requires a directory of CSVs with a saved column-mapping config, and supports CSVs with multiple identifiers per row (for example email and phone). The legacy single-file `--file` mode is removed.
@@ -13,6 +13,6 @@
 4. Remove `--receiptFilepath`. Receipts are written per file to `--receiptFileDir` (default `./receipts`).
 5. Receipt files from v13 cannot be resumed. Start the upload fresh. Rows that already match the Preference Store are skipped.
 
-**Migrating `@transcend-io/sdk`**
+**Migrating `@transcend-io/preference-upload-core`**
 
 - `FileMetadataState` and `PreferenceState` are removed. Use `FileFormatState` for column mappings and `RequestUploadReceipts` for upload receipts.

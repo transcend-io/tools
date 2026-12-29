@@ -1,4 +1,12 @@
-import type { ToolDefinition, ToolClients } from '@transcend-io/mcp-server-base';
+import {
+  createGetAuditTransactionTool,
+  createListAuditEventsExecutor,
+  createListAuditEventsTool,
+  type AuditEventsToolDeps,
+  type ToolDefinition,
+  type ToolClients,
+} from '@transcend-io/mcp-server-base';
+import { AuditTrailProductScopeId } from '@transcend-io/privacy-types';
 
 import { createAssessmentsAddSectionTool } from './assessments_add_section.js';
 import { createAssessmentsAnswerQuestionTool } from './assessments_answer_question.js';
@@ -18,6 +26,10 @@ import { createAssessmentsUpdateAssigneesTool } from './assessments_update_assig
 import { createAssessmentsWriteCommentTool } from './assessments_write_comment.js';
 
 export function getAssessmentTools(clients: ToolClients): ToolDefinition[] {
+  const auditEventsDeps: AuditEventsToolDeps = {
+    listAuditEvents: createListAuditEventsExecutor(clients.graphql),
+    dashboardUrl: clients.dashboardUrl,
+  };
   return [
     createAssessmentsListTool(clients),
     createAssessmentsGetTool(clients),
@@ -35,5 +47,11 @@ export function getAssessmentTools(clients: ToolClients): ToolDefinition[] {
     createAssessmentsAddSectionTool(clients),
     createAssessmentsExportTemplateTool(clients),
     createAssessmentsPrefillTool(clients),
+    createListAuditEventsTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Assessments,
+    }),
+    createGetAuditTransactionTool(auditEventsDeps, {
+      productScope: AuditTrailProductScopeId.Assessments,
+    }),
   ];
 }

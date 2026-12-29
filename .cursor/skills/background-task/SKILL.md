@@ -20,13 +20,13 @@ Last Edited: April 9, 2026
 
 ## Critical Rules (NEVER Violate)
 
-| Rule                                       | Why                         |
-| ------------------------------------------ | --------------------------- |
-| **Never `git checkout` in main workspace** | Breaks user's workflow      |
-| **Always `worktree-git` in `.worktrees/`** | Auto-approved, safe         |
-| **Always `worktree-rm` for cleanup**       | Auto-approved, safe         |
-| **Never `rm` in worktrees**                | Requires approval, unsafe   |
-| **Never `tools-git` in worktrees**         | Will fail (repo name check) |
+| Rule                                       | Why                                |
+| ------------------------------------------ | ---------------------------------- |
+| **Never `git checkout` in main workspace** | Breaks user's workflow             |
+| **Always `worktree-git` in `.worktrees/`** | Auto-approved, safe                |
+| **Always `worktree-rm` for cleanup**       | Auto-approved, safe                |
+| **Never `rm` in worktrees**                | Requires approval, unsafe          |
+| **Never `tools-git` in `.worktrees/`**     | `worktree-git` is stricter; use it |
 
 ## When to Use
 
@@ -190,8 +190,8 @@ type worktree-rm &>/dev/null || echo "ERROR: worktree-rm not loaded - check hook
 
 ## Important: `tools-git` vs `worktree-git`
 
-- **`tools-git`** -- for git operations in the **main workspace**. Checks that `basename` of the repo root is `tools`. **Will NOT work in worktrees** because `git rev-parse --show-toplevel` returns the worktree path (e.g., `.worktrees/fix-foo`).
-- **`worktree-git`** -- for git operations **inside `.worktrees/`** directories. Checks that `$PWD` contains `/.worktrees/`.
+- **`tools-git`** -- for git operations in the **main workspace**. Checks that a git remote of the current checkout points at `transcend-io/tools`, so the folder name and location do not matter.
+- **`worktree-git`** -- for git operations **inside `.worktrees/`** directories. Makes the same remote check, and also requires the current checkout to be a worktree under the main checkout's `.worktrees/`.
 
 Never mix them up. Use `tools-git` in the main workspace, `worktree-git` in worktrees.
 
@@ -202,7 +202,7 @@ Never mix them up. Use `tools-git` in the main workspace, `worktree-git` in work
 Functions are auto-loaded via the preToolUse hook. If not working:
 
 ```bash
-source .cursor/hooks/shell-functions/worktree-git.sh
+for f in .cursor/hooks/shell-functions/*.sh; do source "$f"; done
 ```
 
 ### pnpm install fails

@@ -1,3 +1,7 @@
+import {
+  ConsentPreferenceResponse,
+  type PreferencesQueryFilter,
+} from '@transcend-io/preference-upload-core';
 import { PreferenceQueryResponseItem } from '@transcend-io/privacy-types';
 import { decodeCodec } from '@transcend-io/type-utils';
 import type { Logger } from '@transcend-io/utils';
@@ -5,7 +9,6 @@ import type { Got } from 'got';
 
 import { NOOP_LOGGER } from '../api/makeGraphQLRequest.js';
 import { withTransientRetry } from '../api/withTransientRetry.js';
-import { ConsentPreferenceResponse, type PreferencesQueryFilter } from './types.js';
 
 /**
  * Fetch consent preferences for the managed consent database (new query endpoint)

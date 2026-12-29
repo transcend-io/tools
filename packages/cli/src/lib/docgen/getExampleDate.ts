@@ -17,7 +17,13 @@ export function getExampleDate(
     overrideToUtcMidnight = true,
   } = {},
 ): Date {
-  const date = new Date(dateString);
+  // Parse MM/DD/YYYY as a UTC calendar date. `new Date('01/01/2023')` is local
+  // midnight, which is the previous UTC day east of UTC. Pinning that to UTC
+  // midnight shifts the example a day earlier and can reverse a date range.
+  const slashDate = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(dateString.trim());
+  const date = slashDate
+    ? new Date(Date.UTC(Number(slashDate[3]), Number(slashDate[1]) - 1, Number(slashDate[2])))
+    : new Date(dateString);
 
   // Pin time to midnight UTC
   if (overrideToUtcMidnight) {
