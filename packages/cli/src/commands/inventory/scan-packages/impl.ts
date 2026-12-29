@@ -1,5 +1,3 @@
-import { execSync } from 'child_process';
-
 import { buildTranscendGraphQLClient } from '@transcend-io/sdk';
 import colors from 'colors';
 
@@ -7,6 +5,8 @@ import { ADMIN_DASH } from '../../../constants.js';
 import type { LocalContext } from '../../../context.js';
 import { doneInputValidation } from '../../../lib/cli/done-input-validation.js';
 import { findCodePackagesInFolder } from '../../../lib/code-scanning/index.js';
+import { parseGitRepositoryNameFromRemoteUrl } from '../../../lib/git/parseGitRepositoryNameFromRemoteUrl.js';
+import { readGitOriginRemoteUrl } from '../../../lib/git/readGitOriginRemoteUrl.js';
 import { syncCodePackages } from '../../../lib/graphql/index.js';
 
 const REPO_ERROR =
@@ -32,12 +32,8 @@ export async function scanPackages(
   let gitRepositoryName = repositoryName;
   if (!gitRepositoryName) {
     try {
-      const name = execSync(`cd ${scanPath} && git config --get remote.origin.url`);
-      // Trim and parse the URL
-      const url = name.toString('utf-8').trim();
-      [gitRepositoryName] = !url.includes('https:')
-        ? (url.split(':').pop() || '').split('.')
-        : url.split('/').slice(3).join('/').split('.');
+      const url = readGitOriginRemoteUrl(scanPath);
+      gitRepositoryName = parseGitRepositoryNameFromRemoteUrl(url);
       if (!gitRepositoryName) {
         this.logger.error(colors.red(REPO_ERROR));
         this.process.exit(1);
