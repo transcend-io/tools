@@ -1,5 +1,11 @@
 # @transcend-io/cli
 
+## 13.15.3
+
+### Patch Changes
+
+- dbe3eb1: Harden git subprocess calls used when resolving changed files and scan paths so untrusted file names and paths cannot be interpreted by a shell.
+
 ## 13.15.2
 
 ### Patch Changes
