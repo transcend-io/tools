@@ -20,8 +20,10 @@ export interface AssessmentForm {
 /**
  * Write the assessment to a Transcend instance.
  *
+ * A failure is logged and reported in the result, so the caller can continue with the next assessment.
  *
  * @param param - information about the assessment and Transcend instance to write to
+ * @returns Whether the assessment was synced
  */
 export const syncOneTrustAssessmentToTranscend = async ({
   transcend,
@@ -37,7 +39,7 @@ export const syncOneTrustAssessmentToTranscend = async ({
   index: number;
   /** The total amount of assessments that we will write */
   total?: number;
-}): Promise<void> => {
+}): Promise<boolean> => {
   logger.info(
     colors.magenta(
       `Writing enriched assessment ${index + 1} ${total ? `of ${total} ` : ' '}to Transcend...`,
@@ -67,6 +69,7 @@ export const syncOneTrustAssessmentToTranscend = async ({
       variables: { input },
       logger,
     });
+    return true;
   } catch (error) {
     logger.error(
       colors.red(
@@ -75,5 +78,6 @@ export const syncOneTrustAssessmentToTranscend = async ({
       ),
       error,
     );
+    return false;
   }
 };

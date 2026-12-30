@@ -24,6 +24,7 @@ import { parsePreferenceManagementCsvWithCache } from './parsePreferenceManageme
  * Upload a set of consent preferences
  *
  * @param options - Options
+ * @returns Number of preferences that failed to upload
  */
 export async function uploadPreferenceManagementPreferencesInteractive({
   auth,
@@ -75,7 +76,7 @@ export async function uploadPreferenceManagementPreferencesInteractive({
   sourceSystem?: string;
   /** Whether to merge records when an identifier matches an existing record. Omit for the server default. */
   mergeRecordsOnConflict?: boolean;
-}): Promise<void> {
+}): Promise<number> {
   // Parse out the extra attributes to apply to all requests uploaded
   const parsedAttributes = parseAttributesFromString(attributes);
 
@@ -199,7 +200,7 @@ export async function uploadPreferenceManagementPreferencesInteractive({
         } pending updates. Check file: ${receiptFilepath}`,
       ),
     );
-    return;
+    return 0;
   }
 
   logger.info(
@@ -270,11 +271,20 @@ export async function uploadPreferenceManagementPreferencesInteractive({
   progressBar.stop();
   const t1 = new Date().getTime();
   const totalTime = t1 - t0;
+  const failedCount = Object.keys(preferenceState.getValue('failingUpdates')).length;
   logger.info(
     colors.green(
       `Successfully uploaded ${
-        updatesToRun.length
+        updatesToRun.length - failedCount
       } user preferences to partition ${partition} in "${totalTime / 1000}" seconds!`,
     ),
   );
+  if (failedCount > 0) {
+    logger.error(
+      colors.red(
+        `Failed to upload ${failedCount} user preferences. See "${receiptFilepath}" for the errors.`,
+      ),
+    );
+  }
+  return failedCount;
 }
