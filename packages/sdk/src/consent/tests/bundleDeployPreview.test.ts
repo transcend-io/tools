@@ -28,6 +28,12 @@ function inputs(
 function coreWithDeploymentId(deploymentId: string): Record<string, unknown> {
   return {
     version: 'v1',
+    loadOptions: {
+      deploymentId,
+      telemetrySampleRate: deploymentId.length,
+      eventSampleRate: deploymentId.length,
+      other: 'same',
+    },
     bundledModuleData: {
       uiV2: {
         loadOptions: { deploymentId, other: 'same' },
@@ -53,15 +59,34 @@ describe('diffConsentBundleDeploy', () => {
     expect(diff.hasChanges).toBe(true);
   });
 
-  it('ignores deploymentId, which changes on every deploy', () => {
+  it('ignores the fields that every deploy sets', () => {
     const diff = diffConsentBundleDeploy(
       inputs({
-        pending: { core: coreWithDeploymentId('new'), messages: { en: { title: 'Same' } } },
+        pending: {
+          core: coreWithDeploymentId('pending'),
+          messages: { en: { title: 'Same' } },
+          nativeApp: { consentApplications: ['app'] },
+        },
         deployedCore: coreWithDeploymentId('old'),
-        deployedModules: { messages: { en: { title: 'Same' } } },
+        deployedModules: {
+          messages: { en: { title: 'Same' } },
+          nativeApp: { consentApplications: ['app'], deploymentId: 'old' },
+        },
       }),
     );
+    expect(diff.modules).toEqual([]);
     expect(diff.hasChanges).toBe(false);
+  });
+
+  it('still reports a real native app change', () => {
+    const diff = diffConsentBundleDeploy(
+      inputs({
+        pending: { core: { version: 'v1' }, nativeApp: { consentApplications: ['app', 'new'] } },
+        deployedCore: { version: 'v1' },
+        deployedModules: { nativeApp: { consentApplications: ['app'], deploymentId: 'old' } },
+      }),
+    );
+    expect(diff.modules.map((m) => m.key)).toEqual(['nativeApp']);
   });
 
   describe('UI v2 messages', () => {

@@ -1,7 +1,7 @@
 import { ConsentDeployModuleKey } from '@transcend-io/airgap.js-types';
 import { LOCALE_KEY } from '@transcend-io/internationalization';
 import { diffCss, diffJson, diffLines } from 'diff';
-import { isEqual } from 'lodash-es';
+import { isEqual, omit } from 'lodash-es';
 
 import type {
   ConsentBundleDeployDiff,
@@ -16,6 +16,8 @@ const MAX_PATCH_CHARS = 12_000;
 type CoreForDiff = Record<string, unknown> & {
   loadOptions?: {
     telemetrySampleRate?: unknown;
+    eventSampleRate?: unknown;
+    deploymentId?: unknown;
   };
   bundledModuleData?: {
     uiV2?: {
@@ -31,14 +33,21 @@ function transformCoreForDiff(module: unknown): CoreForDiff | undefined {
   if (module === null || typeof module !== 'object') return undefined;
   const obj = JSON.parse(JSON.stringify(module)) as CoreForDiff;
   delete obj.csp;
+  // The deploy sets these, so they would always show as a pending change
   delete obj.loadOptions?.telemetrySampleRate;
+  delete obj.loadOptions?.eventSampleRate;
+  delete obj.loadOptions?.deploymentId;
   delete obj.bundledModuleData?.uiV2?.loadOptions?.themeConfigMap;
   delete obj.bundledModuleData?.uiV2?.mobileUiLoadOptions?.themeConfigMap;
-  // Changes on every deploy, so it would always show as a pending change
   delete obj.bundledModuleData?.uiV2?.loadOptions?.deploymentId;
   delete obj.bundledModuleData?.uiV2?.mobileUiLoadOptions?.deploymentId;
   delete obj.prefixModules;
   return obj;
+}
+
+/** Remove the ID that each deploy writes into the native app config */
+function transformNativeAppForDiff(module: unknown): unknown {
+  return module !== null && typeof module === 'object' ? omit(module, 'deploymentId') : module;
 }
 
 const UI_V2_PREFIX = 'uiV2-';
@@ -232,8 +241,8 @@ export function diffConsentBundleDeploy(
   modules.push(
     moduleDiff(
       ConsentDeployModuleKey.NativeApp,
-      deployedModules.nativeApp,
-      pending.nativeApp,
+      transformNativeAppForDiff(deployedModules.nativeApp),
+      transformNativeAppForDiff(pending.nativeApp),
       (a, b) => buildJsonPatch(a, b),
       [],
     ),
