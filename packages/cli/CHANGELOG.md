@@ -1,5 +1,37 @@
 # @transcend-io/cli
 
+## 13.16.0
+
+### Minor Changes
+
+- eea4d7b: `transcend consent upload-preferences` and `transcend migration sync-ot` now exit with code 1 when some records fail. Both commands still process every record first. They used to exit with code 0, so scripts could not detect a partial failure.
+
+  `transcend migration sync-ot --source=file` also no longer stops at the first invalid assessment.
+
+- 44d52d8: `transcend consent delete-preference-records` now retries a rate-limited request for about two minutes instead of about one second. The API resets its limit every minute, so the old retries could not succeed.
+
+  The command also exits with code 1 when some records are not deleted. It still processes every record first. It used to exit with code 0.
+
+### Patch Changes
+
+- eb02529: Fix `transcend admin generate-api-keys` failing or using the wrong organization when you generate keys across several organizations. The command now uses a new session for each organization. `assumeRole` in the SDK now returns the cookie to use after the role change.
+- 3ebe652: `transcend consent upload-preferences` now reports how many rows it skipped. The summary always showed `Skipped:0` after an upload, because the command cleared the skipped rows from the receipt before it counted them. The receipt file now also keeps the skipped rows.
+- 3377f28: Fix several privacy request commands:
+  - `transcend request upload` now prints why each row failed. It used to print only the number of errors.
+  - `transcend request system mark-request-data-silos-completed` now skips requests that have no job on the data silo, and lists them. It used to stop at the first one.
+  - `transcend request preflight pull-identifiers` now returns only requests that wait for manual enrichment. It used to return every request in the enrichment step.
+  - `transcend request preflight push-identifiers` now shows the real error when the connection fails.
+
+- 0724b6a: Fix several inventory commands:
+  - `transcend inventory derive-data-silos-from-data-flows-cross-instance` no longer crashes when the folder has data flows.
+  - Both `derive-data-silos-from-data-flows` commands now label a service as `Site Tech` when none of its data flows use the `SaleOfInfo` purpose. They used to label every service as `Ad Tech`.
+  - `transcend inventory pull-datapoints` and `pull-unstructured-discovery-files` now write the header row when there are no results. They used to write an empty file.
+
+- 6e52360: The consent deploy preview no longer reports pending changes for values that every deploy sets, such as the deployment ID and sample rates. A bundle with no real changes now shows no changes.
+- Updated dependencies [eb02529]
+- Updated dependencies [6e52360]
+  - @transcend-io/sdk@5.1.0
+
 ## 13.15.3
 
 ### Patch Changes
