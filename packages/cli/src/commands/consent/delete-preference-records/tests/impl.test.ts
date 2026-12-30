@@ -20,7 +20,9 @@ const H = vi.hoisted(() => {
   const sombra = { tag: 'sombra' };
 
   // spies for preference-management exports
-  const bulkDeletePreferenceRecordsFromRows = vi.fn();
+  const bulkDeletePreferenceRecordsFromRows = vi.fn(
+    async (..._args: unknown[]): Promise<unknown[]> => [],
+  );
 
   // // CSV helpers (new code path)
   const writeCsv = vi.fn();
@@ -235,7 +237,7 @@ describe('deletePreferenceRecordsImpl', () => {
     expect(ctx.stdout).toContain('Deletion Summary Report');
   });
 
-  it('writes a receipt if there are failed deletions', async () => {
+  it('writes a receipt and exits with 1 if there are failed deletions', async () => {
     H.bulkDeletePreferenceRecordsFromRows.mockResolvedValueOnce([{ id: 1, error: 'fail' }]);
     const flags: DeletePreferenceRecordsCommandFlags = {
       auth: 'tok',
@@ -249,13 +251,15 @@ describe('deletePreferenceRecordsImpl', () => {
       receiptDirectory: '/tmp/receipts',
       fileConcurrency: 5,
     };
-    await deletePreferenceRecords.call(ctx, flags);
+    await expect(deletePreferenceRecords.call(ctx, flags)).rejects.toMatchObject({ code: 1 });
     expect(H.writeCsv).toHaveBeenCalledWith(
       expect.stringContaining('/tmp/receipts/deletion-failures-'),
       [{ id: 1, error: 'fail' }],
       true,
     );
     expect(ctx.stdout).toContain('Receipt Path:');
+    expect(ctx.stderr).toContain('Failed to delete 1 preference records');
+    expect(ctx.exit).toHaveBeenCalledWith(1);
   });
 });
 /* eslint-enable @typescript-eslint/no-explicit-any */

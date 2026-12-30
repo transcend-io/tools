@@ -44,6 +44,12 @@ type DeletePreferenceRecordsOptions = Omit<
   maxConcurrency: number;
 };
 
+/**
+ * The API resets its rate limit every minute. Ten attempts back off for about
+ * two minutes in total, so a rate-limited chunk outlasts at least one reset.
+ */
+const DELETE_MAX_ATTEMPTS = 10;
+
 type DeletePreferenceRecordRowsOptions = Omit<DeletePreferenceRecordsOptions, 'filePath'> & {
   /** Decoded identifiers to delete */
   anchorIdentifiers: DeletePreferenceRecordCliCsvRow[];
@@ -87,7 +93,7 @@ async function deletePreferenceRecordsRepository(
           .json(),
       {
         logger: commandLogger,
-        maxAttempts: 3,
+        maxAttempts: DELETE_MAX_ATTEMPTS,
         onRetry: (attempt, _err, msg) => {
           commandLogger.warn(
             colors.yellow(`Attempt ${attempt} to delete preference records failed: ${msg}`),
