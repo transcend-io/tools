@@ -1,5 +1,5 @@
 import { DataFlowInput, DataSiloInput, type IndexedCatalogs } from '@transcend-io/sdk';
-import { union } from 'lodash-es';
+import { intersection } from 'lodash-es';
 
 /**
  * Convert data flow configurations into a set of data silo configurations
@@ -56,7 +56,7 @@ export function dataFlowsToDataSilos(
     }
 
     // Keep track of ad tech
-    if (union(flow.trackingPurposes, adTechPurposes).length > 0) {
+    if (intersection(flow.trackingPurposes, adTechPurposes).length > 0) {
       // add service to ad tech list
       adTechIntegrations.push(service);
 
@@ -93,7 +93,7 @@ export function dataFlowsToDataSilos(
     title: serviceToTitle[service],
     ...(serviceToSupportedIntegration[service]
       ? { integrationName: service }
-      : { integrationName: 'promptAPerson', outerType: service }),
+      : { integrationName: 'promptAPerson', 'outer-type': service }),
     attributes: [
       {
         key: 'Tech Type',

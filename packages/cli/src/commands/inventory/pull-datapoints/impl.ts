@@ -9,6 +9,19 @@ import { doneInputValidation } from '../../../lib/cli/done-input-validation.js';
 import { pullAllDatapoints } from '../../../lib/data-inventory/index.js';
 import { writeLargeCsv } from '../../../lib/helpers/index.js';
 
+/** Columns that every row has. Attribute columns follow them. */
+const DATAPOINT_CSV_HEADERS = [
+  'Property ID',
+  'Data Silo',
+  'Object',
+  'Object Path',
+  'Property',
+  'Property Description',
+  'Data Categories',
+  'Guessed Category',
+  'Processing Purposes',
+];
+
 export interface PullDatapointsCommandFlags {
   auth: string;
   file: string;
@@ -48,7 +61,7 @@ export async function pullDatapoints(
     });
 
     this.logger.info(colors.magenta(`Writing datapoints to file "${file}"...`));
-    let headers: string[] = [];
+    let headers: string[] = [...DATAPOINT_CSV_HEADERS];
     const inputs = dataPoints.map((point) => {
       const result = {
         'Property ID': point.id,

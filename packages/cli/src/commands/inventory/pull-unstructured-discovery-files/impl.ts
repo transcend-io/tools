@@ -44,7 +44,18 @@ export async function pullUnstructuredDiscoveryFiles(
     });
 
     this.logger.info(colors.magenta(`Writing unstructured discovery files to file "${file}"...`));
-    let headers: string[] = [];
+    let headers = [
+      'Entry ID',
+      'Data Silo ID',
+      'Object Path ID',
+      'Object ID',
+      ...(includeEncryptedSnippets ? ['Entry', 'Context Snippet'] : []),
+      'Data Category',
+      'Classification Status',
+      'Confidence Score',
+      'Classification Method',
+      'Classifier Version',
+    ];
     const inputs = entries.map((entry) => {
       const result = {
         'Entry ID': entry.id,

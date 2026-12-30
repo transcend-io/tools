@@ -47,6 +47,12 @@ export async function deriveDataSilosFromDataFlowsCrossInstance(
   // Ignore the data flows in these yml files
   const instancesToIgnore = ignoreYmls.map((x) => x.split('.')[0]);
 
+  // Fetch all integrations in the catalog
+  const client = buildTranscendGraphQLClient(transcendUrl, auth);
+  const { serviceToTitle, serviceToSupportedIntegration } = await fetchAndIndexCatalogs(client, {
+    logger: this.logger,
+  });
+
   // Map over each data flow yml file and convert to data silo configurations
   const dataSiloInputs = filterFileNames(this.fs.readdirSync(dataFlowsYmlFolder)).map(
     (directory) => {
@@ -132,12 +138,6 @@ export async function deriveDataSilosFromDataFlowsCrossInstance(
     });
   });
 
-  // Fetch all integrations in the catalog
-  const client = buildTranscendGraphQLClient(transcendUrl, auth);
-  const { serviceToTitle, serviceToSupportedIntegration } = await fetchAndIndexCatalogs(client, {
-    logger: this.logger,
-  });
-
   // construct the aggregated data silo inputs
   const dataSilos = [...adTechIntegrations, ...siteTechIntegrations].map((service) => ({
     title: serviceToTitle[service],
@@ -147,7 +147,7 @@ export async function deriveDataSilosFromDataFlowsCrossInstance(
     attributes: [
       {
         key: 'Tech Type',
-        values: ['Ad Tech'],
+        values: [adTechIntegrations.includes(service) ? 'Ad Tech' : 'Site Tech'],
       },
       {
         key: 'Business Units',
