@@ -1,4 +1,4 @@
-import path, { join } from 'node:path';
+import { join } from 'node:path';
 
 import { MAX_SOURCE_SYSTEM_LENGTH } from '@transcend-io/privacy-types';
 import {
@@ -10,7 +10,6 @@ import {
   computePoolSize,
   resolveWorkerPath,
   PoolCancelledError,
-  splitCsvToList,
 } from '@transcend-io/utils';
 import colors from 'colors';
 
@@ -18,7 +17,6 @@ import type { LocalContext } from '../../../context.js';
 import { doneInputValidation } from '../../../lib/cli/done-input-validation.js';
 import { collectCsvFilesOrExit } from '../../../lib/helpers/collectCsvFilesOrExit.js';
 import { createPoolingCommandUi } from '../../../lib/pooling/index.js';
-import { uploadPreferenceManagementPreferencesInteractive } from '../../../lib/preference-management/index.js';
 import {
   computeReceiptsFolder,
   computeSchemaFile,
@@ -65,9 +63,7 @@ export interface UploadPreferencesCommandFlags {
   partition: string;
   sombraAuth?: string;
   transcendUrl: string;
-  file?: string;
-  directory?: string;
-  receiptFilepath?: string;
+  directory: string;
   dryRun: boolean;
   skipExistingRecordCheck: boolean;
   receiptFileDir?: string;
@@ -92,71 +88,15 @@ export interface UploadPreferencesCommandFlags {
 }
 
 /**
- * Legacy single-file upload via the interactive mapper (`--file` path).
- *
- * @param flags - CLI options for the run.
- * @returns Promise that resolves when the legacy upload completes.
- */
-async function uploadPreferencesFromLegacyFile(
-  this: LocalContext,
-  flags: UploadPreferencesCommandFlags,
-): Promise<void> {
-  const {
-    auth,
-    partition,
-    sombraAuth,
-    transcendUrl,
-    file = '',
-    dryRun,
-    skipExistingRecordCheck,
-    receiptFileDir = './receipts',
-    skipWorkflowTriggers,
-    forceTriggerWorkflows,
-    skipConflictUpdates,
-    sourceSystem,
-    mergeRecordsOnConflict,
-    isSilent,
-    attributes,
-    receiptFilepath,
-  } = flags;
-
-  if (!file.endsWith('.csv')) {
-    this.logger.error(colors.red('File must be a CSV file'));
-    this.process.exit(1);
-  }
-
-  const fileName = path.basename(file).replace('.csv', '');
-  await uploadPreferenceManagementPreferencesInteractive({
-    receiptFilepath: receiptFilepath ?? path.join(receiptFileDir, `${fileName}-receipts.json`),
-    auth,
-    sombraAuth,
-    file,
-    partition,
-    transcendUrl,
-    skipConflictUpdates,
-    skipWorkflowTriggers,
-    skipExistingRecordCheck,
-    isSilent,
-    dryRun,
-    attributes: splitCsvToList(attributes),
-    forceTriggerWorkflows,
-    sourceSystem,
-    mergeRecordsOnConflict,
-  });
-}
-
-/**
  * Parent entrypoint for uploading/checking many preference CSVs in parallel.
  *
  * Flow:
  *  1) Validate inputs and discover CSV files.
- *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate). Without a config, fall back to the legacy per-file upload.
+ *  2) Ensure a column-mapping config exists (or run the configure flow with --regenerate).
  *  2b) Auto-chunk oversized files.
  *  3) Compute pool size from `--concurrency` or CPU heuristic.
  *  4) Build `common` worker options and task queue (one task per file).
  *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
- *
- * When `--file` is set, delegates to the legacy single-file helper instead.
  *
  * @param flags - CLI options for the run.
  * @returns Promise that resolves when the pool completes.
@@ -170,7 +110,6 @@ export async function uploadPreferences(
     partition,
     sombraAuth,
     transcendUrl,
-    file,
     directory,
     skipExistingRecordCheck,
     receiptFileDir,
@@ -182,22 +121,6 @@ export async function uploadPreferences(
     sourceSystem,
   } = flags;
 
-  if (!!directory && !!file) {
-    this.logger.error(
-      colors.red('Cannot provide both a directory and a file. Please provide only one.'),
-    );
-    this.process.exit(1);
-  }
-
-  if (!file && !directory) {
-    this.logger.error(
-      colors.red(
-        'A file or directory must be provided. Please provide one using --file=./preferences.csv or --directory=./preferences',
-      ),
-    );
-    this.process.exit(1);
-  }
-
   if (sourceSystem && sourceSystem.length > MAX_SOURCE_SYSTEM_LENGTH) {
     this.logger.error(
       colors.red(
@@ -205,19 +128,13 @@ export async function uploadPreferences(
       ),
     );
     this.process.exit(1);
+    return;
   }
 
   doneInputValidation(this.process);
 
-  if (file) {
-    await uploadPreferencesFromLegacyFile.call(this, flags);
-    return;
-  }
-
-  const uploadDirectory = directory!;
-
   /* 1) Validate & find inputs */
-  let files = collectCsvFilesOrExit(uploadDirectory, this);
+  let files = collectCsvFilesOrExit(directory, this);
 
   this.logger.info(
     colors.green(
@@ -234,8 +151,8 @@ export async function uploadPreferences(
     this.logger.info(colors.bgYellow('Skipping existing record check: true'));
   }
 
-  const receiptsFolder = computeReceiptsFolder(receiptFileDir, uploadDirectory);
-  const schemaFile = computeSchemaFile(schemaFilePath, uploadDirectory, files[0]!);
+  const receiptsFolder = computeReceiptsFolder(receiptFileDir, directory);
+  const schemaFile = computeSchemaFile(schemaFilePath, directory, files[0]!);
 
   /* 2) Ensure the column-mapping config exists */
   if (regenerate) {
@@ -245,29 +162,19 @@ export async function uploadPreferences(
       auth,
       sombraAuth,
       transcendUrl,
-      directory: uploadDirectory,
+      directory,
       schemaFilePath,
       partition,
     });
   } else if (!this.fs.existsSync(schemaFile)) {
-    // 13.x compatibility: directory uploads predated the schema/pool flow, so
-    // keep them working via the legacy per-file path until the pool becomes
-    // the only directory mode.
-    this.logger.warn(
-      colors.yellow(
-        `No config file found at: ${schemaFile}. Falling back to the legacy per-file interactive upload for each file.\n` +
-          "Run 'transcend consent configure-preference-upload' to create a config and use the worker pool, " +
+    this.logger.error(
+      colors.red(
+        `No config file found at: ${schemaFile}\n` +
+          "Run 'transcend consent configure-preference-upload' to create one, " +
           'or pass --regenerate to run the interactive setup now.',
       ),
     );
-    for (const legacyFile of files) {
-      await uploadPreferencesFromLegacyFile.call(this, {
-        ...flags,
-        file: legacyFile,
-        directory: undefined,
-        receiptFilepath: undefined,
-      });
-    }
+    this.process.exit(1);
     return;
   }
 
@@ -288,7 +195,7 @@ export async function uploadPreferences(
       for (const file of oversized) {
         await chunkOneCsvFile({
           filePath: file,
-          outputDir: uploadDirectory,
+          outputDir: directory,
           clearOutputDir: true,
           chunkSizeMB,
           logger: this.logger,
@@ -296,7 +203,7 @@ export async function uploadPreferences(
         });
       }
       const chunked = new Set(oversized);
-      files = collectCsvFilesOrExit(uploadDirectory, this).filter((f) => !chunked.has(f));
+      files = collectCsvFilesOrExit(directory, this).filter((f) => !chunked.has(f));
     }
   }
 
@@ -395,8 +302,8 @@ export async function uploadPreferences(
 
   /* 5) Launch the pool runner */
   await runPool({
-    title: `Upload Preferences - ${uploadDirectory}`,
-    baseDir: uploadDirectory || receiptsFolder || this.process.cwd(),
+    title: `Upload Preferences - ${directory}`,
+    baseDir: directory || receiptsFolder || this.process.cwd(),
     childFlag: CHILD_FLAG,
     childModulePath: resolveWorkerPath(
       import.meta.url,

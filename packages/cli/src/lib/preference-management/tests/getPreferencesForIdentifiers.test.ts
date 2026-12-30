@@ -84,6 +84,7 @@ describe('getPreferencesForIdentifiers', () => {
       // Build 250 identifiers -> 3 groups: 100, 100, 50
       const identifiers = Array.from({ length: 250 }, (_, i) => ({
         value: `user-${i + 1}@ex.com`,
+        name: 'email',
       }));
 
       // Fake Got client with post().json() chain that returns a result based on the requested group
@@ -152,6 +153,7 @@ describe('getPreferencesForIdentifiers', () => {
       expect(call1Json.limit).toBe(100);
       expect(call1Json.filter.identifiers).toHaveLength(100);
       expect(call1Json.filter.identifiers[0].value).toBe('user-1@ex.com');
+      expect(call1Json.filter.identifiers[0].name).toBe('email');
       expect(call1Json.filter.identifiers[99].value).toBe('user-100@ex.com');
 
       expect(call2Json.limit).toBe(100);
@@ -191,6 +193,7 @@ describe('getPreferencesForIdentifiers', () => {
   it('logs completion when skipLogging=false and invokes onProgress per group', async () => {
     const identifiers = Array.from({ length: 5 }, (_, i) => ({
       value: `u${i + 1}`,
+      name: 'test-id',
     }));
 
     const postMock = vi.fn(

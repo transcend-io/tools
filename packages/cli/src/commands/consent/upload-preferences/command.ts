@@ -29,29 +29,15 @@ export const uploadPreferencesCommand = buildCommand({
       },
       sombraAuth: createSombraAuthParameter(),
       transcendUrl: createTranscendUrlParameter(),
-      file: {
-        kind: 'parsed',
-        parse: String,
-        brief:
-          'Path to a single CSV file (legacy interactive mapping). Prefer --directory with a configure-preference-upload config.',
-        optional: true,
-      },
       directory: {
         kind: 'parsed',
         parse: String,
         brief: 'Path to the directory of CSV files to load preferences from',
-        optional: true,
-      },
-      receiptFilepath: {
-        kind: 'parsed',
-        parse: String,
-        brief: 'Receipt file path when using --file (legacy single-file upload)',
-        optional: true,
       },
       dryRun: {
         kind: 'boolean',
         brief:
-          'Whether to do a dry run only - will write results to receiptFileDir (or to receiptFilepath when using --file) without updating Transcend',
+          'Whether to do a dry run only - will write results to receiptFileDir without updating Transcend',
         default: false,
       },
       skipExistingRecordCheck: {
@@ -123,9 +109,7 @@ export const uploadPreferencesCommand = buildCommand({
         brief:
           'The number of concurrent processes to use to upload the files. When this is not set, it defaults ' +
           'to the number of CPU cores available on the machine. ' +
-          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ' +
-          'Changed in 13.x: this previously set the number of in-process uploads (default 10); total concurrent requests ' +
-          'are now bounded by concurrency * uploadConcurrency.',
+          'e.g. if there are 5 concurrent processes for 15 files, each parallel job would get 3 files to process. ',
         optional: true,
       },
       uploadConcurrency: {
