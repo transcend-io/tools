@@ -198,6 +198,8 @@ export async function writeLargeCsv(
   const ws = createWriteStream(filePath);
   const csvStream = fastcsv.format<ObjByString, ObjByString>({
     headers: headerOrder || undefined,
+    // Without this, zero rows produce an empty file
+    alwaysWriteHeaders: !!headerOrder && headerOrder.length > 0,
     objectMode: true,
   });
 

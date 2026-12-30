@@ -219,6 +219,12 @@ describe('CSV helpers', () => {
       expect(lines[5000]).toBe('4999,9998,c4999');
     });
 
+    it('writes the header row when there are no rows', async () => {
+      const file = join(dir, 'large-empty.csv');
+      await writeLargeCsv(file, [], ['a', 'b']);
+      expect(read(file).trimEnd()).toBe('a,b');
+    });
+
     it('handles headers=true by inferring from first row', async () => {
       const file = join(dir, 'large-infer.csv');
       const rows = [
