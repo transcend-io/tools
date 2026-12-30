@@ -1,8 +1,8 @@
 import { gql } from 'graphql-request';
 
 export const DETERMINE_LOGIN_METHOD = gql`
-  mutation TranscendCliDetermineLoginMethod($email: String!) {
-    determineLoginMethod(input: { email: $email }) {
+  mutation TranscendCliDetermineLoginMethod($email: String!, $userId: ID) {
+    determineLoginMethod(input: { email: $email, userId: $userId }) {
       loginMethod {
         email
         sombraPublicKey

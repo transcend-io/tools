@@ -66,7 +66,11 @@ export async function generateCrossAccountApiKeys({
 
   // Login the user
   logger.info(colors.magenta('Logging in using email and password.'));
-  const { roles, loginCookie } = await loginUser(client, { email, password, logger });
+  const { roles, loginCookie: initialLoginCookie } = await loginUser(client, {
+    email,
+    password,
+    logger,
+  });
   logger.info(
     colors.green(
       `Successfully logged in and found ${roles.length} role${roles.length === 1 ? '' : 's'}!`,
@@ -82,10 +86,9 @@ export async function generateCrossAccountApiKeys({
       )
     : roles;
 
-  // Save cookie to call route subsequent times
-  client.setHeaders({
-    Cookie: loginCookie,
-  });
+  // Each assumed role starts a new session, so the cookie changes per organization
+  let loginCookie = initialLoginCookie;
+  client.setHeader('Cookie', loginCookie);
 
   // Save the resulting API keys
   const results: StoredApiKey[] = [];
@@ -100,7 +103,13 @@ export async function generateCrossAccountApiKeys({
   await mapSeries(filteredRoles, async (role) => {
     try {
       // Log into the other instance
-      await assumeRole(client, { roleId: role.id, email, logger });
+      ({ loginCookie } = await assumeRole(client, {
+        roleId: role.id,
+        email,
+        loginCookie,
+        logger,
+      }));
+      client.setHeader('Cookie', loginCookie);
 
       // Grab API keys with that title
       logger.info(
