@@ -95,12 +95,12 @@ export interface UploadPreferencesCommandFlags {
  * Legacy single-file upload via the interactive mapper (`--file` path).
  *
  * @param flags - CLI options for the run.
- * @returns Promise that resolves when the legacy upload completes.
+ * @returns Number of preferences that failed to upload.
  */
 async function uploadPreferencesFromLegacyFile(
   this: LocalContext,
   flags: UploadPreferencesCommandFlags,
-): Promise<void> {
+): Promise<number> {
   const {
     auth,
     partition,
@@ -126,7 +126,7 @@ async function uploadPreferencesFromLegacyFile(
   }
 
   const fileName = path.basename(file).replace('.csv', '');
-  await uploadPreferenceManagementPreferencesInteractive({
+  return uploadPreferenceManagementPreferencesInteractive({
     receiptFilepath: receiptFilepath ?? path.join(receiptFileDir, `${fileName}-receipts.json`),
     auth,
     sombraAuth,
@@ -157,6 +157,8 @@ async function uploadPreferencesFromLegacyFile(
  *  5) Launch the pool with `runPool`, rendering via `uploadPreferencesPlugin`.
  *
  * When `--file` is set, delegates to the legacy single-file helper instead.
+ *
+ * Exits with code 1 after all files ran when any file or preference failed.
  *
  * @param flags - CLI options for the run.
  * @returns Promise that resolves when the pool completes.
@@ -210,7 +212,9 @@ export async function uploadPreferences(
   doneInputValidation(this.process);
 
   if (file) {
-    await uploadPreferencesFromLegacyFile.call(this, flags);
+    if ((await uploadPreferencesFromLegacyFile.call(this, flags)) > 0) {
+      this.process.exit(1);
+    }
     return;
   }
 
@@ -260,13 +264,17 @@ export async function uploadPreferences(
           'or pass --regenerate to run the interactive setup now.',
       ),
     );
+    let failedCount = 0;
     for (const legacyFile of files) {
-      await uploadPreferencesFromLegacyFile.call(this, {
+      failedCount += await uploadPreferencesFromLegacyFile.call(this, {
         ...flags,
         file: legacyFile,
         directory: undefined,
         receiptFilepath: undefined,
       });
+    }
+    if (failedCount > 0) {
+      this.process.exit(1);
     }
     return;
   }
@@ -314,6 +322,9 @@ export async function uploadPreferences(
   const exportStatus = buildExportStatus(receiptsFolder);
   const failingUpdatesMem: FailingUpdateRow[] = [];
   const failingUpdatesCsvPath = join(receiptsFolder, 'failing-updates.csv');
+  // Count successes, not failures: a crashed worker never reports a result for its file
+  let filesSucceeded = 0;
+  let failedCount = 0;
 
   const hooks: PoolHooks<
     UploadPreferencesTask,
@@ -338,6 +349,8 @@ export async function uploadPreferences(
         dryRun: common.dryRun,
         failingUpdatesMem,
       });
+      filesSucceeded += res.ok ? 1 : 0;
+      failedCount = isUploadModeTotals(totals) ? totals.error : 0;
       return { totals, ok: !!res.ok };
     },
     exportStatus: () => exportStatus,
@@ -414,4 +427,15 @@ export async function uploadPreferences(
     }
     throw err;
   });
+
+  const filesFailed = files.length - filesSucceeded;
+  if (filesFailed > 0 || failedCount > 0) {
+    this.logger.error(
+      colors.red(
+        `Failed to process ${filesFailed.toLocaleString()} of ${files.length.toLocaleString()} files ` +
+          `and to upload ${failedCount.toLocaleString()} preferences. See "${failingUpdatesCsvPath}" and the worker logs.`,
+      ),
+    );
+    this.process.exit(1);
+  }
 }

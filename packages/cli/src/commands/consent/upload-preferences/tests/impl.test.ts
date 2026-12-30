@@ -51,6 +51,10 @@ const H = vi.hoisted(() => {
     computePoolSize: vi.fn(() => ({ poolSize: 3, cpuCount: 8 })),
     runPool: vi.fn(async (args: typeof lastRunPoolArgs): Promise<void> => {
       Object.assign(lastRunPoolArgs, args);
+      let totals = args.hooks!.initTotals!();
+      for (let i = 0; i < args.filesTotal!; i += 1) {
+        ({ totals } = args.hooks!.onResult(totals, { ok: true, filePath: `/abs/${i}.csv` }));
+      }
     }),
     chunkOneCsvFile: vi.fn(async () => undefined),
     render: vi.fn(),
@@ -62,7 +66,7 @@ const H = vi.hoisted(() => {
     pooling,
     collectCsvFilesOrExit: vi.fn((): string[] => []),
     configurePreferenceUpload: vi.fn(async () => undefined),
-    legacyUpload: vi.fn(async () => undefined),
+    legacyUpload: vi.fn(async () => 0),
   };
 });
 
@@ -291,6 +295,56 @@ describe('uploadPreferences', () => {
 
     await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
     expect(ctx.exit).toHaveBeenCalledWith(130);
+  });
+
+  it('exits with 1 when a file fails', async () => {
+    H.pooling.runPool.mockImplementationOnce(async ({ hooks }) => {
+      const totals = hooks!.initTotals!();
+      hooks!.onResult(totals, { ok: true, filePath: '/abs/a.csv' });
+      hooks!.onResult(totals, { ok: false, filePath: '/abs/b.csv', error: 'boom' });
+    });
+    const ctx = buildContextForTest({ fs: buildFs({ existing: [schemaFilePath] }) });
+
+    await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain('Failed to process 1 of 2 files');
+  });
+
+  it('exits with 1 when a worker crashes before it reports its file', async () => {
+    H.pooling.runPool.mockImplementationOnce(async ({ hooks }) => {
+      hooks!.onResult(hooks!.initTotals!(), { ok: true, filePath: '/abs/a.csv' });
+    });
+    const ctx = buildContextForTest({ fs: buildFs({ existing: [schemaFilePath] }) });
+
+    await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+  });
+
+  it('exits with 1 when every file ran but the backend rejected preferences', async () => {
+    H.pooling.runPool.mockImplementationOnce(async ({ hooks }) => {
+      const receiptFilepath = join(receiptFileDir, 'a-receipts.json');
+      fs.writeFileSync(
+        receiptFilepath,
+        JSON.stringify({ failingUpdates: { 'user@example.com': { error: 'boom' } } }),
+      );
+      const totals = hooks!.initTotals!();
+      hooks!.onResult(totals, { ok: true, filePath: '/abs/a.csv', receiptFilepath });
+      hooks!.onResult(totals, { ok: true, filePath: '/abs/b.csv' });
+    });
+    const ctx = buildContextForTest({ fs: buildFs({ existing: [schemaFilePath] }) });
+
+    await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
+    expect(ctx.exit).toHaveBeenCalledWith(1);
+    expect(ctx.stderr).toContain('upload 1 preferences');
+  });
+
+  it('uploads every legacy file before it exits with 1', async () => {
+    H.legacyUpload.mockResolvedValueOnce(3);
+    const ctx = buildContextForTest({ fs: buildFs({}) });
+
+    await expect(uploadPreferences.call(ctx, baseFlags)).rejects.toThrow(TestProcessExitError);
+    expect(H.legacyUpload).toHaveBeenCalledTimes(2);
+    expect(ctx.exit).toHaveBeenCalledWith(1);
   });
 
   it('exits with an error when both --file and --directory are set', async () => {

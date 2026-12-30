@@ -10,7 +10,7 @@ import { logger } from '../../../logger.js';
 import { syncOneTrustAssessmentToTranscend } from './syncOneTrustAssessmentToTranscend.js';
 
 /**
- * Reads assessments from a file and syncs them to Transcend.
+ * Reads assessments from a file and syncs them to Transcend. Rejects after the last assessment when any of them failed.
  *
  * @param param - the information about the source file and Transcend instance to write them to.
  */
@@ -36,6 +36,7 @@ export const syncOneTrustAssessmentsFromFile = ({
     const parser = JSONStream.parse('*'); // '*' matches each element in the root array
 
     let index = 0;
+    let failedCount = 0;
 
     // Pipe the file stream into the JSON parser
     fileStream.pipe(parser);
@@ -50,27 +51,32 @@ export const syncOneTrustAssessmentsFromFile = ({
         const parsedAssessment = decodeCodec(OneTrustEnrichedAssessment, assessment);
 
         // Sync the assessment to transcend
-        await syncOneTrustAssessmentToTranscend({
+        const isSynced = await syncOneTrustAssessmentToTranscend({
           assessment: parsedAssessment,
           transcend,
           index,
         });
-
-        index += 1;
-
-        // Resume the stream after processing
-        parser.resume();
+        failedCount += isSynced ? 0 : 1;
       } catch (e) {
+        failedCount += 1;
         // if failed to parse a line, report error and continue
         logger.error(
           colors.red(`Failed to parse the assessment ${index} from file '${file}': ${e.message}.`),
         );
+      } finally {
+        index += 1;
+        // Resume the stream after processing
+        parser.resume();
       }
     });
 
     // Handle completion
     parser.on('end', () => {
       logger.info(`Finished processing ${index} assessments from file ${file}`);
+      if (failedCount > 0) {
+        reject(new Error(`Failed to sync ${failedCount} of ${index} assessments`));
+        return;
+      }
       resolve();
     });
 

@@ -31,6 +31,7 @@ export interface AssessmentForm {
 
 /**
  * Reads all the assessments from a OneTrust instance and syncs them to Transcend or to Disk.
+ * Throws after the last assessment when any of them failed to sync.
  *
  * @param param - the information about the assessment, its OneTrust source, and destination (disk or Transcend)
  */
@@ -64,6 +65,8 @@ export const syncOneTrustAssessmentsFromOneTrust = async ({
     },
     (_, i) => assessments.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
   );
+
+  let failedCount = 0;
 
   // process each batch and sync the batch right away so it's garbage collected and we don't run out of memory
   await mapSeries(assessmentBatches, async (assessmentBatch, batch) => {
@@ -224,13 +227,18 @@ export const syncOneTrustAssessmentsFromOneTrust = async ({
         });
       } else if (transcend) {
         // sync to transcend
-        await syncOneTrustAssessmentToTranscend({
+        const isSynced = await syncOneTrustAssessmentToTranscend({
           assessment: enrichedAssessment,
           transcend,
           total: assessments.length,
           index: globalIndex,
         });
+        failedCount += isSynced ? 0 : 1;
       }
     });
   });
+
+  if (failedCount > 0) {
+    throw new Error(`Failed to sync ${failedCount} of ${assessments.length} assessments`);
+  }
 };
