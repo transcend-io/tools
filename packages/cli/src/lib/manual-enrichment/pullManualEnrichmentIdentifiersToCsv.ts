@@ -87,7 +87,7 @@ export async function pullManualEnrichmentIdentifiersToCsv({
       });
 
       // Check if manual enrichment exists for that request
-      const hasManualEnrichment = requestEnrichers.filter(
+      const hasManualEnrichment = requestEnrichers.some(
         ({ status }) => status === 'ACTION_REQUIRED',
       );
 

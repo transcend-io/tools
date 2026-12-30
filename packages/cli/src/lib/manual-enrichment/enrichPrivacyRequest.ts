@@ -70,12 +70,12 @@ export async function enrichPrivacyRequest(
       })
       .json();
 
-    logger.error(colors.green(`Successfully enriched request: ${ADMIN_URL}${id}`));
+    logger.info(colors.green(`Successfully enriched request: ${ADMIN_URL}${id}`));
     return true;
   } catch (err) {
     // skip if already enriched
     if (
-      typeof err.response.body === 'string' &&
+      typeof err.response?.body === 'string' &&
       err.response.body.includes('Cannot update a resolved RequestEnricher')
     ) {
       logger.warn(
@@ -89,7 +89,7 @@ export async function enrichPrivacyRequest(
     // error
     logger.error(
       colors.red(
-        `Failed to enricher identifiers for request with id: ${ADMIN_URL}${id} - ${err.message} - ${err.response.body}`,
+        `Failed to enricher identifiers for request with id: ${ADMIN_URL}${id} - ${err.message} - ${err.response?.body ?? 'no response'}`,
       ),
     );
     throw err;

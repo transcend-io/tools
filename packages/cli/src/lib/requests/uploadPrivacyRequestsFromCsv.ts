@@ -27,6 +27,9 @@ import { parseAttributesFromString } from './parseAttributesFromString.js';
 import { readCsv } from './readCsv.js';
 import { submitPrivacyRequest } from './submitPrivacyRequest.js';
 
+/** Cap on row errors printed to the console. The receipt file holds all of them. */
+const MAX_PRINTED_ROW_ERRORS = 10;
+
 /**
  * Upload a set of privacy requests from CSV
  *
@@ -178,6 +181,9 @@ export async function uploadPrivacyRequestsFromCsv({
     progressBar.start(requestInputs.length, 0);
   }
   let total = 0;
+  // Reasons to print after the progress bar stops. The response body can hold
+  // personal data, so it stays in the receipt unless debug mode is on.
+  const rowErrors: string[] = [];
   // Submit each request
   await map(
     requestInputs,
@@ -274,6 +280,7 @@ export async function uploadPrivacyRequestsFromCsv({
             attemptedAt: new Date().toISOString(),
           });
           await requestState.setValue(failingRequests, 'failingRequests');
+          rowErrors.push(`row:${ind}: ${clientError || err.message}`);
           if (debug) {
             logger.error(colors.red(clientError || msg));
             logger.error(
@@ -322,6 +329,12 @@ export async function uploadPrivacyRequestsFromCsv({
           `See "${requestCacheFile}" to review the error messages and inputs.`,
       ),
     );
+    rowErrors
+      .slice(0, MAX_PRINTED_ROW_ERRORS)
+      .forEach((rowError) => logger.error(colors.red(rowError)));
+    if (rowErrors.length > MAX_PRINTED_ROW_ERRORS) {
+      logger.error(colors.red(`...and ${rowErrors.length - MAX_PRINTED_ROW_ERRORS} more`));
+    }
     process.exit(1);
   }
 }
