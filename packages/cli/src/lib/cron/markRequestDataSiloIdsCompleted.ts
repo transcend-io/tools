@@ -54,17 +54,17 @@ export async function markRequestDataSiloIdsCompleted({
     ),
   );
 
+  const skippedRequestIds: string[] = [];
   let total = 0;
   progressBar.start(requestIds.length, 0);
   await map(
     requestIds,
     async (requestId) => {
-      const requestDataSilo = await fetchRequestDataSilo(client, {
-        logger,
-        filterBy: { requestId, dataSiloId },
-      });
-
       try {
+        const requestDataSilo = await fetchRequestDataSilo(client, {
+          logger,
+          filterBy: { requestId, dataSiloId },
+        });
         await makeGraphQLRequest<{
           /** Whether we successfully uploaded the results */
           success: boolean;
@@ -82,6 +82,7 @@ export async function markRequestDataSiloIdsCompleted({
         ) {
           throw err;
         }
+        skippedRequestIds.push(requestId);
       }
 
       total += 1;
@@ -95,5 +96,12 @@ export async function markRequestDataSiloIdsCompleted({
   const totalTime = t1 - t0;
 
   logger.info(colors.green(`Successfully notified Transcend in "${totalTime / 1000}" seconds!`));
-  return requestIds.length;
+  if (skippedRequestIds.length > 0) {
+    logger.warn(
+      colors.yellow(
+        `Skipped ${skippedRequestIds.length} requests that are not active or have no job on this data silo: ${skippedRequestIds.join(', ')}`,
+      ),
+    );
+  }
+  return requestIds.length - skippedRequestIds.length;
 }
