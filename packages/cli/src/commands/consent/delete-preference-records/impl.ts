@@ -168,4 +168,13 @@ export async function deletePreferenceRecords(
     ),
   );
   this.logger.info(colors.green('\n\n==================================\n\n'));
+
+  if (failedResults.length > 0) {
+    this.logger.error(
+      colors.red(
+        `Failed to delete ${failedResults.length.toLocaleString()} preference records. See "${receiptPath}".`,
+      ),
+    );
+    this.process.exit(1);
+  }
 }
