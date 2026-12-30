@@ -3,6 +3,7 @@ import { GraphQLClient } from 'graphql-request';
 
 import { makeGraphQLRequest } from '../api/makeGraphQLRequest.js';
 import { DETERMINE_LOGIN_METHOD, ASSUME_ROLE, LOGIN } from './gqls/auth.js';
+import { buildCookieHeader } from './sessionCookies.js';
 
 export interface OrganizationPreview {
   /** Name of organization */
@@ -40,7 +41,7 @@ export async function loginUser(
     logger?: Logger;
   },
 ): Promise<{
-  /** Cookie to be used to make subsequent requests */
+  /** `Cookie` header value to be used to make subsequent requests */
   loginCookie: string;
   /** Roles of the user  */
   roles: UserRole[];
@@ -84,8 +85,8 @@ export async function loginUser(
   } = res.data;
 
   // Get login cookie from response
-  const loginCookie = res.headers.get('set-cookie');
-  if (!loginCookie || !loginCookie.includes('laravel')) {
+  const loginCookie = buildCookieHeader(res.headers.get('set-cookie'));
+  if (!loginCookie.includes('laravel')) {
     throw new Error('Failed to get login cookie in response');
   }
 
@@ -98,8 +99,12 @@ export async function loginUser(
 /**
  * Assume role for user into another organization
  *
+ * The backend starts a new session for the role, so requests made after this
+ * call must send the returned cookie.
+ *
  * @param client - GraphQL client
  * @param options - Options
+ * @returns Cookie for the assumed role
  */
 export async function assumeRole(
   client: GraphQLClient,
@@ -108,11 +113,16 @@ export async function assumeRole(
     email: string;
     /** Role of user assuming into */
     roleId: string;
+    /** `Cookie` header value of the current session, to keep cookies the backend does not replace */
+    loginCookie?: string;
     /** Logger instance */
     logger?: Logger;
   },
-): Promise<void> {
-  const { email, roleId, logger } = options;
+): Promise<{
+  /** `Cookie` header value to be used to make subsequent requests */
+  loginCookie: string;
+}> {
+  const { email, roleId, loginCookie, logger } = options;
 
   const {
     determineLoginMethod: { loginMethod },
@@ -132,7 +142,7 @@ export async function assumeRole(
     logger,
   });
 
-  await client.rawRequest<{
+  const res = await client.rawRequest<{
     /** Assume role */
     assumeRole: {
       /** Mutation ID */
@@ -142,4 +152,6 @@ export async function assumeRole(
     id: roleId,
     publicKey: loginMethod.sombraPublicKey,
   });
+
+  return { loginCookie: buildCookieHeader(res.headers.get('set-cookie'), loginCookie) };
 }
