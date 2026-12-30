@@ -1,5 +1,15 @@
 # @transcend-io/sdk
 
+## 5.1.0
+
+### Minor Changes
+
+- eb02529: Fix `transcend admin generate-api-keys` failing or using the wrong organization when you generate keys across several organizations. The command now uses a new session for each organization. `assumeRole` in the SDK now returns the cookie to use after the role change.
+
+### Patch Changes
+
+- 6e52360: The consent deploy preview no longer reports pending changes for values that every deploy sets, such as the deployment ID and sample rates. A bundle with no real changes now shows no changes.
+
 ## 5.0.0
 
 ### Major Changes

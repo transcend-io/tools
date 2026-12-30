@@ -1,5 +1,14 @@
 # @transcend-io/mcp-server-consent
 
+## 1.9.2
+
+### Patch Changes
+
+- 6e52360: The consent deploy preview no longer reports pending changes for values that every deploy sets, such as the deployment ID and sample rates. A bundle with no real changes now shows no changes.
+- Updated dependencies [eb02529]
+- Updated dependencies [6e52360]
+  - @transcend-io/sdk@5.1.0
+
 ## 1.9.1
 
 ### Patch Changes
