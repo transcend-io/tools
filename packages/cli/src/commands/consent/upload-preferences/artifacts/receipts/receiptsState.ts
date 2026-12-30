@@ -30,7 +30,10 @@ export interface PreferenceReceiptsInterface {
   setPendingConflict(next: PendingWithConflictPreferenceUpdates): Promise<void>;
   /** Set the new map of failing records */
   setFailing(next: FailingPreferenceUpdates): Promise<void>;
-  /** Clear pending, pending safe, skipped, and pending conflict records */
+  /**
+   * Clear pending, pending safe, and pending conflict records. Skipped records
+   * stay, because the upload summary counts them from the finished receipt.
+   */
   resetPending(): Promise<void>;
 }
 
@@ -98,7 +101,6 @@ export async function makeReceiptsState(filepath: string): Promise<PreferenceRec
       async resetPending() {
         await s.setValue({}, 'pendingUpdates');
         await s.setValue({}, 'pendingSafeUpdates');
-        await s.setValue({}, 'skippedUpdates');
         await s.setValue({}, 'pendingConflictUpdates');
       },
     };

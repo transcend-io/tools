@@ -43,7 +43,7 @@ describe('makeReceiptsState', () => {
     expect(reopened.getFailing()).toEqual(failing);
   });
 
-  it('resetPending clears pending buckets but keeps successes and failures', async () => {
+  it('resetPending clears pending buckets but keeps successes, failures, and skipped rows', async () => {
     const tempDir = await mkdtemp(join(tmpdir(), 'cli-receipts-state-'));
     const receiptsFilepath = join(tempDir, 'receipts.json');
     const receipts = await makeReceiptsState(receiptsFilepath);
@@ -60,7 +60,7 @@ describe('makeReceiptsState', () => {
     expect(onDisk).toMatchObject({
       pendingUpdates: {},
       pendingSafeUpdates: {},
-      skippedUpdates: {},
+      skippedUpdates: { row4: { email: 'skip@example.com' } },
       pendingConflictUpdates: {},
       successfulUpdates: { row2: true },
       failingUpdates: failing,
