@@ -5736,6 +5736,7 @@ type Query {
   oauthConsentScopePreview(input: OAuthConsentScopePreviewInput!): OAuthConsentScopePreview!
   oauthInteractionDetails(input: OAuthInteractionDetailsInput!): OAuthInteractionDetails!
   organization: Organization!
+  organizationTwoFactorPolicy: OrganizationTwoFactorPolicy!
   orgTcfPurposes(input: OptionalAirgapBundleInput!, filterBy: OrgTcfPurposeFilterInput): OrgTcfPurposesPayload!
   orgTcfSpecialFeatures(input: OptionalAirgapBundleInput!, filterBy: OrgTcfSpecialFeatureFilterInput): OrgTcfSpecialFeaturesPayload!
   orgTcfSpecialPurposes(input: AirgapBundleInput!): OrgTcfSpecialPurposesPayload!
@@ -6300,6 +6301,7 @@ type Mutation {
   updateOrganizationConsentPartitionSettings(input: UpdateOrganizationConsentPartitionSettingsInput!): UpdateOrganizationConsentPartitionSettingsPayload!
   updateOrganizationInfo(input: UpdateOrganizationInput!): UpdateOrganizationInfoPayload!
   updateOrganizationRequireSsoSettings(input: UpdateOrganizationRequireSsoSettingsInput!): UpdateOrganizationRequireSsoSettingsPayload!
+  updateOrganizationTwoFactorPolicy(input: UpdateOrganizationTwoFactorPolicyInput!): UpdateOrganizationTwoFactorPolicyPayload!
   updateOrgTCFPurposes(input: UpdateOrgTCFPurposesInput!): UpdateOrgTcfPurposesPayload!
   updateOrgTcfSpecialFeature(input: UpdateTCFSpecialFeatureTrackingPurposesInput!): UpdateOrgTcfSpecialFeaturePayload!
   updatePassword(input: UpdatePasswordInput!): UpdatePasswordPayload!
@@ -16777,6 +16779,16 @@ type OrganizationTCFSpecialPurposes {
   vendorsDeclaring: Int!
 }
 
+type OrganizationTwoFactorPolicy {
+  requireForPasswordLogin: Boolean!
+  pushToChildOrganizations: Boolean!
+  enrollmentGracePeriodDays: Int!
+  effectiveRequireForPasswordLogin: Boolean!
+  lockedByParent: Boolean!
+  hasChildOrganizations: Boolean!
+  canRequire: Boolean!
+}
+
 type OrgNotificationDestinationAllowList {
   entries: [OrgNotificationDestinationAllowListEntry!]!
 }
@@ -21639,9 +21651,9 @@ input TablesPreferencesInput {
 }
 
 type TCFDataCategory {
-  id: Int
-  name: String
-  description: String
+  id: Int!
+  name: String!
+  description: String!
 }
 
 type TCFFeature {
@@ -21662,11 +21674,11 @@ type TcfFeaturesPayload {
 }
 
 type TCFPurpose {
-  id: Int
-  name: String
+  id: Int!
+  name: String!
   description: String
   dataRetentionPeriod: Int
-  illustrations: [String!]
+  illustrations: [String!]!
 }
 
 type TCFPurposeTrackingPurposes {
@@ -21709,9 +21721,9 @@ input TCFStackFilterInput {
 }
 
 type TCFUrl {
-  langId: String
-  privacy: String
-  legIntClaim: String
+  langId: String!
+  privacy: String!
+  legIntClaim: String!
 }
 
 type TCFVendor {
@@ -21772,7 +21784,7 @@ type TcfVendorLink {
 }
 
 type TCFVendorOverflow {
-  httpGetLimit: Int
+  httpGetLimit: Int!
 }
 
 type TcfVendorPreview {
@@ -23553,6 +23565,17 @@ input UpdateOrganizationRequireSsoSettingsInput {
   unsetRequireSso: Boolean
   requireSsoForAllChildren: Boolean
   confirmation: String
+}
+
+type UpdateOrganizationTwoFactorPolicyPayload {
+  clientMutationId: String
+  organizationTwoFactorPolicy: OrganizationTwoFactorPolicy!
+}
+
+input UpdateOrganizationTwoFactorPolicyInput {
+  requireForPasswordLogin: Boolean
+  pushToChildOrganizations: Boolean
+  enrollmentGracePeriodDays: Int
 }
 
 type UpdateOrgTcfPurposesPayload {
