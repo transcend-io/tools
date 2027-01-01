@@ -1593,6 +1593,7 @@ enum CommunicationMessage {
   MAESTRO_RULE_TERMINAL_FAILURE
   NEW_DEVICE_SIGN_IN
   USER_AUTH_FACTOR_CHANGED
+  USER_AUTH_FACTOR_CODE
 }
 
 enum RetentionScheduleType {
@@ -4246,11 +4247,6 @@ enum ActionItemSubscriptionCadence {
   DIGEST
 }
 
-enum ActionItemSubscriptionNotificationMethod {
-  EMAIL
-  SLACK
-}
-
 enum ActionItemsColumnName {
   task
   type
@@ -4270,13 +4266,6 @@ enum ApiKeyOrderField {
   createdAt
   updatedAt
   lastUsedAt
-}
-
-enum ApiKeyStatus {
-  fresh
-  warning
-  stale
-  expired
 }
 
 enum AssessmentFormTemplatesColumnName {
@@ -4560,10 +4549,6 @@ enum DsrIncomingRequestColumnName {
   workflowConfig
 }
 
-enum ExternalOauthServiceCode {
-  SLACK_NOTIFICATIONS
-}
-
 enum FeatureDefinitionName {
   ACTION_ITEM_CHECKLISTS
   AGENTIC_ASSIST
@@ -4653,36 +4638,6 @@ enum IntegrationsDataSilosColumnName {
   title
 }
 
-enum OAuthEntityType {
-  User
-  Organization
-  DataSilo
-}
-
-enum OidcProviderModel {
-  AccessToken
-  AuthorizationCode
-  BackchannelAuthenticationRequest
-  Client
-  ClientCredentials
-  DeviceCode
-  Grant
-  InitialAccessToken
-  Interaction
-  PushedAuthorizationRequest
-  RefreshToken
-  RegistrationAccessToken
-  ReplayDetection
-  Session
-}
-
-enum OrganizationTier {
-  FREE
-  PAID
-  PARTNERSHIPS
-  INTERNAL
-}
-
 enum PolicyEngineBundleOrderField {
   CREATED_AT
   BUNDLE_NAME
@@ -4754,11 +4709,6 @@ enum PurposesColumnName {
   vendorHeadquarterLocations
   vendorOwners
   sensitiveCategories
-}
-
-enum ResourceType {
-  dataSilo
-  dataPoint
 }
 
 enum ScopeOrderField {
@@ -4865,15 +4815,6 @@ enum TeamOrderField {
   updatedAt
 }
 
-enum TestEmailFailurePoint {
-  INITIAL_BACKEND
-  SOMBRA
-  SOMBRA_INTERNAL
-  EMAIL_OUTBOX
-  EMAIL_SENDER
-  FINAL_BACKEND
-}
-
 enum ThemePreference {
   SYSTEM
   LIGHT
@@ -4898,12 +4839,6 @@ enum UserAuthFactorType {
   Totp
   WebAuthn
   Sms
-}
-
-enum UserLoginMethod {
-  LOCAL
-  SSO
-  ROLE
 }
 
 enum VendorsColumnName {
@@ -4932,6 +4867,72 @@ enum VendorsColumnName {
   highRiskAiFeatures
   aiBaseModelDevelopers
   aiDocumentation
+}
+
+enum ActionItemSubscriptionNotificationMethod {
+  EMAIL
+  SLACK
+}
+
+enum ApiKeyStatus {
+  fresh
+  warning
+  stale
+  expired
+}
+
+enum ExternalOauthServiceCode {
+  SLACK_NOTIFICATIONS
+}
+
+enum OAuthEntityType {
+  User
+  Organization
+  DataSilo
+}
+
+enum OidcProviderModel {
+  AccessToken
+  AuthorizationCode
+  BackchannelAuthenticationRequest
+  Client
+  ClientCredentials
+  DeviceCode
+  Grant
+  InitialAccessToken
+  Interaction
+  PushedAuthorizationRequest
+  RefreshToken
+  RegistrationAccessToken
+  ReplayDetection
+  Session
+}
+
+enum OrganizationTier {
+  FREE
+  PAID
+  PARTNERSHIPS
+  INTERNAL
+}
+
+enum ResourceType {
+  dataSilo
+  dataPoint
+}
+
+enum TestEmailFailurePoint {
+  INITIAL_BACKEND
+  SOMBRA
+  SOMBRA_INTERNAL
+  EMAIL_OUTBOX
+  EMAIL_SENDER
+  FINAL_BACKEND
+}
+
+enum UserLoginMethod {
+  LOCAL
+  SSO
+  ROLE
 }
 
 enum AuditEventCode {
