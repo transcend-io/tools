@@ -110,6 +110,19 @@ export {
   shouldRegisterTool,
 } from './tools/types.js';
 
+export {
+  applyWriteGuards,
+  assertWriteAllowed,
+  expectedOrganizationUri,
+  isWriteTool,
+  readOnlyModeEnabled,
+  resolveAuthenticatedOrganizationUri,
+  TRANSCEND_MCP_EXPECTED_ORGANIZATION_URI_ENV,
+  TRANSCEND_MCP_READ_ONLY_ENV,
+  withWriteGuard,
+} from './tools/write-guards.js';
+export type { WriteGuardEnv, WriteGuardOptions } from './tools/write-guards.js';
+
 export { describeArgs } from './tools/describe-args.js';
 export type { ConfirmationSummary } from './tools/describe-args.js';
 
