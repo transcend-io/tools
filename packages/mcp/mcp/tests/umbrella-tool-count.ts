@@ -5,4 +5,4 @@
  * defined in every domain package but registered once, as the Admin variant, so they count
  * once here regardless of how many servers define them.
  */
-export const EXPECTED_UMBRELLA_TOOL_COUNT = 137;
+export const EXPECTED_UMBRELLA_TOOL_COUNT = 138;

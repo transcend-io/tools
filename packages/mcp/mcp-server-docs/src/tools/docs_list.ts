@@ -347,7 +347,8 @@ export function createDocsListTool(_clients?: ToolClients) {
   return defineTool({
     name: 'docs_list',
     description:
-      'List or search Transcend documentation. Prefer route for a Dashboard page, product ' +
+      'List or search Transcend documentation. For a common question, call docs_faq_search ' +
+      'first. Prefer route for a Dashboard page, product ' +
       'for a product area, or query for full-text search. Rows may include a one-line index ' +
       'description and access (public or signedIn). Signed-out, a signedIn page returns only ' +
       'a preview from docs_fetch. section lists one llms.txt section; omit arguments for ' +

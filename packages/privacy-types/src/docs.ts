@@ -109,3 +109,18 @@ export const DocsProduct = {
 
 /** Allowed docs product title. */
 export type DocsProduct = (typeof DocsProduct)[keyof typeof DocsProduct];
+
+/**
+ * FAQ hub topic areas on docs.transcend.io.
+ * A product area file is named for its docs folder slug instead.
+ */
+export const DocsFaqTopic = {
+  Security: 'security',
+  Compliance: 'compliance',
+  CompanyAndSupport: 'company-and-support',
+  Platform: 'platform',
+  Integrations: 'integrations',
+} as const;
+
+/** Allowed FAQ topic slug. */
+export type DocsFaqTopic = (typeof DocsFaqTopic)[keyof typeof DocsFaqTopic];
