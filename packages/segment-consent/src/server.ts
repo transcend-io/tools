@@ -1,5 +1,6 @@
-export {
-  DEFAULT_PURPOSE_CATEGORY_MAPPING,
-  buildSegmentConsentContext,
+export { buildSegmentConsentContext } from './mapPurposesToCategories.js';
+export type {
+  BuildSegmentConsentContextOptions,
+  PurposeCategoryMapping,
+  SegmentConsentContext,
 } from './mapPurposesToCategories.js';
-export type { PurposeCategoryMapping, SegmentConsentContext } from './mapPurposesToCategories.js';

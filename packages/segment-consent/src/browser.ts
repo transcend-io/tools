@@ -1,7 +1,10 @@
-import type { TrackingConsentDetails } from '@transcend-io/consent-server';
+import type {
+  ConsentDecisionCallback,
+  TrackingConsent,
+  TrackingConsentDetails,
+} from '@transcend-io/consent-server';
 
 import {
-  DEFAULT_PURPOSE_CATEGORY_MAPPING,
   buildSegmentConsentContext,
   type PurposeCategoryMapping,
 } from './mapPurposesToCategories.js';
@@ -29,6 +32,21 @@ export type WithTranscendConsentOptions = {
   airgap?: AirgapLike;
   mapping?: PurposeCategoryMapping;
   /**
+   * Purpose defaults for `Auto`, missing, unconfirmed, or expired consent.
+   * When omitted, those cases resolve to false.
+   */
+  defaults?: TrackingConsent;
+  /**
+   * Maximum cookie age in milliseconds. Older, missing, or unparseable
+   * timestamps count as unconfirmed.
+   */
+  maxAgeMs?: number;
+  /**
+   * Called once per emitted category per stamped event. Use it for local
+   * logging and metrics.
+   */
+  onDecision?: ConsentDecisionCallback;
+  /**
    * When true (default), wait for consent-resolution before calling analytics.ready callbacks that load destinations.
    */
   waitForConsent?: boolean;
@@ -47,15 +65,20 @@ export const withTranscendConsent = (
   analytics: AnalyticsLike,
   options: WithTranscendConsentOptions = {},
 ): AnalyticsLike => {
-  const mapping = options.mapping ?? DEFAULT_PURPOSE_CATEGORY_MAPPING;
   const waitForConsent = options.waitForConsent ?? true;
+  const contextOptions = {
+    mapping: options.mapping,
+    defaults: options.defaults,
+    maxAgeMs: options.maxAgeMs,
+    onDecision: options.onDecision,
+  };
 
   const resolveAirgap = (): AirgapLike | undefined => options.airgap ?? getGlobalAirgap();
 
   const stamp = (args: unknown[]): unknown[] => {
     const airgap = resolveAirgap();
     const consent = airgap?.getConsent();
-    const context = buildSegmentConsentContext(consent, mapping);
+    const context = buildSegmentConsentContext(consent, contextOptions);
     const stamped = { context };
 
     if (args.length === 0) {
@@ -95,7 +118,7 @@ export const withTranscendConsent = (
     analytics.addSourceMiddleware(({ payload, next }) => {
       const airgap = resolveAirgap();
       const consent = airgap?.getConsent();
-      const context = buildSegmentConsentContext(consent, mapping);
+      const context = buildSegmentConsentContext(consent, contextOptions);
       payload.obj.context = {
         ...payload.obj.context,
         ...context,
@@ -144,8 +167,9 @@ export const withTranscendConsent = (
   return analytics;
 };
 
-export {
-  DEFAULT_PURPOSE_CATEGORY_MAPPING,
-  buildSegmentConsentContext,
+export { buildSegmentConsentContext } from './mapPurposesToCategories.js';
+export type {
+  BuildSegmentConsentContextOptions,
+  PurposeCategoryMapping,
+  SegmentConsentContext,
 } from './mapPurposesToCategories.js';
-export type { PurposeCategoryMapping, SegmentConsentContext } from './mapPurposesToCategories.js';
