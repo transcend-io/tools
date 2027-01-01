@@ -35,3 +35,5 @@
 4. **No changes in the preview** — the command does not prompt and does not push. Pass `--skipPreview` to push without comparing.
 
 5. **Multiple organizations** (JSON auth file) — previews run for each organization, then you confirm once. Any preview error aborts the entire push.
+
+6. **Review, then apply** — run with `--dryRun` first to review the preview, then run again with `--yes` to apply it. In an interactive terminal, push prompts you to confirm by default.
