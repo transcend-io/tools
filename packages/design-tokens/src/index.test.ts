@@ -59,6 +59,17 @@ describe('@transcend-io/design-tokens', () => {
     expect(color.light.border.default).toMatch(/^#/i);
   });
 
+  test('diff highlights use the 50 step in light mode and the 900 step in dark mode', () => {
+    expect(color.light.background.diff).toEqual({
+      added: palette.green['50'],
+      removed: palette.red['50'],
+    });
+    expect(color.dark.background.diff).toEqual({
+      added: palette.green['900'],
+      removed: palette.red['900'],
+    });
+  });
+
   test('exports semantic typography styles', () => {
     expect(typography.light.body.md.fontFamily).toBe('Manrope, Figtree, system-ui, sans-serif');
     expect(typography.light.display.lg.fontSize).toBe('36px');
