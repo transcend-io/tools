@@ -17,7 +17,6 @@ import {
   buildPolicyBundleFormData,
   buildPolicyEngineClient,
   buildOpaBundleTarball,
-  defaultPolicyVersionLabel,
   formatPolicyBundleVersionSummary,
   policyEngineRequest,
   printResult,
@@ -34,7 +33,7 @@ export interface PublishCommandFlags {
   auth: string;
   /** Transcend API URL */
   'transcend-url': string;
-  /** Version label (defaults to `{bundleName}-yyyy-mm-dd-hh-mm-ss`) */
+  /** Optional version label (defaults to the next server-assigned vN) */
   version?: string;
   /** Optional version description */
   description?: string;
@@ -72,7 +71,6 @@ export async function publish(
 
   const commandLogger = selectCommandLogger(this.logger, json);
   const resolvedDir = resolvePolicyProjectDirectory(this.process.cwd(), directory);
-  const versionLabel = version ?? defaultPolicyVersionLabel(bundleName);
   const client = buildPolicyEngineClient(transcendUrl, auth);
   const interactive = isInteractivePromptInvocation(
     { json, noInteractive: false },
@@ -104,7 +102,7 @@ export async function publish(
       commandLogger.info(colors.green(`Uploading new version for bundle "${bundleName}"...`));
       const form = buildPolicyBundleFormData({
         bundlePath,
-        version: versionLabel,
+        version,
         description,
       });
       responseBody = await policyEngineRequest(
@@ -141,7 +139,7 @@ export async function publish(
       );
       const createForm = buildPolicyBundleFormData({
         bundlePath,
-        version: versionLabel,
+        version,
         description,
         bundleName,
       });

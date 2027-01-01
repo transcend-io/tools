@@ -3,7 +3,6 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   assertOpaInstalled,
   buildPolicyEngineClient,
-  defaultPolicyVersionLabel,
   printResult,
   renderTable,
   resolveBundleByName,
@@ -44,12 +43,6 @@ describe('policy helpers', () => {
     spawnSyncMock.mockReturnValue({ status: 0 });
 
     expect(() => assertOpaInstalled()).not.toThrow();
-  });
-
-  it('defaultPolicyVersionLabel uses bundle name and UTC timestamp', () => {
-    expect(defaultPolicyVersionLabel('main', new Date('2026-07-02T16:08:30.000Z'))).toBe(
-      'main-2026-07-02-16-08-30',
-    );
   });
 
   it('resolveBundleByName uses the bundleName list filter', async () => {

@@ -27,7 +27,7 @@ export const publishCommand = buildCommand({
       version: {
         kind: 'parsed',
         parse: String,
-        brief: 'Version label (defaults to {bundleName}-yyyy-mm-dd-hh-mm-ss)',
+        brief: 'Version label (defaults to the next server-assigned vN)',
         optional: true,
       },
       description: {

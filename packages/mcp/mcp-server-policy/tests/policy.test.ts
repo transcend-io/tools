@@ -323,6 +323,33 @@ describe('Policy MCP tools', () => {
       expect(mockClient.post).toHaveBeenCalledWith('v1/policy-engine/policy-bundles/b1/versions', {
         body: expect.any(FormData),
       });
+      const submittedForm = mockClient.post.mock.calls[0][1].body as FormData;
+      expect(submittedForm.get('version')).toBe('main-2026-01-02');
+    });
+
+    it('publishPolicyBundle omits the version field when no label is given', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'policy-publish-'));
+      writeStarterBundle(dir);
+
+      mockClient.get.mockReturnValue({
+        json: vi.fn().mockResolvedValue({
+          nodes: [{ id: 'b1', bundleName: 'main' }],
+          totalCount: 1,
+        }),
+      });
+      mockClient.post.mockReturnValue({
+        json: vi.fn().mockResolvedValue({
+          version: { id: 'v2', version: 'v2', versionNumber: 2 },
+        }),
+      });
+
+      await publishPolicyBundle(mockClient as never, {
+        dir,
+        bundleName: 'main',
+      });
+
+      const submittedForm = mockClient.post.mock.calls[0][1].body as FormData;
+      expect(submittedForm.get('version')).toBeNull();
     });
 
     it('activatePolicyBundleVersion posts to activate endpoint', async () => {
@@ -363,6 +390,41 @@ describe('Policy MCP tools', () => {
       expect(mockClient.get).toHaveBeenCalledWith('v1/policy-engine/policy-bundles/b1/versions/v1');
       expect(mockClient.post).toHaveBeenCalledWith(
         'v1/policy-engine/policy-bundles/b1/versions/v1/activate',
+        { json: {} },
+      );
+    });
+
+    it('activatePolicyBundleVersion resolves vN by versionNumber', async () => {
+      mockClient.get.mockReturnValue({
+        json: vi
+          .fn()
+          // listPolicyBundles by name
+          .mockResolvedValueOnce({
+            nodes: [{ id: 'b1', bundleName: 'main', activeVersionId: null }],
+            totalCount: 1,
+          })
+          // list versions filtered by number
+          .mockResolvedValueOnce({
+            nodes: [{ id: 'v2-id', version: 'main-2026-01-02', versionNumber: 2 }],
+          }),
+      });
+      mockClient.post.mockReturnValue({
+        json: vi.fn().mockResolvedValue({
+          bundle: { id: 'b1', bundleName: 'main', activeVersionId: 'v2-id' },
+          version: { id: 'v2-id', version: 'main-2026-01-02', versionNumber: 2 },
+        }),
+      });
+
+      await activatePolicyBundleVersion(mockClient as never, {
+        bundleName: 'main',
+        version: 'v2',
+      });
+
+      expect(mockClient.get).toHaveBeenCalledWith('v1/policy-engine/policy-bundles/b1/versions', {
+        searchParams: { limit: 1, 'filter[versionNumber]': 2 },
+      });
+      expect(mockClient.post).toHaveBeenCalledWith(
+        'v1/policy-engine/policy-bundles/b1/versions/v2-id/activate',
         { json: {} },
       );
     });
