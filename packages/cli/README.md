@@ -35,6 +35,7 @@ A command line interface that allows you to programatically interact with the Tr
   - [`transcend consent deploy`](#transcend-consent-deploy)
   - [`transcend consent init`](#transcend-consent-init)
   - [`transcend consent generate-access-tokens`](#transcend-consent-generate-access-tokens)
+  - [`transcend consent import-preferences`](#transcend-consent-import-preferences)
   - [`transcend consent pull-consent-metrics`](#transcend-consent-pull-consent-metrics)
   - [`transcend consent pull-consent-preferences`](#transcend-consent-pull-consent-preferences)
   - [`transcend consent preview-deploy`](#transcend-consent-preview-deploy)
@@ -2018,6 +2019,93 @@ transcend consent generate-access-tokens \
   --subjectType=customer \
   --transcendUrl=https://api.us.transcend.io
 ```
+
+### `transcend consent import-preferences`
+
+```txt
+USAGE
+  transcend consent import-preferences (--auth value) [--sombraAuth value] [--transcendUrl value] (--file value) [--configFile value] [--configId value] [--dryRun] [--wait] [--pollIntervalSeconds value] [--timeoutMinutes value] [--reportFile value]
+  transcend consent import-preferences --help
+
+Import a preference CSV through the managed import flow.
+
+The command profiles the first 1,000 rows, validates every row against the
+import config, uploads parts of 5,000 rows to Sombra, and completes the
+import. Every part carries the header row. Parts upload one at a time.
+
+Pass exactly one of --configFile (a PreferenceImportConfig JSON file) or
+--configId (a saved config on the server). With --configId the command
+skips local validation and the server validates each part instead.
+
+Use --dryRun to profile and validate only. No network calls are made.
+Use --wait to poll until the import finishes.
+
+FLAGS
+      --auth                  The Transcend API key. Defaults to the TRANSCEND_API_KEY environment variable when set, so --auth may be omitted if it is exported. Requires scopes: "Modify User Stored Preferences", "View Managed Consent Database Admin API", "View Preference Store Settings", "View Identity Verification Settings"
+     [--sombraAuth]           The Sombra internal key, use for additional authentication when self-hosting Sombra
+     [--transcendUrl]         URL of the Transcend backend. Use https://api.us.transcend.io for US hosting. Defaults to the TRANSCEND_API_URL environment variable when set, so --transcendUrl may be omitted if it is exported.                                                                                                        [default = https://api.transcend.io]
+      --file                  Path to a single preference CSV file to import (maximum 5 GiB)
+     [--configFile]           Path to a preference import config JSON file. The config must set skipWorkflowTriggers explicitly. Mutually exclusive with --configId.
+     [--configId]             ID of a saved import config on the server. Mutually exclusive with --configFile. Local validation is skipped without a config file.
+     [--dryRun]               Profile and validate the file only. No network calls are made.                                                                                                                                                                                                                                            [default = false]
+     [--wait]                 Poll the import status after completion until it reaches a terminal state.                                                                                                                                                                                                                                [default = false]
+     [--pollIntervalSeconds]  Seconds between status polls when --wait is set                                                                                                                                                                                                                                                           [default = 10]
+     [--timeoutMinutes]       Give up waiting after this many minutes. Only used with --wait.
+     [--reportFile]           Write a JSON validation report to this path. Defaults to ./preference-import-report.json on dry runs and when the import needs input.
+  -h  --help                  Print help information and exit
+```
+
+Pass exactly one of `--configFile` or `--configId`. The config must set `skipWorkflowTriggers` explicitly, either in the JSON file or in the saved config.
+
+Files can be up to 5 GiB. The command streams the file, profiles the first 1,000 rows, validates every row locally when a config file is given, and uploads parts of 5,000 rows to Sombra one at a time. Each part carries the header row.
+
+#### Examples
+
+**Validate a file against a local config without any network calls**
+
+```sh
+transcend consent import-preferences \
+  --auth="$TRANSCEND_API_KEY" \
+  --file=./preferences.csv \
+  --configFile=./import-config.json \
+  --dryRun
+```
+
+**Import a file with a local config**
+
+```sh
+transcend consent import-preferences \
+  --auth="$TRANSCEND_API_KEY" \
+  --file=./preferences.csv \
+  --configFile=./import-config.json
+```
+
+**Import a file with a saved config and wait for it to finish**
+
+```sh
+transcend consent import-preferences \
+  --auth="$TRANSCEND_API_KEY" \
+  --file=./preferences.csv \
+  --configId=config-123 \
+  --wait
+```
+
+**Specifying the backend URL, needed for US hosted backend infrastructure**
+
+```sh
+transcend consent import-preferences \
+  --auth="$TRANSCEND_API_KEY" \
+  --file=./preferences.csv \
+  --configFile=./import-config.json \
+  --transcendUrl=https://api.us.transcend.io
+```
+
+#### Exit codes
+
+- `0`: Dry run valid, import ready, or waited import completed.
+- `2`: Usage, config, validation, or upload error. The import needs input when it was created.
+- `3`: Timed out waiting for the import to finish.
+- `4`: Waited import ended in COMPLETED_WITH_ERRORS, FAILED, or CANCELLED.
 
 ### `transcend consent pull-consent-metrics`
 
