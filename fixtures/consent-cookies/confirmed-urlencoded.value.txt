@@ -1,0 +1,1 @@
+%7B%22purposes%22%3A%7B%22Essential%22%3Atrue%2C%22Analytics%22%3Atrue%2C%22Advertising%22%3Afalse%2C%22Functional%22%3Atrue%2C%22SaleOfInfo%22%3Afalse%7D%2C%22confirmed%22%3Atrue%2C%22prompted%22%3Atrue%2C%22timestamp%22%3A%222026-12-17T12%3A00%3A00.000Z%22%7D
