@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.3",
-    "@modelcontextprotocol/sdk": "1.29.0",
+    "@modelcontextprotocol/sdk": "1.32.0",
     "@types/node": "26.6.12",
     "publint": "0.3.21",
     "tsdown": "0.23.10",
@@ -53,7 +53,7 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^4.6.6"
   },
   "engines": {
